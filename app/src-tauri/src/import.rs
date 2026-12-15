@@ -70,8 +70,10 @@ impl Legacy {
         let source = if kind == "Eigenfund" {
             String::new()
         } else {
+            // Remove an isolated year, keeping parentheses around other source details.
             YEAR.replace(source, "")
-                .trim_matches([' ', ',', '(', ')'])
+                .replace("()", "")
+                .trim_matches([' ', ','])
                 .to_owned()
         };
         Fields {

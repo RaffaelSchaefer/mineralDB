@@ -1,0 +1,169 @@
+import { useState } from "react";
+import { Button, RadioGroup, Radio, Switch } from "@fluentui/react-components";
+import {
+  Save20Regular,
+  History20Regular,
+  ArrowExportLtr20Regular,
+  ArrowImport20Regular,
+} from "@fluentui/react-icons";
+import { type Meta, type Prefs, type Notice, number, request } from "./api";
+import { Confirm, exportCsv } from "./shared";
+type Props = {
+  meta: Meta;
+  prefs: Prefs;
+  setPrefs: (p: Prefs) => void;
+  notify: Notice;
+  refresh: () => void;
+  startImport: () => void;
+};
+export default function Settings({
+  meta,
+  prefs,
+  setPrefs,
+  notify,
+  refresh,
+  startImport,
+}: Props) {
+  const [confirm, set] = useState(false);
+  const [busy, setBusy] = useState(false);
+  async function run(action: "backup" | "restore" | "export") {
+    set(false);
+    setBusy(true);
+    try {
+      if (action === "export") {
+        await exportCsv(
+          await request<number[]>("find", { filter: {} }),
+          notify,
+        );
+        return;
+      }
+      const path = await request<string | null>(action);
+      if (!path) return;
+      if (action === "restore") refresh();
+      notify(
+        (action === "backup"
+          ? "Sicherung gespeichert in "
+          : "Wiederhergestellt. Vorherige Sammlung gesichert in ") + path,
+      );
+    } catch (e) {
+      notify(String(e), true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="sheet settings">
+      <h1>Einstellungen</h1>
+      <div className="columns">
+        <div className="stack">
+          <article>
+            <h2>Darstellung</h2>
+            <strong>Farbschema</strong>
+            <RadioGroup
+              aria-label="Farbschema"
+              layout="horizontal"
+              value={prefs.theme}
+              onChange={(_, d) =>
+                setPrefs({ ...prefs, theme: d.value as Prefs["theme"] })
+              }
+            >
+              <Radio value="light" label="Hell" />
+              <Radio value="dark" label="Dunkel" />
+              <Radio value="system" label="Wie System" />
+            </RadioGroup>
+            <strong>Schriftgröße</strong>
+            <RadioGroup
+              aria-label="Schriftgröße"
+              layout="horizontal"
+              value={String(prefs.size)}
+              onChange={(_, d) => setPrefs({ ...prefs, size: Number(d.value) })}
+            >
+              {["Normal", "Groß", "Sehr groß"].map((size, i) => (
+                <Radio key={size} value={String(i)} label={size} />
+              ))}
+            </RadioGroup>
+            <p>Strg und Plus oder Minus ändern die Schriftgröße jederzeit.</p>
+          </article>
+          <article>
+            <h2>Währung</h2>
+            <p>
+              Neue Werte werden in Euro erfasst. Vorhandene Werte bleiben in
+              D-Mark.
+            </p>
+            <Switch
+              label="DM-Werte zusätzlich in Euro anzeigen (1 € = 1,95583 DM)"
+              checked={prefs.convert}
+              onChange={(_, d) => setPrefs({ ...prefs, convert: d.checked })}
+            />
+          </article>
+        </div>
+        <div className="stack">
+          <article>
+            <h2>Fotos</h2>
+            <p>
+              Fotos bleiben am ursprünglichen Ort. Die Sammlung speichert den
+              Dateipfad.
+            </p>
+            <p>
+              {number(meta.photos)} Stufen mit verknüpften Fotos ·{" "}
+              {number(meta.refs)} Stufen mit alten Fotoverweisen
+            </p>
+          </article>
+          <article>
+            <h2>Sicherung</h2>
+            <p>
+              Die Sicherung enthält alle Stufen, Fundorte und Fotopfade. Sichere
+              die Fotodateien separat.
+            </p>
+            <div className="tools">
+              <Button
+                appearance="primary"
+                icon={<Save20Regular />}
+                disabled={busy || !meta.count}
+                onClick={() => run("backup")}
+              >
+                Jetzt sichern
+              </Button>
+              <Button
+                icon={<History20Regular />}
+                disabled={busy}
+                onClick={() => set(true)}
+              >
+                Wiederherstellen …
+              </Button>
+            </div>
+          </article>
+          <article>
+            <h2>Daten</h2>
+            <p>
+              Mineralien.sqlite · {number(meta.count)} Stufen ·{" "}
+              {number(meta.places.length)} Fundorte
+            </p>
+            {!meta.count ? (
+              <Button icon={<ArrowImport20Regular />} onClick={startImport}>
+                JSON importieren …
+              </Button>
+            ) : (
+              <Button
+                disabled={busy}
+                icon={<ArrowExportLtr20Regular />}
+                onClick={() => run("export")}
+              >
+                Alles als CSV exportieren …
+              </Button>
+            )}
+          </article>
+        </div>
+      </div>
+      {confirm && (
+        <Confirm
+          title="Sammlung wiederherstellen?"
+          text="Die ausgewählte Sicherung ersetzt alle aktuellen Stufen und Fotopfade. Vorher wird die bisherige Datenbank im Datenordner gesichert."
+          action="Sicherung auswählen …"
+          accept={() => run("restore")}
+          cancel={() => set(false)}
+        />
+      )}
+    </section>
+  );
+}

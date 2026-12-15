@@ -1,0 +1,374 @@
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  FluentProvider,
+  webLightTheme,
+  webDarkTheme,
+  Spinner,
+  Button,
+  MessageBar,
+  MessageBarBody,
+  MessageBarActions,
+} from "@fluentui/react-components";
+import {
+  Navigation20Regular,
+  Library20Regular,
+  Library20Filled,
+  ImageMultiple20Regular,
+  ImageMultiple20Filled,
+  Map20Regular,
+  Map20Filled,
+  Settings20Regular,
+  Settings20Filled,
+  Subtract16Regular,
+  Square12Regular,
+  Dismiss16Regular,
+} from "@fluentui/react-icons";
+import { isTauri } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import {
+  initial,
+  number,
+  request,
+  useQuery,
+  type Detail,
+  type Meta,
+  type Notice,
+  type Page,
+  type Prefs,
+  type Filter,
+  type Place,
+} from "./api";
+import Collection from "./Collection";
+import { Specimen, Editor } from "./Specimen";
+import { Confirm } from "./shared";
+import Settings from "./Settings";
+import "./style.css";
+
+const MapPage = lazy(() => import("./MapPage"));
+const pages = [
+  ["Sammlung", Library20Regular, Library20Filled],
+  ["Fotos", ImageMultiple20Regular, ImageMultiple20Filled],
+  ["Fundstellenkarte", Map20Regular, Map20Filled],
+  ["Einstellungen", Settings20Regular, Settings20Filled],
+] as const;
+const appearance = window.matchMedia("(prefers-color-scheme: dark)");
+const defaultPrefs: Prefs = { theme: "light", size: 1, convert: true };
+function getPrefs(): Prefs {
+  try {
+    return {
+      ...defaultPrefs,
+      ...JSON.parse(localStorage.getItem("prefs") ?? "{}"),
+    };
+  } catch {
+    return defaultPrefs;
+  }
+}
+function TitleBar({ notify }: { notify: Notice }) {
+  const reportError = (error: unknown) => notify(String(error), true);
+  function toggleMaximize() {
+    getCurrentWindow().toggleMaximize().catch(reportError);
+  }
+  return (
+    <header
+      data-tauri-drag-region
+      onDoubleClick={(e) => {
+        if (e.target === e.currentTarget) toggleMaximize();
+      }}
+    >
+      Mineraliensammlung
+      <button
+        className="plain"
+        aria-label="Minimieren"
+        onClick={() => getCurrentWindow().minimize().catch(reportError)}
+      >
+        <Subtract16Regular />
+      </button>
+      <button
+        className="plain"
+        aria-label="Maximieren oder wiederherstellen"
+        onClick={toggleMaximize}
+      >
+        <Square12Regular />
+      </button>
+      <button
+        className="plain close"
+        aria-label="Schließen"
+        onClick={() => getCurrentWindow().close().catch(reportError)}
+      >
+        <Dismiss16Regular />
+      </button>
+    </header>
+  );
+}
+function App() {
+  const [collapsed, toggle] = useState(false);
+  const [prefs, setPrefs] = useState(getPrefs);
+  const [systemDark, setSystem] = useState(appearance.matches);
+  const dark =
+    prefs.theme === "dark" || (prefs.theme === "system" && systemDark);
+  const [page, setPage] = useState<Page>("Sammlung");
+  const [version, revise] = useState(0);
+  const refresh = () => revise((n) => n + 1);
+  const [id, show] = useState<number>();
+  const [editing, edit] = useState(false);
+  const [dirty, mark] = useState(false);
+  const [pending, setPending] = useState<() => void>();
+  const [focus, locate] = useState<number | null>(null);
+  const [filter, change] = useState<Filter>(initial);
+  const [busy, working] = useState(false);
+  const scroll = useRef(0);
+  const [note, message] = useState<{ text: string; error: boolean }>();
+  const notify = (text: string, error = false) => message({ text, error });
+  const meta = useQuery<Meta>("meta", {}, version);
+  const detail = useQuery<Detail>("detail", id ? { id } : null, version);
+  useEffect(() => {
+    localStorage.setItem("prefs", JSON.stringify(prefs));
+    document.documentElement.style.colorScheme = dark ? "dark" : "light";
+  }, [prefs, dark]);
+  useEffect(() => {
+    function color() {
+      setSystem(appearance.matches);
+    }
+    function resize(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && ["+", "=", "-", "0"].includes(e.key)) {
+        e.preventDefault();
+        setPrefs((p) => ({
+          ...p,
+          size:
+            e.key === "0"
+              ? 1
+              : Math.max(0, Math.min(2, p.size + (e.key === "-" ? -1 : 1))),
+        }));
+      }
+    }
+    appearance.addEventListener("change", color);
+    window.addEventListener("keydown", resize);
+    return () => {
+      appearance.removeEventListener("change", color);
+      window.removeEventListener("keydown", resize);
+    };
+  }, []);
+  useEffect(() => {
+    if (!dirty || !isTauri()) return;
+    const win = getCurrentWindow();
+    const listener = win.onCloseRequested((e) => {
+      e.preventDefault();
+      setPending(() => () => void win.destroy());
+    });
+    return () => {
+      void listener.then((unlisten) => unlisten());
+    };
+  }, [dirty]);
+  function guard(action: () => void) {
+    if (dirty) setPending(() => action);
+    else action();
+  }
+  function navigate(to: Page, site?: Place) {
+    guard(() => {
+      if (to !== page || site) {
+        change({
+          ...initial,
+          photos: to === "Fotos",
+          place: to === "Sammlung" && site ? site.id : null,
+        });
+        scroll.current = 0;
+      }
+      show(undefined);
+      edit(false);
+      setPage(to);
+      locate(site?.id ?? null);
+      message(undefined);
+    });
+  }
+  function related(site: Place) {
+    navigate("Sammlung", site);
+  }
+  async function startImport() {
+    working(true);
+    try {
+      const n = await request<number | null>("import");
+      if (n) {
+        navigate("Sammlung");
+        refresh();
+        notify(number(n) + " Stufen importiert.");
+      }
+    } catch (e) {
+      notify(String(e), true);
+    } finally {
+      working(false);
+    }
+  }
+  const m = meta.data;
+  const d = id ? detail.data : undefined;
+  const place = d ? m?.places.find((p) => p.id === d.placeId) : undefined;
+  const error = meta.error || (id ? detail.error : undefined);
+  function render() {
+    if (error)
+      return (
+        <div className="empty" role="alert">
+          {error}
+          <Button onClick={refresh}>Erneut versuchen</Button>
+        </div>
+      );
+    if (busy || !m || (id && !d))
+      return (
+        <Spinner
+          label={busy ? "Import wird vorbereitet …" : "Sammlung wird geladen …"}
+        />
+      );
+    if (editing)
+      return (
+        <Editor
+          data={d}
+          meta={m}
+          dirty={() => mark(true)}
+          back={() => guard(() => edit(false))}
+          saved={(newId) => {
+            mark(false);
+            show(newId);
+            edit(false);
+            refresh();
+            notify("Stufe gespeichert.");
+            if (!d) {
+              change(initial);
+              scroll.current = 0;
+            }
+          }}
+        />
+      );
+    if (d)
+      return (
+        <Specimen
+          data={d}
+          parent={page}
+          place={place}
+          convert={prefs.convert}
+          back={() => {
+            show(undefined);
+            message(undefined);
+          }}
+          edit={() => {
+            message(undefined);
+            edit(true);
+          }}
+          map={() => navigate("Fundstellenkarte", place)}
+          related={() => place && related(place)}
+          notify={notify}
+          refresh={refresh}
+        />
+      );
+    if (page === "Einstellungen")
+      return (
+        <Settings
+          prefs={prefs}
+          meta={m}
+          setPrefs={setPrefs}
+          refresh={refresh}
+          notify={notify}
+          startImport={startImport}
+        />
+      );
+    if (page === "Fundstellenkarte")
+      return (
+        <Suspense fallback={<Spinner label="Karte wird geladen …" />}>
+          <MapPage
+            meta={m}
+            focus={focus}
+            dark={dark}
+            refresh={refresh}
+            notify={notify}
+            related={related}
+          />
+        </Suspense>
+      );
+    return (
+      <Collection
+        key={page}
+        filter={filter}
+        meta={m}
+        change={change}
+        open={show}
+        add={() => edit(true)}
+        scrollRef={scroll}
+        notify={notify}
+        collection={() => navigate("Sammlung")}
+        startImport={startImport}
+        size={prefs.size}
+      />
+    );
+  }
+  const theme = {
+    ...(dark ? webDarkTheme : webLightTheme),
+    fontFamilyBase: '"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif',
+    fontSizeBase300: ["13px", "14px", "17px"][prefs.size],
+    lineHeightBase300: ["18px", "20px", "23px"][prefs.size],
+  };
+  return (
+    <FluentProvider
+      theme={theme}
+      className={
+        "app size" +
+        prefs.size +
+        (dark ? " dark" : "") +
+        (collapsed ? " collapsed" : "")
+      }
+    >
+      <TitleBar notify={notify} />
+      <nav aria-label="Hauptnavigation">
+        <button
+          className="plain hamburger"
+          aria-label="Navigation umschalten"
+          onClick={() => toggle(!collapsed)}
+        >
+          <Navigation20Regular />
+        </button>
+        {pages.map(([name, Regular, Filled]) => (
+          <button
+            key={name}
+            title={name}
+            aria-label={name}
+            aria-current={page === name ? "page" : undefined}
+            className="plain nav"
+            onClick={() => navigate(name)}
+          >
+            {page === name ? <Filled /> : <Regular />}
+            <span>{name}</span>
+          </button>
+        ))}
+      </nav>
+      <main>
+        {note && (
+          <MessageBar intent={note.error ? "error" : "success"}>
+            <MessageBarBody>{note.text}</MessageBarBody>
+            <MessageBarActions
+              containerAction={
+                <Button
+                  appearance="transparent"
+                  icon={<Dismiss16Regular />}
+                  aria-label="Hinweis schließen"
+                  onClick={() => message(undefined)}
+                />
+              }
+            />
+          </MessageBar>
+        )}
+        {render()}
+      </main>
+      {pending && (
+        <Confirm
+          title="Änderungen verwerfen?"
+          text="Deine Eingaben wurden noch nicht gespeichert."
+          action="Verwerfen"
+          cancel={() => setPending(undefined)}
+          accept={() => {
+            mark(false);
+            setPending(undefined);
+            pending();
+          }}
+        />
+      )}
+    </FluentProvider>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);

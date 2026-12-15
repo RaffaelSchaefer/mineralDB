@@ -1,0 +1,18 @@
+Mineraliensammlung 0.1.0 für Windows 11 (x64)
+
+1. Die ZIP-Datei vollständig entpacken. Mineraliensammlung.exe und
+   WebView2Loader.dll müssen im selben Ordner bleiben.
+2. Mineraliensammlung.exe öffnen. Diese Testversion ist nicht signiert.
+   Sie benötigt die Microsoft Edge WebView2 Runtime.
+3. Beim ersten Start „Sammlung importieren“ wählen und die separat
+   übertragene Datei mineral_data_german_211119.json auswählen.
+   Gibt es bereits eine neuere SQLite-Sicherung, stattdessen in den
+   Einstellungen „Wiederherstellen“ wählen.
+4. Zum Ausprobieren „Menzenschwand“ suchen. Der ursprüngliche Bestand
+   enthält 89 Treffer. Eine Zeile öffnet die Stufe.
+
+In den Einstellungen erstellt „Jetzt sichern“ eine Datenbanksicherung.
+Die Fotodateien bitte zusätzlich sichern. Sie bleiben im bisherigen Ordner.
+
+Der Windows-Build wurde auf einem Mac erstellt. Vor der produktiven Nutzung
+bitte auf dem Zielgerät prüfen. Die ZIP enthält keine Sammlungsdaten.

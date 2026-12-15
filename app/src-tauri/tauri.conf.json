@@ -1,5 +1,5 @@
 {
-  "$schema":"../node_modules/@tauri-apps/cli/config.schema.json",
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Mineraliensammlung",
   "version": "0.1.0",
   "identifier": "de.mineraldb.sammlung",
@@ -10,10 +10,30 @@
     "frontendDist": "../dist"
   },
   "app": {
-    "windows":[{"title":"Mineraliensammlung","width":1440,"height":900,"minWidth":820,"minHeight":580,"decorations":false,"center":true}],
+    "windows": [
+      {
+        "title": "Mineraliensammlung",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 820,
+        "minHeight": 580,
+        "decorations": false,
+        "center": true
+      }
+    ],
     "security": {
-      "csp":"default-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://tiles.openfreemap.org; img-src 'self' blob: data: https://tiles.openfreemap.org; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'"
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://tiles.openfreemap.org; img-src 'self' blob: data: https://tiles.openfreemap.org; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'"
     }
   },
-  "bundle":{"active":true,"targets":["app","nsis"],"icon":["icons/32x32.png","icons/128x128.png","icons/128x128@2x.png","icons/icon.icns","icons/icon.ico"]}
+  "bundle": {
+    "active": true,
+    "targets": ["app", "nsis"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  }
 }

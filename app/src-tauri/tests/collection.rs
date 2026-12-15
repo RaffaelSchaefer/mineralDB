@@ -96,6 +96,15 @@ fn local_collection() -> Result<()> {
     assert_eq!(m["count"], 35405);
     assert_eq!(m["places"].as_array().unwrap().len(), 7288);
     assert_eq!(m["refs"], 6652);
+    let originals: Vec<serde_json::Value> = serde_json::from_slice(&std::fs::read(path)?)?;
+    let mut statement = db.prepare("SELECT original FROM specimen ORDER BY id")?;
+    let imported = statement.query_map([], |r| r.get::<_, String>(0))?;
+    for (row, original) in imported.zip(&originals) {
+        assert_eq!(&serde_json::from_str::<serde_json::Value>(&row?)?, original);
+    }
+    drop(statement);
+    let duplicate_count:i64=db.query_row("SELECT count(*) FROM (SELECT code FROM specimen WHERE code!='' GROUP BY code COLLATE BINARY HAVING count(*)>1)",[],|r|r.get(0))?;
+    assert_eq!(duplicate_count, 785);
     let ids = find(
         &db,
         Filter {
@@ -119,5 +128,62 @@ fn local_collection() -> Result<()> {
     let current = detail(&db, id)?;
     assert_eq!(current["original"], d["original"]);
     assert_eq!(current["fields"]["form"], "Neue Beschreibung");
+    Ok(())
+}
+
+#[test]
+fn photo_is_referenced_and_coordinates_survive_restart() -> Result<()> {
+    use mineraliensammlung::{Request, Store};
+    let temp = tempdir()?;
+    let path = temp.path().join("Mineralien.sqlite");
+    let photo = temp.path().join("Stufe 23.png");
+    let source = include_bytes!("../icons/128x128.png");
+    std::fs::write(&photo, source)?;
+    let mut db = open(&path)?;
+    let id = save(
+        &mut db,
+        None,
+        specimen("Mz-23"),
+        false,
+        &[photo.to_string_lossy().to_string()],
+    )?;
+    assert_eq!(
+        find(
+            &db,
+            Filter {
+                photos: true,
+                ..Default::default()
+            }
+        )?,
+        [id]
+    );
+    let data = detail(&db, id)?;
+    let photo_id = data["photos"][0]["id"].as_i64().unwrap();
+    let site = data["placeId"].as_i64().unwrap();
+    drop(db);
+    {
+        let mut store = Store::new(temp.path().into())?;
+        assert!(store
+            .execute(Request::Locate {
+                id: site,
+                lat: Some(100.),
+                lon: Some(0.)
+            })
+            .is_err());
+        store.execute(Request::Locate {
+            id: site,
+            lat: Some(47.8),
+            lon: Some(8.1),
+        })?;
+    }
+    let mut store = Store::new(temp.path().into())?;
+    assert_eq!(store.execute(Request::Meta)?["places"][0]["lat"], 47.8);
+    let linked = store.photo_path(photo_id)?;
+    assert_eq!(linked, photo);
+    assert!(!files::image(&linked, true)?.is_empty());
+    assert!(!files::image(&linked, false)?.is_empty());
+    store.execute(Request::Unlink { id: photo_id })?;
+    assert_eq!(store.execute(Request::Meta)?["photos"], 0);
+    assert_eq!(std::fs::read(photo)?, source);
     Ok(())
 }

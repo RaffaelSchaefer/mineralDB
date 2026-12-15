@@ -2,6 +2,10 @@
 
 Details: [01-framework.md](01-framework.md), [02-domain.md](02-domain.md). Beide Berichte entstanden vor dem Datensatz und vor den Entscheidungen unten. Wo sie abweichen (Svelte, Offline-Kacheln, generische Feldliste), gilt dieses Dokument. Design: `../design/fluent/` (`mockups.figcraft`, Bilder in `out/`).
 
+## Stand der Umsetzung am 15.12.2026
+
+[Erste Desktop-Version, Start und Sicherung](../README.md). Die Bilder unter `design/fluent` dokumentieren den Entwurf vom 14.12. Die App verwendet echte Fotoverknüpfungen. Die Karte wertet alle Fundorttexte lokal aus und zeigt 19.354 Stufen in 25 geschätzten Fundgebieten. Manuell gespeicherte Koordinaten haben Vorrang. Bei Doppelnummern ist die Warnung mit Bestätigung maßgeblich.
+
 ## Entschieden
 
 | Thema | Entscheidung |
@@ -18,6 +22,8 @@ Details: [01-framework.md](01-framework.md), [02-domain.md](02-domain.md). Beide
 | Ansichten | Sammlung, Stufe, Neue Stufe, Fotos, Fundstellenkarte, Einstellungen. Die Auswertung ist gestrichen (Rückmeldung 14.12.2026). |
 | Titelleiste | Eigene Titelleiste in der Farbe der Navigation (Muster Teams/Outlook). |
 | Liste | Nummer als erste Spalte, aufsteigend in Katalogreihenfolge. Fotos nur als Symbol in der Zeile, keine Vorschaubilder. |
+| Fotos (15.12.) | Original am bisherigen Ort lassen und Pfad speichern. Später einen aktualisierbaren Index über Ordner und Dateinamen mit A-Code als Suchmerkmal ergänzen. |
+| Doppelte Nummer (15.12.) | Bei neuer oder geänderter Nummer warnen und nach Bestätigung speichern. Die interne ID bleibt eindeutig. |
 
 ## Technik (entschieden: Tauri 2 + React, Abwägung zur Nachvollziehbarkeit)
 
@@ -30,7 +36,7 @@ Der Framework-Bericht (01) entstand, bevor „Online-Kacheln“ und „ein Haupt
 | Tauri 2 + Leptos | Rust (WASM), Tauri-Backend | Virtualisierung per JS-Interop oder selbst | MapLibre per JS-Interop | wie Tauri | zwei Welten zu verbinden |
 | egui/eframe | Rust, nativ | selbst | `walkers`, Clustering selbst | selbst | Entwurf B ist so nicht umsetzbar |
 
-Meine Einschätzung: Tauri 2 + Svelte ist der sicherste Weg zum fertigen Programm. Wer die Oberfläche in Rust schreiben will, nimmt Dioxus und akzeptiert mehr Eigenbau. In beiden Fällen: SQLite über `rusqlite` mit FTS5, Thumbnails in Rust, Windows-Installer über einen Windows-Runner bei GitHub Actions.
+Die frühere Empfehlung zugunsten von Svelte wurde durch die Entscheidung für Fluent UI React v9 abgelöst. Die erste Version verwendet Tauri 2, React, rusqlite und FTS5.
 
 ## Der Datensatz (`dataset/mineral_data_german_211119.json`)
 
@@ -72,9 +78,9 @@ Richtung B „Werkbank“ (eigene Formen, gezeichnet) ist verworfen: Sie wirkte 
 - Daten in den Mockups sind echte Ausschnitte: Die Liste zeigt die ersten Treffer der Suche „Menzenschwand“ (89) in Katalogreihenfolge, nicht ausgesuchte Zeilen. Fotos sind Platzhalter derselben Mineralart (`design/fluent/img/CREDITS.txt`).
 - Karte: OpenFreeMap (Stile positron/dark). CARTO braucht einen API-Schlüssel. Die Fundstellenkarte nimmt an, dass die 500 größten Fundorte verortet sind (21.967 Stufen, 62 %). Eingezeichnet sind nur die 21 Fundgebiete, die über Stichwörter im Fundort erkannt werden (268 dieser Fundorte, 14.880 Stufen). Die übrigen 232 (7.087 Stufen) fehlen im Bild; die meisten liegen außerhalb des Ausschnitts (Italien, Kanada, Brasilien, Namibia …), etwa 1.300 Stufen aus Deutschland, der Schweiz und Österreich lägen darin.
 
-## Offen
+## Fragen aus der Studie und ihr Stand
 
-0. **Fotoablage.** Die Einstellungen bieten beides an: jedes Foto in den Fotoordner der App kopieren, oder die Fotos im Ordner des Vaters lassen und nur den Pfad merken. Kopie macht Backup und Umzug einfach, verdoppelt aber den Speicher und trennt die App von seinem bisherigen Ordner- und Namensschema. Verweis lässt seinen Arbeitsablauf unberührt, bricht aber bei Umbenennen oder Verschieben. Offen ist die Voreinstellung.
+0. **Fotoablage entschieden.** Verknüpfungen sind der Standard. Die Originaldateien müssen separat gesichert werden.
 1. Original-OpenOffice-Datei fehlt noch (für Fotopfade und den Stand nach 2021). Bis dahin Import nur aus dem JSON, ohne Fotos.
 2. Bedeutung des `A_Code` (Kürzel und die drei Zahlen) – Frage an den Vater.
 3. Smart App Control auf dem Windows-11-Rechner des Vaters prüfen: es kann einen unsignierten Installer ganz blockieren.
@@ -86,7 +92,7 @@ Richtung B „Werkbank“ (eigene Formen, gezeichnet) ist verworfen: Sie wirkte 
 9. Schriftstufe „groß“ (14 px = Fluent Body 1) am Monitor des Vaters prüfen: Sammlung und Stufe in 100 % ansehen lassen.
 10. Mockups auf dem Windows-Rechner ansehen (echte Segoe UI Variable statt Mac-Ersatz).
 11. Eigene Titelleiste in Tauri: Fenster ohne System-Titelleiste, eigener Ziehbereich, eigene Fensterknöpfe. Snap-Layouts unter Windows 11 und die Darstellung unter macOS früh prüfen.
-12. **Doppelte Nummer bei der Eingabe.** Entwurf „Neue Stufe“: Speichern ist gesperrt, solange die Nummer schon vergeben ist. Alternative: nur warnen und speichern lassen, wie beim Import (785 Nummern sind heute schon doppelt).
+12. **Doppelte Nummer entschieden.** Warnen und nach Bestätigung speichern. Der frühere Entwurf mit gesperrtem Speichern ist überholt.
 
 ## Entwürfe Fluent 2
 

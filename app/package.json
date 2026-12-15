@@ -1,14 +1,21 @@
 {
   "name": "mineraliensammlung",
-  "private": true,
   "version": "0.1.0",
+  "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite --port 1420 --strictPort",
-    "build": "tsc --noEmit && vite build",
+    "build": "npm run typecheck && vite build",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint .",
+    "lint:fix": "oxlint --fix .",
+    "format": "oxfmt --write .",
+    "format:check": "oxfmt --check .",
+    "check": "npm run format:check && npm run lint && npm run typecheck",
     "tauri": "tauri",
     "start": "tauri dev",
-    "test": "cargo test --manifest-path src-tauri/Cargo.toml"
+    "test": "npm run test:map && cargo test --manifest-path src-tauri/Cargo.toml",
+    "test:map": "node --experimental-strip-types --test tests/mapPoints.test.mjs"
   },
   "dependencies": {
     "@fluentui/react-components": "^9.75.0",
@@ -23,7 +30,9 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6",
-    "prettier": "^3",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
+    "oxlint-tsgolint": "^7.0.2009",
     "typescript": "^6",
     "vite": "^8"
   }
