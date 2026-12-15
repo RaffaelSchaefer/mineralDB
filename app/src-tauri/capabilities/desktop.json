@@ -1,0 +1,4 @@
+{
+  "identifier":"desktop","description":"Bedienung des eigenen Sammlungsfensters","windows":["main"],
+  "permissions":["core:default","core:window:allow-start-dragging","core:window:allow-minimize","core:window:allow-toggle-maximize","core:window:allow-close"]
+}
