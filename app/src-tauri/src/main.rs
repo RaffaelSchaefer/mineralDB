@@ -2,6 +2,7 @@
 use mineraliensammlung::{files, Request, Store};
 use std::sync::{Arc, Mutex};
 use tauri::{Manager, State};
+use tauri_plugin_updater::UpdaterExt;
 type Database = Arc<Mutex<Store>>;
 
 #[tauri::command]
@@ -38,8 +39,37 @@ async fn photo(
     .map_err(|e| e.to_string())?
 }
 
+// Die Liste der Versionen (latest.json) liegt am neuesten Release auf GitHub. Das Plugin prüft
+// jedes Paket gegen plugins.updater.pubkey, Vorabversionen überspringt releases/latest.
+#[tauri::command]
+async fn check_update(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    let update = app.updater().map_err(update_error)?.check().await;
+    Ok(update.map_err(update_error)?.map(|update| update.version))
+}
+
+#[tauri::command]
+async fn install_update(app: tauri::AppHandle) -> Result<(), String> {
+    // ponytail: noch einmal nachsehen statt das Update aus check_update zu merken.
+    let update = app.updater().map_err(update_error)?.check().await;
+    let Some(update) = update.map_err(update_error)? else {
+        return Ok(());
+    };
+    // ponytail: kein Fortschritt, das Paket ist klein. Ein Channel wie in jelly, wenn das Laden zu lange dauert.
+    update
+        .download_and_install(|_, _| {}, || {})
+        .await
+        .map_err(update_error)?;
+    // Unter Windows beendet schon der Installer die App und startet sie neu.
+    app.restart()
+}
+
+fn update_error(error: tauri_plugin_updater::Error) -> String {
+    format!("Das Update hat nicht geklappt: {error}")
+}
+
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.unminimize();
@@ -51,7 +81,12 @@ fn main() {
             app.manage(Arc::new(Mutex::new(Store::new(folder)?)));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![request, photo])
+        .invoke_handler(tauri::generate_handler![
+            request,
+            photo,
+            check_update,
+            install_update
+        ])
         .run(tauri::generate_context!())
         .expect("Mineraliensammlung konnte nicht gestartet werden");
 }

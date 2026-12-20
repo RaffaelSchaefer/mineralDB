@@ -1,6 +1,6 @@
 {
   "name": "mineraliensammlung",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -14,8 +14,8 @@
     "check": "npm run format:check && npm run lint && npm run typecheck",
     "tauri": "tauri",
     "start": "tauri dev",
-    "test": "npm run test:map && cargo test --manifest-path src-tauri/Cargo.toml",
-    "test:map": "node --experimental-strip-types --test tests/mapPoints.test.mjs"
+    "test": "npm run test:js && cargo test --manifest-path src-tauri/Cargo.toml",
+    "test:js": "node --experimental-strip-types --test tests/*.test.mjs"
   },
   "dependencies": {
     "@fluentui/react-components": "^9.75.0",

@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Mineraliensammlung",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "identifier": "de.mineraldb.sammlung",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -25,9 +25,19 @@
       "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://tiles.openfreemap.org; img-src 'self' blob: data: https://tiles.openfreemap.org; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'"
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDBFNjcwNTI0Q0MxRkFGQjEKUldTeHJ4L01KQVZuRG9Tby9XaDVlVE8xY2RIWWF4cnRtYUkrWEJuMEtPSjFIWkFQb1E5RXcxL2wK",
+      "endpoints": [
+        "https://github.com/RaffaelSchaefer/mineralDB/releases/latest/download/latest.json"
+      ],
+      "windows": { "installMode": "passive" }
+    }
+  },
   "bundle": {
     "active": true,
-    "targets": ["app", "nsis"],
+    "targets": ["app", "dmg", "nsis"],
+    "macOS": { "signingIdentity": "-" },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

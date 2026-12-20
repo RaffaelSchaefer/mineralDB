@@ -24,7 +24,7 @@ import {
   Square12Regular,
   Dismiss16Regular,
 } from "@fluentui/react-icons";
-import { isTauri } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   initial,
@@ -120,6 +120,8 @@ function App() {
   const scroll = useRef(0);
   const [note, message] = useState<{ text: string; error: boolean }>();
   const notify = (text: string, error = false) => message({ text, error });
+  const [update, offer] = useState<string | null>(null);
+  const [updating, setUpdating] = useState(false);
   const meta = useQuery<Meta>("meta", {}, version);
   const detail = useQuery<Detail>("detail", id ? { id } : null, version);
   useEffect(() => {
@@ -150,6 +152,11 @@ function App() {
     };
   }, []);
   useEffect(() => {
+    // ponytail: nur beim Start nachsehen. Ohne Netz bleibt es still.
+    if (isTauri())
+      void invoke<string | null>("check_update").then(offer, () => null);
+  }, []);
+  useEffect(() => {
     if (!dirty || !isTauri()) return;
     const win = getCurrentWindow();
     const listener = win.onCloseRequested((e) => {
@@ -163,6 +170,18 @@ function App() {
   function guard(action: () => void) {
     if (dirty) setPending(() => action);
     else action();
+  }
+  function installUpdate() {
+    guard(() => {
+      setUpdating(true);
+      // Kehrt der Aufruf zurück, gab es doch nichts mehr. Sonst startet die App neu.
+      invoke("install_update")
+        .then(
+          () => offer(null),
+          (e) => notify(String(e), true),
+        )
+        .finally(() => setUpdating(false));
+    });
   }
   function navigate(to: Page, site?: Place) {
     guard(() => {
@@ -338,6 +357,29 @@ function App() {
         ))}
       </nav>
       <main>
+        {update && (
+          <MessageBar intent="info">
+            <MessageBarBody>
+              Version {update} ist verfügbar. Beim Aktualisieren startet die App
+              neu.
+            </MessageBarBody>
+            <MessageBarActions
+              containerAction={
+                <Button
+                  appearance="transparent"
+                  icon={<Dismiss16Regular />}
+                  aria-label="Später aktualisieren"
+                  disabled={updating}
+                  onClick={() => offer(null)}
+                />
+              }
+            >
+              <Button disabled={updating} onClick={installUpdate}>
+                {updating ? "Lädt …" : "Jetzt aktualisieren"}
+              </Button>
+            </MessageBarActions>
+          </MessageBar>
+        )}
         {note && (
           <MessageBar intent={note.error ? "error" : "success"}>
             <MessageBarBody>{note.text}</MessageBarBody>

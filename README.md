@@ -1,12 +1,12 @@
-# Mineraliensammlung 0.1.0
+# Mineraliensammlung
 
-Erste lokale Desktop-Version für die private Sammlung. Unter [releases](releases) liegen die App für Macs mit Apple Silicon und die ZIP für Windows 11 x64. Die Programme enthalten weder die Sammlungsdatei noch Beispielbilder.
+Lokale Desktop-App für die private Sammlung. Unter [Releases](https://github.com/RaffaelSchaefer/mineralDB/releases/latest) liegen die DMG für Macs mit Apple Silicon und der Installer für Windows 11 x64. Die App sucht beim Start nach einer neuen Version und spielt sie auf Knopfdruck ein. Die Programme enthalten weder die Sammlungsdatei noch Beispielbilder.
 
 ## Ausprobieren
 
 Auf dem Entwicklungs-Mac ist der JSON-Bestand vom 19.11.2021 bereits importiert. Öffne die App und suche nach **Menzenschwand**. Die 89 Treffer lassen sich mit dem Filter **Mineral** weiter eingrenzen. Ein Klick auf eine Zeile öffnet die Details. Unter **Originaldaten des Imports** stehen alle zwölf ursprünglichen Felder, auch nach späteren Änderungen.
 
-Auf Windows die ZIP vollständig entpacken und die EXE neben der DLL belassen. Diese erste Windows-Version wurde auf macOS kompiliert. Sie ist unsigniert und auf Windows noch ungeprüft. Sie benötigt WebView2. Der Mac-Build ist lokal signiert und nicht notarisiert.
+Auf Windows den Installer (`…-setup.exe`) ausführen. Er ist unsigniert, SmartScreen fragt deshalb nach („Weitere Informationen“, „Trotzdem ausführen“), und lädt WebView2 bei Bedarf nach. Auf dem Mac die App aus der DMG nach „Programme“ ziehen. Sie ist nur ad-hoc signiert und nicht notarisiert: Beim ersten Start blockiert macOS sie, freigeben geht unter Systemeinstellungen, Datenschutz & Sicherheit, „Trotzdem öffnen“. Die Version 0.1.0 (ZIP bzw. kopierte App) kann sich noch nicht selbst aktualisieren, sie wird einmal von Hand durch ein Release ersetzt. Die Sammlung bleibt dabei erhalten.
 
 Auf einem neuen Rechner gibt es zwei Möglichkeiten.
 
@@ -81,4 +81,19 @@ npm run tauri build -- --bundles app
 npm run tauri build -- --bundles nsis
 ```
 
-Die Ausgabe liegt unter `app/src-tauri/target/release/bundle/`. Der vorhandene Windows-Testbuild ist ein ZIP mit EXE und WebView2Loader.dll. [Prüfprotokoll](design-qa.md) und [Designentscheidungen](research/00-zusammenfassung.md).
+Die Ausgabe liegt unter `app/src-tauri/target/release/bundle/`. [Prüfprotokoll](design-qa.md) und [Designentscheidungen](research/00-zusammenfassung.md).
+
+### Pipeline, Release und Updates
+
+[`.github/workflows/app.yml`](.github/workflows/app.yml) prüft jeden Push auf `main` und jeden Pull Request, der `app/` ändert: Formatierung, Lint, Typen, Tests, `cargo fmt` und `clippy`. Gebaut wird nur beim manuellen Start (Bundles als Artefakte am Lauf) und bei einem Tag. Ein Release entsteht aus einem Tag. Vorher die Version in `app/src-tauri/tauri.conf.json` anheben, dann:
+
+```sh
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+Der Lauf bricht ab, wenn der Tag nicht zur Version passt. Er baut den Windows-Installer und die macOS-App, signiert die Update-Pakete und hängt sie samt `latest.json` ([`updater-manifest.mjs`](app/scripts/updater-manifest.mjs)) an das Release. Ein Bindestrich im Tag (`v0.3.0-beta.1`) macht daraus eine Vorabversion. Die erreicht keine installierte App, denn die liest `releases/latest/download/latest.json` (`plugins.updater.endpoints`).
+
+Das Update übernimmt `tauri-plugin-updater` in Rust (`check_update` und `install_update` in [`main.rs`](app/src-tauri/src/main.rs)). Es prüft jedes Paket gegen `plugins.updater.pubkey`. Der private Schlüssel liegt in `~/.tauri/mineraldb.key`, das Passwort daneben in `mineraldb.key.password`, beides außerdem in den Repository-Secrets `TAURI_SIGNING_PRIVATE_KEY` und `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. **Den Schlüssel sicher aufheben: Geht er verloren, kann keine installierte App mehr aktualisiert werden.** Die Update-Pakete schaltet erst `--config src-tauri/tauri.updater.conf.json` ein, ein lokales `npm run tauri build` braucht den Schlüssel deshalb nicht.
+
+Testen lässt sich das Update nur mit zwei echten Releases: eins installieren, das nächste veröffentlichen, die installierte App starten. `npm start` spielt nichts ein.
