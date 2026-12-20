@@ -39,13 +39,16 @@ import {
 import { Acquisition, exportCsv, Photo } from "./shared";
 import { canRank, conditions, removeLast, type Search } from "./search";
 import { SearchControls } from "./SearchControls";
+import { createHighlights } from "./Highlight";
 
 const columns = [
-  ["code", "Nummer"],
-  ["mineral", "Mineral"],
+  ["code", "Nummer", "Ohne Nummer"],
+  ["mineral", "Mineral", "Ohne Namen"],
+  ["companions", "Paragenese"],
+  ["form", "Ausprägung"],
   ["place", "Fundort"],
   ["country", "Land"],
-];
+] as const;
 const hidden = [
   ["kind", "Erwerb"],
   ["value", "Wert"],
@@ -82,6 +85,7 @@ export default function Collection({
     height: 800,
   });
   const query = useMemo(() => conditions(f), [f]);
+  const highlights = useMemo(() => createHighlights(query), [query]);
   const ranked = canRank(query);
   const { data: ids, error } = useQuery<number[]>(
     "find",
@@ -163,7 +167,12 @@ export default function Collection({
         <h1>{f.photos ? "Fotos" : "Sammlung"}</h1>
         {!f.photos && (
           <div className="tools actions">
-            <Button appearance="primary" icon={<Add20Regular />} onClick={add}>
+            <Button
+              data-tutorial="add"
+              appearance="primary"
+              icon={<Add20Regular />}
+              onClick={add}
+            >
               Neue Stufe
             </Button>
             {!meta.count && (
@@ -331,8 +340,10 @@ export default function Collection({
                       />
                     </CardPreview>
                     <div>
-                      <strong>{row.mineral}</strong>
-                      <small>{row.code}</small>
+                      <strong>
+                        {highlights.field("mineral", row.mineral)}
+                      </strong>
+                      <small>{highlights.field("code", row.code)}</small>
                     </div>
                   </Card>
                 ) : (
@@ -364,18 +375,14 @@ export default function Collection({
                       >
                         {(row.photo || row.reference) && <Image16Regular />}
                       </span>
-                      <span title={row.code}>{row.code || "Ohne Nummer"}</span>
-                      {[
-                        row.mineral || "Ohne Namen",
-                        row.place,
-                        row.country,
-                      ].map((s, i) => (
-                        <span key={i} title={s}>
-                          {s}
+                      {columns.map(([key, , fallback]) => (
+                        <span key={key} title={row[key]}>
+                          {highlights.field(key, row[key], row.placeId) ||
+                            fallback}
                         </span>
                       ))}
                     </button>
-                    <Acquisition fields={row} />
+                    <Acquisition fields={row} highlights={highlights} />
                   </div>
                 ),
               )}

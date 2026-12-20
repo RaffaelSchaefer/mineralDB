@@ -7,6 +7,7 @@ import {
   ArrowImport20Regular,
   ArrowSync20Regular,
   FolderOpen20Regular,
+  BookOpen20Regular,
 } from "@fluentui/react-icons";
 import { type Meta, type Prefs, type Notice, number, request } from "./api";
 import { Confirm, exportCsv } from "./shared";
@@ -17,6 +18,7 @@ type Props = {
   notify: Notice;
   refresh: () => void;
   startImport: () => void;
+  startTutorial: () => void;
   indexPhotos: () => void;
 };
 export default function Settings({
@@ -26,6 +28,7 @@ export default function Settings({
   notify,
   refresh,
   startImport,
+  startTutorial,
   indexPhotos,
 }: Props) {
   const [confirm, set] = useState(false);
@@ -104,6 +107,13 @@ export default function Settings({
               checked={prefs.convert}
               onChange={(_, d) => setPrefs({ ...prefs, convert: d.checked })}
             />
+          </article>
+          <article>
+            <h2>Erste Schritte</h2>
+            <p>Lerne die wichtigsten Funktionen der Sammlung kennen.</p>
+            <Button icon={<BookOpen20Regular />} onClick={startTutorial}>
+              Tutorial starten
+            </Button>
           </article>
         </div>
         <div className="stack">

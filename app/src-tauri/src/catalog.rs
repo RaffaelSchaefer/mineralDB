@@ -1,5 +1,5 @@
 use anyhow::{bail, ensure, Result};
-use rusqlite::{params, Connection, OptionalExtension, Transaction};
+use rusqlite::{functions::FunctionFlags, params, Connection, OptionalExtension, Transaction};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
@@ -11,6 +11,13 @@ use std::{
 pub fn open(path: &Path) -> Result<Connection> {
     let db = Connection::open(path)?;
     db.execute_batch("PRAGMA foreign_keys=ON; PRAGMA trusted_schema=OFF;")?;
+    // SQLite lower() kennt nur ASCII. Auch Feldfilter sollen z. B. „HÄMATIT“ finden.
+    db.create_scalar_function(
+        "lower_unicode",
+        1,
+        FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
+        |ctx| Ok(ctx.get_raw(0).as_str()?.to_lowercase()),
+    )?;
     let version: i64 = db.query_row("PRAGMA user_version", [], |row| row.get(0))?;
     match version {
         0 => {
@@ -254,9 +261,27 @@ pub fn save(
 pub enum FilterField {
     Text,
     Mineral,
+    Companions,
+    Form,
     Country,
     Kind,
     Place,
+}
+
+// Die langen Freitexte erst beim Öffnen des jeweiligen Filters laden.
+pub fn filter_values(db: &Connection, field: FilterField, term: &str) -> Result<Vec<String>> {
+    let column = match field {
+        FilterField::Companions => "companions",
+        FilterField::Form => "form",
+        _ => bail!("Unbekanntes Textfeld."),
+    };
+    let mut stmt = db.prepare(&format!(
+        "SELECT {column} FROM specimen
+         WHERE trim({column}) <> '' AND (?1 = '' OR instr(lower_unicode({column}), ?1) > 0)
+         GROUP BY {column} ORDER BY count(*) DESC, {column} COLLATE NOCASE LIMIT 40"
+    ))?;
+    let values = stmt.query_map([term.trim().to_lowercase()], |row| row.get(0))?;
+    Ok(values.collect::<rusqlite::Result<_>>()?)
 }
 
 #[derive(Deserialize)]
@@ -284,7 +309,7 @@ pub struct Filter {
     pub desc: bool,
 }
 
-/// Pro Feld und Wert entscheidet das letzte Vorzeichen. Nur im Volltext
+/// Pro Feld und Wert entscheidet das letzte Vorzeichen. Bei „enthält“
 /// werden verschiedene Schreibweisen desselben Worts zusammengefasst.
 fn groups(f: &Filter) -> BTreeMap<(FilterField, bool), Vec<String>> {
     use FilterField::*;
@@ -307,8 +332,8 @@ fn groups(f: &Filter) -> BTreeMap<(FilterField, bool), Vec<String>> {
         signs.insert((Place, place.to_string()), false);
     }
     for rule in &f.rules {
-        let value = if rule.field == Text {
-            if rule.value.trim().is_empty() {
+        let value = if matches!(rule.field, Text | Companions | Form) {
+            if rule.field == Text && rule.value.trim().is_empty() {
                 continue;
             }
             rule.value.trim().to_lowercase()
@@ -423,12 +448,28 @@ pub fn find(db: &Connection, f: Filter) -> Result<Vec<i64>> {
         let column = match field {
             FilterField::Text => unreachable!(),
             FilterField::Mineral => "s.mineral",
+            FilterField::Companions => "s.companions",
+            FilterField::Form => "s.form",
             FilterField::Country => "coalesce(p.country,'')",
             FilterField::Kind => "s.kind",
             // Bei der Auswahl auf der Karte den Index by_place weiter nutzen.
             FilterField::Place if !exclude && !values.iter().any(String::is_empty) => "s.place_id",
             FilterField::Place => "coalesce(cast(s.place_id AS TEXT),'')",
         };
+        if matches!(field, FilterField::Companions | FilterField::Form) {
+            let mut parts = Vec::new();
+            for value in values {
+                if value.is_empty() {
+                    parts.push(format!("trim({column}) = ''"));
+                } else {
+                    parts.push(format!("instr(lower_unicode({column}), ?) > 0"));
+                    args.push(value);
+                }
+            }
+            let prefix = if exclude { "NOT " } else { "" };
+            clauses.push(format!("{prefix}({})", parts.join(" OR ")));
+            continue;
+        }
         let op = if exclude { "NOT IN" } else { "IN" };
         clauses.push(format!("{column} {op} (SELECT value FROM json_each(?))"));
         args.push(serde_json::to_string(&values)?);
@@ -438,6 +479,8 @@ pub fn find(db: &Connection, f: Filter) -> Result<Vec<i64>> {
     }
     let order = match f.sort.as_str() {
         "mineral" => "mineral COLLATE NOCASE",
+        "companions" => "companions COLLATE NOCASE",
+        "form" => "form COLLATE NOCASE",
         "place" => "name COLLATE NOCASE",
         "country" => "country COLLATE NOCASE",
         "kind" => "kind",
@@ -466,13 +509,15 @@ pub fn find(db: &Connection, f: Filter) -> Result<Vec<i64>> {
 
 pub fn rows(db: &Connection, ids: Vec<i64>) -> Result<Vec<Value>> {
     let mut stmt=db.prepare("SELECT s.id,code,mineral,name,country,kind,source,cents,currency,photo_ref,
+        companions,form,place_id,year,
         (SELECT min(id) FROM photo WHERE specimen_id=s.id) FROM json_each(?) j JOIN specimen s ON s.id=j.value
         LEFT JOIN place p ON p.id=s.place_id ORDER BY j.key")?;
     let rows=stmt.query_map([serde_json::to_string(&ids)?],|r|{
         let text=|i:usize|r.get::<_,Option<String>>(i).map(Option::unwrap_or_default);
         Ok(json!({"id":r.get::<_,i64>(0)?,"code":text(1)?,"mineral":text(2)?,"place":text(3)?,"country":text(4)?,
         "kind":text(5)?,"source":text(6)?,"cents":r.get::<_,Option<i64>>(7)?,"currency":text(8)?,
-        "reference":r.get::<_,bool>(9)?,"photo":r.get::<_,Option<i64>>(10)?}))
+        "reference":r.get::<_,bool>(9)?,"companions":text(10)?,"form":text(11)?,
+        "placeId":r.get::<_,Option<i64>>(12)?,"year":text(13)?,"photo":r.get::<_,Option<i64>>(14)?}))
     })?.collect::<rusqlite::Result<_>>()?;
     Ok(rows)
 }

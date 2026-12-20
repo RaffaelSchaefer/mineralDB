@@ -1,4 +1,11 @@
-export type SearchField = "text" | "mineral" | "country" | "kind" | "place";
+export type SearchField =
+  | "text"
+  | "mineral"
+  | "companions"
+  | "form"
+  | "country"
+  | "kind"
+  | "place";
 export type Rule = {
   field: SearchField;
   /** Fundorte verwenden ihre ID als Text. Ein leerer Feldwert steht für „ohne Angabe“. */
@@ -6,8 +13,14 @@ export type Rule = {
   exclude: boolean;
 };
 
+export function isTextField(field: SearchField) {
+  return field === "text" || field === "companions" || field === "form";
+}
+
 function ruleKey({ field, value }: Rule) {
-  return field + ":" + (field === "text" ? value.toLowerCase() : value);
+  return (
+    field + ":" + (isTextField(field) ? value.trim().toLowerCase() : value)
+  );
 }
 
 /** Wie beim Hinzufügen per Klick gewinnt das zuletzt gesetzte Vorzeichen. */

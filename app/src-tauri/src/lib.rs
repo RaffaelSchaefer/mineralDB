@@ -36,6 +36,10 @@ pub enum Request {
     Find {
         filter: catalog::Filter,
     },
+    FilterValues {
+        field: catalog::FilterField,
+        term: String,
+    },
     Rows {
         ids: Vec<i64>,
     },
@@ -160,6 +164,7 @@ impl Store {
                 meta
             }
             Find { filter } => json!(catalog::find(db, filter)?),
+            FilterValues { field, term } => json!(catalog::filter_values(db, field, &term)?),
             Rows { ids } => json!(catalog::rows(db, ids)?),
             Detail { id } => catalog::detail(db, id)?,
             Duplicate { code, id } => json!(catalog::duplicate(db, &code, id)?),

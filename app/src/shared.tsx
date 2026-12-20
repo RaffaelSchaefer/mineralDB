@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, type ReactNode } from "react";
 import {
   Button,
   Popover,
@@ -13,6 +13,7 @@ import {
 } from "@fluentui/react-icons";
 import { invoke } from "@tauri-apps/api/core";
 import { amount, request, type Fields, type Notice } from "./api";
+import { highlight, type Highlights } from "./Highlight";
 
 export function Crumb({
   parent,
@@ -33,11 +34,7 @@ export function Crumb({
     </div>
   );
 }
-export function Facts({
-  entries,
-}: {
-  entries: Record<string, string | undefined>;
-}) {
+export function Facts({ entries }: { entries: Record<string, ReactNode> }) {
   return (
     <dl>
       {Object.entries(entries)
@@ -54,12 +51,15 @@ export function Facts({
 // Erwerb und Wert liegen nie offen, sondern erst nach Klick auf „…“.
 export function Acquisition({
   fields: f,
+  highlights,
   convert,
 }: {
-  fields: Pick<Fields, "kind" | "source" | "cents" | "currency"> &
-    Partial<Pick<Fields, "year" | "price">>;
+  fields: Pick<Fields, "kind" | "source" | "year" | "cents" | "currency"> &
+    Partial<Pick<Fields, "price">>;
+  highlights: Highlights;
   convert?: boolean;
 }) {
+  const hits = highlights.acquisition(f.kind, f.source, f.year);
   return (
     <Popover positioning="below-end" closeOnScroll>
       <PopoverTrigger disableButtonEnhancement>
@@ -78,9 +78,9 @@ export function Acquisition({
         <h2>Erwerb und Wert</h2>
         <Facts
           entries={{
-            Erwerb: f.kind || "Keine Angabe",
-            Quelle: f.source,
-            Jahr: f.year,
+            Erwerb: highlight(f.kind, hits.kind) || "Keine Angabe",
+            Quelle: highlight(f.source, hits.source),
+            Jahr: highlight(f.year, hits.year),
             Preis: f.price,
             Wert: amount(f, convert),
           }}

@@ -12,10 +12,13 @@ import {
   Filter20Regular,
   Subtract16Regular,
 } from "@fluentui/react-icons";
-import type { Meta } from "./api";
+import { useQuery, type Meta } from "./api";
+import { highlight } from "./Highlight";
+import { matchTerms } from "./matches";
 import {
   acceptSearch,
   editRule,
+  isTextField,
   parseSearch,
   type Rule,
   type Search,
@@ -26,6 +29,8 @@ import "./search.css";
 const labels = {
   text: "Volltext",
   mineral: "Mineral",
+  companions: "Paragenese",
+  form: "Ausprägung",
   country: "Land",
   kind: "Erwerbsart",
   place: "Fundort",
@@ -49,6 +54,8 @@ function options(meta: Meta) {
   const values: Record<SearchField, Choice[]> = {
     text: [],
     mineral: [],
+    companions: [],
+    form: [],
     country: [],
     kind: [],
     place: [],
@@ -94,23 +101,40 @@ export function SearchControls({ search, meta, change, reset }: Props) {
   const parsed = useMemo(() => parseSearch(q), [q]);
   const { values, places } = useMemo(() => options(meta), [meta]);
   const term = editor ? editor.term.trim() : parsed.value;
+  const matchTerm = useMemo(() => matchTerms([term]), [term]);
+  const { data: suggestions } = useQuery<string[]>(
+    "filterValues",
+    editor && (editor.field === "companions" || editor.field === "form")
+      ? { field: editor.field, term }
+      : null,
+    0,
+    term ? 125 : 0,
+  );
   const choices = useMemo(() => {
     if (!open) return [];
-    if (editor && editor.field !== "text")
-      return matches(values[editor.field], term, 40);
-    const results: Choice[] = term
-      ? [{ field: "text", value: term, name: term }]
-      : [];
-    if (!editor) {
-      for (const field of fields) {
-        if (field !== "text")
-          results.push(
-            ...matches(values[field], term, field === "mineral" ? 3 : 2),
-          );
+    const results: Choice[] = [];
+    for (const field of editor ? [editor.field] : fields) {
+      if (isTextField(field)) {
+        if (term) results.push({ field, value: term, name: term });
+        if (editor && field !== "text") {
+          if (!term) results.push(...values[field]);
+          for (const name of suggestions ?? []) {
+            if (name.toLowerCase() !== term.toLowerCase())
+              results.push({ field, value: name, name });
+          }
+        }
+      } else {
+        results.push(
+          ...matches(
+            values[field],
+            term,
+            editor ? 40 : field === "mineral" ? 3 : 2,
+          ),
+        );
       }
     }
     return results;
-  }, [open, editor, term, values]);
+  }, [open, editor, term, values, suggestions]);
   const minus = editor
     ? !!editor.original?.exclude
     : parsed.start >= 0 && q[parsed.start] !== "+";
@@ -159,7 +183,7 @@ export function SearchControls({ search, meta, change, reset }: Props) {
     setEditor({
       original,
       field: original?.field ?? "mineral",
-      term: original ? nameOf(original) : "",
+      term: original?.value ? nameOf(original) : "",
     });
   }
   function replace(original?: Rule, next?: Rule) {
@@ -230,7 +254,7 @@ export function SearchControls({ search, meta, change, reset }: Props) {
   }
   return (
     <div ref={root} className="searchControls" onKeyDownCapture={keys}>
-      <div className="searchLine">
+      <div className="searchLine" data-tutorial="search">
         <SearchBox
           id="search"
           input={{ ref: input }}
@@ -300,8 +324,8 @@ export function SearchControls({ search, meta, change, reset }: Props) {
                     ref={editInput}
                     aria-label="Filterwert"
                     placeholder={
-                      editor.field === "text"
-                        ? "Schlagwort eingeben"
+                      isTextField(editor.field)
+                        ? "Enthaltenen Text eingeben"
                         : "Wert suchen …"
                     }
                     value={editor.term}
@@ -337,17 +361,17 @@ export function SearchControls({ search, meta, change, reset }: Props) {
               {choices.map((c) => {
                 const prefix =
                   labels[c.field] +
-                  (c.field === "text"
-                    ? " enthält "
-                    : c.value
-                      ? " ist "
-                      : " · ");
+                  (!c.value
+                    ? " · "
+                    : isTextField(c.field)
+                      ? " enthält "
+                      : " ist ");
                 const title = prefix + c.name;
                 return (
                   <div className="searchChoice" key={c.field + ":" + c.value}>
                     <span title={title}>
                       <span className="choiceLabel">{prefix}</span>
-                      {c.name}
+                      {highlight(c.name, matchTerm(c.name))}
                     </span>
                     <Button
                       size="small"

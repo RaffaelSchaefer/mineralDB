@@ -35,8 +35,12 @@ import {
 import { Acquisition, Confirm, Crumb, Facts, Photo } from "./shared";
 import { SuggestedInput } from "./SuggestionField";
 import { measurementWarning } from "./measurements";
+import { conditions, type Search } from "./search";
+import { createHighlights } from "./Highlight";
+
 type DetailProps = {
   data: Detail;
+  search: Search;
   parent: string;
   place?: Place;
   convert: boolean;
@@ -49,6 +53,7 @@ type DetailProps = {
 };
 export function Specimen({
   data,
+  search,
   parent,
   back,
   place,
@@ -64,6 +69,14 @@ export function Specimen({
   const { fields: f, photos, original, id } = data;
   const active = photos[selected] ?? photos[0];
   const title = f.mineral || "Ohne Namen";
+  const highlights = useMemo(
+    () => createHighlights(conditions(search)),
+    [search],
+  );
+  const mineral = highlights.field("mineral", f.mineral) || title;
+  const code = highlights.field("code", f.code);
+  const site = highlights.field("place", f.place, data.placeId);
+  const country = highlights.field("country", data.country);
   async function add() {
     try {
       const paths = await pickPhotos();
@@ -89,7 +102,7 @@ export function Specimen({
     <section className="sheet">
       <Crumb parent={parent} title={title} back={back} />
       <div className="title">
-        <h1>{title}</h1>
+        <h1>{mineral}</h1>
         {f.code && (
           <Badge
             appearance="tint"
@@ -97,12 +110,14 @@ export function Specimen({
             size="large"
             shape="rounded"
           >
-            {f.code}
+            {code}
           </Badge>
         )}
       </div>
       <div className="sub">
-        {[f.place, data.country].filter(Boolean).join(" · ")}
+        {site}
+        {site && country && " · "}
+        {country}
       </div>
       <div className="tools detailActions">
         <Button icon={<Edit20Regular />} onClick={edit}>
@@ -117,7 +132,7 @@ export function Specimen({
             {place.lat === null ? "Fundort verorten" : "Auf Karte zeigen"}
           </Button>
         )}
-        <Acquisition fields={f} convert={convert} />
+        <Acquisition fields={f} highlights={highlights} convert={convert} />
       </div>
       <div className="columns details">
         <div>
@@ -171,10 +186,10 @@ export function Specimen({
             <h2>Beschreibung</h2>
             <Facts
               entries={{
-                Mineral: title,
-                Ausbildung: f.form,
-                Paragenese: f.companions,
-                Nummer: f.code,
+                Mineral: mineral,
+                Paragenese: highlights.field("companions", f.companions) || "—",
+                Ausprägung: highlights.field("form", f.form) || "—",
+                Nummer: code,
               }}
             />
           </article>
@@ -182,8 +197,8 @@ export function Specimen({
             <h2>Fundort</h2>
             <Facts
               entries={{
-                Fundstelle: f.place || "Unbekannt",
-                Land: data.country,
+                Fundstelle: site || "Unbekannt",
+                Land: country,
                 Koordinaten:
                   place?.lat != null
                     ? place.lat.toFixed(5) + ", " + place.lon?.toFixed(5)
@@ -374,7 +389,7 @@ export function Editor({ data, meta, back, saved, dirty }: Props) {
               change={field("place")}
             />
             <Field
-              label="Ausbildung"
+              label="Ausprägung"
               hint={sizeHint ? <Caution>{sizeHint}</Caution> : undefined}
             >
               <Textarea

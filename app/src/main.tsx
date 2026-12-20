@@ -44,6 +44,7 @@ import { Specimen, Editor } from "./Specimen";
 import { Confirm } from "./shared";
 import Settings from "./Settings";
 import Onboarding from "./Onboarding";
+import Tutorial from "./Tutorial";
 import "./style.css";
 
 const MapPage = lazy(() => import("./MapPage"));
@@ -119,6 +120,7 @@ function App() {
   const [filter, change] = useState<Filter>(initial);
   const [busy, working] = useState("");
   const [manualImport, setManualImport] = useState(false);
+  const [tutorial, setTutorial] = useState(false);
   const scroll = useRef(0);
   const [note, message] = useState<{
     text: string;
@@ -255,6 +257,7 @@ function App() {
           savedFolder={m.folder}
           finish={(summary, warning) => {
             setManualImport(false);
+            if (m.onboarding) setTutorial(true);
             if (summary) {
               navigate("Sammlung");
               change(initial);
@@ -292,6 +295,7 @@ function App() {
       return (
         <Specimen
           data={d}
+          search={filter}
           parent={page}
           place={place}
           convert={prefs.convert}
@@ -318,6 +322,10 @@ function App() {
           refresh={refresh}
           notify={notify}
           startImport={startImport}
+          startTutorial={() => {
+            navigate("Sammlung");
+            setTutorial(true);
+          }}
           indexPhotos={indexPhotos}
         />
       );
@@ -335,19 +343,24 @@ function App() {
         </Suspense>
       );
     return (
-      <Collection
-        key={page}
-        filter={filter}
-        meta={m}
-        change={change}
-        open={show}
-        add={() => edit(true)}
-        scrollRef={scroll}
-        notify={notify}
-        collection={() => navigate("Sammlung")}
-        startImport={startImport}
-        size={prefs.size}
-      />
+      <>
+        <Collection
+          key={page}
+          filter={filter}
+          meta={m}
+          change={change}
+          open={show}
+          add={() => edit(true)}
+          scrollRef={scroll}
+          notify={notify}
+          collection={() => navigate("Sammlung")}
+          startImport={startImport}
+          size={prefs.size}
+        />
+        {tutorial && page === "Sammlung" && (
+          <Tutorial meta={m} close={() => setTutorial(false)} />
+        )}
+      </>
     );
   }
   const theme = {
@@ -379,6 +392,7 @@ function App() {
           {pages.map(([name, Regular, Filled]) => (
             <button
               key={name}
+              data-tutorial={name}
               title={name}
               aria-label={name}
               aria-current={page === name ? "page" : undefined}

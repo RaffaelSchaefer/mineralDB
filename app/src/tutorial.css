@@ -1,0 +1,89 @@
+/* Der transparente Dialog rahmt das Bedienelement ein. Der Schatten
+   verdunkelt nur die Umgebung, der Hinweis liegt neben dem Rahmen. */
+.tutorial {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  max-width: none;
+  max-height: none;
+  overflow: visible;
+  border: 0;
+  border-radius: var(--borderRadiusMedium);
+  color: inherit;
+  background: transparent;
+  box-shadow:
+    0 0 0 3px var(--base),
+    0 0 0 5px var(--accent),
+    0 0 0 100vmax rgb(0 0 0 / 40%);
+}
+.tutorial::backdrop {
+  background: transparent;
+}
+.tutorial-tip {
+  position: absolute;
+  top: calc(100% + 20px);
+  left: 0;
+  width: 410px;
+  padding: 20px;
+  border-radius: var(--borderRadiusXLarge);
+  background: var(--base);
+  box-shadow: var(--shadow28);
+}
+.tutorial-tip::before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  left: 40px;
+  width: 14px;
+  height: 14px;
+  transform: rotate(45deg);
+  background: inherit;
+}
+.tutorial.above .tutorial-tip {
+  top: auto;
+  bottom: calc(100% + 20px);
+}
+.tutorial.above .tutorial-tip::before {
+  top: auto;
+  bottom: -7px;
+}
+.tutorial[data-position] .tutorial-tip {
+  top: 0;
+  left: calc(100% + 20px);
+}
+.tutorial[data-position] .tutorial-tip::before {
+  top: 13px;
+  left: -7px;
+}
+.tutorial[data-position="right-end"] .tutorial-tip {
+  top: auto;
+  bottom: 0;
+}
+.tutorial[data-position="right-end"] .tutorial-tip::before {
+  top: auto;
+  bottom: 13px;
+}
+.tutorial-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.tutorial-heading span {
+  white-space: nowrap;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.tutorial-tip p {
+  margin: 8px 0 20px;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+.tutorial-tip .tools {
+  justify-content: flex-end;
+}
+.tutorial-tip .tutorial-skip {
+  margin-left: -12px;
+  margin-right: auto;
+}

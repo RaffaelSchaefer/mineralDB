@@ -37,11 +37,9 @@ export interface Fields {
   cents: number | null;
   currency: "EUR" | "DM";
 }
-export interface Row extends Omit<
-  Fields,
-  "form" | "companions" | "price" | "year"
-> {
+export interface Row extends Omit<Fields, "price"> {
   id: number;
+  placeId: number | null;
   country: string;
   reference: boolean;
   photo: number | null;

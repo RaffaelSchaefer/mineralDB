@@ -53,6 +53,15 @@ h2 {
 strong {
   font-weight: 600;
 }
+.app mark {
+  color: #382600;
+  background: #ffe486;
+  border-radius: 2px;
+}
+.app.dark mark {
+  color: #fff5cc;
+  background: #785609;
+}
 button.plain {
   font: inherit;
   color: inherit;
@@ -200,21 +209,26 @@ main > .fui-MessageBar {
   overscroll-behavior: contain;
 }
 .table {
+  --table-width: 884px;
   margin-top: 8px;
   position: relative;
+}
+.grid,
+.table .spacer {
+  min-width: var(--table-width);
+}
+.size2 .table {
+  --table-width: 1050px;
 }
 .grid {
   display: grid;
   grid-template-columns:
-    48px 36px minmax(135px, 1.4fr) minmax(135px, 1.62fr)
-    minmax(194px, 3.34fr) minmax(96px, 1fr) 52px;
+    48px 36px minmax(122px, 1.4fr) minmax(112px, 1.3fr)
+    minmax(128px, 1.55fr) minmax(138px, 2fr) minmax(155px, 2fr)
+    minmax(84px, 1fr) 52px;
   align-items: center;
-  min-width: 700px;
   border-bottom: 1px solid var(--line);
   padding-right: 8px;
-}
-.size2 .grid {
-  min-width: 850px;
 }
 .grid.head {
   position: sticky;
@@ -275,11 +289,24 @@ button.place.selected {
   align-items: center;
   height: 100%;
 }
-.table .spacer {
-  min-width: 700px;
+.rowData .matchedText {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) max-content minmax(
+      0,
+      max-content
+    );
 }
-.size2 .table .spacer {
-  min-width: 850px;
+.rowData .matchedText > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rowData .matchedText > span:first-child {
+  direction: rtl;
+}
+/* Leerzeichen neben dem Treffer beim Kürzen erhalten. */
+.rowData .matchedText bdi::after,
+.rowData .matchedText > span:last-child::before {
+  content: "\200e";
 }
 .spacer {
   position: relative;
@@ -697,12 +724,14 @@ button.areaRow strong {
   }
 }
 @media (max-width: 960px) {
-  .grid,
-  .table .spacer {
-    min-width: 600px;
+  .table {
+    --table-width: 708px;
   }
   .grid {
-    grid-template-columns: 40px 30px 1.4fr 1.45fr 2.2fr 1fr 44px;
+    grid-template-columns:
+      36px 24px 1.1fr 1fr minmax(112px, 1.25fr) minmax(113px, 1.4fr)
+      1.4fr 0.8fr 42px;
+    padding-right: 4px;
   }
   .rowData > span,
   .grid.head > button.plain {

@@ -164,3 +164,68 @@ fn local_search_counts() -> Result<()> {
     assert_eq!(find(&db, exact)?.len(), 475);
     Ok(())
 }
+
+#[test]
+fn description_filters_match_only_their_own_column() -> Result<()> {
+    let mut db = open(Path::new(":memory:"))?;
+    let tx = db.transaction()?;
+    for (code, companions, form) in [
+        ("A", "Baryt, Hämatit", "kleine Zwillinge"),
+        ("B", "Quarz", "Hämatit 10 %"),
+        ("C", "Hämatit", "Würfel"),
+        ("D", "", ""),
+    ] {
+        write(
+            &tx,
+            None,
+            &Fields {
+                code: code.into(),
+                mineral: "Hämatit".into(),
+                companions: companions.into(),
+                form: form.into(),
+                currency: "EUR".into(),
+                ..Default::default()
+            },
+            false,
+            None,
+        )?;
+    }
+    tx.commit()?;
+    let run = |filter| find(&db, serde_json::from_value(filter)?);
+    let hematite = json!({"field":"companions","value":"HÄMATIT"});
+    let quartz = json!({"field":"companions","value":"quarz"});
+    let twins = json!({"field":"form","value":"zwilling"});
+    let no_twins = json!({"field":"form","value":"Zwilling","exclude":true});
+    let missing = json!({"field":"form","value":""});
+    assert_eq!(run(json!({"rules":[hematite]}))?, [1, 3]);
+    assert_eq!(run(json!({"rules":[hematite, quartz]}))?, [1, 2, 3]);
+    assert_eq!(run(json!({"rules":[hematite, twins]}))?, [1]);
+    assert_eq!(run(json!({"rules":[hematite, no_twins]}))?, [3]);
+    assert_eq!(run(json!({"rules":[twins, no_twins]}))?, [2, 3, 4]);
+    assert_eq!(run(json!({"rules":[missing, twins]}))?, [1, 4]);
+    assert_eq!(
+        run(json!({"rules":[{"field":"companions","value":"","exclude":true}]}))?,
+        [1, 2, 3]
+    );
+    assert_eq!(
+        run(json!({"required":["WÜRFEL"],"rules":[hematite],"sort":"rank"}))?,
+        [3]
+    );
+    assert_eq!(run(json!({"rules":[{"field":"form","value":"%"}]}))?, [2]);
+    assert_eq!(
+        filter_values(&db, FilterField::Companions, "HÄM")?,
+        ["Baryt, Hämatit", "Hämatit"]
+    );
+    assert_eq!(
+        filter_values(&db, FilterField::Form, "ZWILL")?,
+        ["kleine Zwillinge"]
+    );
+    assert_eq!(run(json!({"sort":"companions"}))?, [4, 1, 3, 2]);
+    assert_eq!(run(json!({"sort":"form","desc":true}))?, [3, 1, 2, 4]);
+    let row = &rows(&db, vec![1])?[0];
+    let detail = detail(&db, 1)?;
+    for key in ["form", "companions", "year"] {
+        assert_eq!(row[key], detail["fields"][key]);
+    }
+    Ok(())
+}
