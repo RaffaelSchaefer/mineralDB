@@ -1,6 +1,6 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "Mineraliensammlung",
+  "productName": "Crystal journey",
   "version": "0.2.1",
   "identifier": "de.mineraldb.sammlung",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Mineraliensammlung",
+        "title": "Crystal journey",
         "width": 1440,
         "height": 900,
         "minWidth": 820,
@@ -36,8 +36,16 @@
   },
   "bundle": {
     "active": true,
+    "publisher": "Crystal journey",
     "targets": ["app", "dmg", "nsis"],
     "macOS": { "signingIdentity": "-" },
+    "windows": {
+      "nsis": {
+        "installerHooks": "installer-hooks.nsh",
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico"
+      }
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

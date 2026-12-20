@@ -1,4 +1,4 @@
-Fluent UI System Icons, including the recolored Cube icon
+Fluent UI System Icons
 Copyright (c) 2020 Microsoft Corporation
 https://github.com/microsoft/fluentui-system-icons
 MIT License

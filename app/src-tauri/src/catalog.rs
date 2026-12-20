@@ -1,4 +1,4 @@
-use anyhow::{ensure, Result};
+use anyhow::{bail, ensure, Result};
 use rusqlite::{params, Connection, OptionalExtension, Transaction};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -8,14 +8,101 @@ pub fn open(path: &Path) -> Result<Connection> {
     let db = Connection::open(path)?;
     db.execute_batch("PRAGMA foreign_keys=ON; PRAGMA trusted_schema=OFF;")?;
     let version: i64 = db.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-    if version == 0 {
-        db.execute_batch("BEGIN IMMEDIATE")?;
-        db.execute_batch(include_str!("schema.sql"))?;
-        db.execute_batch("COMMIT")?;
-    } else {
-        ensure!(version == 1, "Unbekannte Datenbankversion {version}.");
+    match version {
+        0 => {
+            db.execute_batch("BEGIN IMMEDIATE")?;
+            db.execute_batch(include_str!("schema.sql"))?;
+            db.execute_batch("COMMIT")?;
+        }
+        // Version 1 durchsuchte nur Nummer, Mineral und Fundort.
+        1 => reindex(&db)?,
+        2 => {}
+        _ => bail!("Unbekannte Datenbankversion {version}."),
     }
     Ok(db)
+}
+
+/// Trennt die Felder im Suchtext. Das Zeichen kommt in keiner Eingabe vor.
+const SEPARATOR: &str = "\u{1f}";
+
+/// Suchtext einer Stufe: die Spalten A, B, C, D, E und G der Tabelle in dieser Reihenfolge,
+/// also Nummer, Mineral, Paragenese, Fundort, Ausbildung und Erwerb.
+fn terms(f: &Fields) -> String {
+    // Der Import trennt „Müller 01.2023“ in Quelle und Jahr. Ohne Lücke bleibt „01.2023“ auffindbar.
+    let gap = if f.source.ends_with('.') { "" } else { " " };
+    let bought = format!("{} {}{gap}{}", f.kind, f.source, f.year);
+    [
+        &f.code,
+        &f.mineral,
+        &f.companions,
+        &f.place,
+        &f.form,
+        bought.trim(),
+    ]
+    .join(SEPARATOR)
+    .to_lowercase()
+}
+
+/// Baut den Suchindex aus den Stufen neu auf.
+pub fn reindex(db: &Connection) -> Result<()> {
+    let tx = db.unchecked_transaction()?;
+    tx.execute("DELETE FROM search", [])?;
+    {
+        let mut stmt = tx.prepare(
+            "SELECT s.id,code,mineral,companions,coalesce(name,''),form,kind,source,year
+            FROM specimen s LEFT JOIN place p ON s.place_id=p.id",
+        )?;
+        let mut insert = tx.prepare("INSERT INTO search(rowid,terms) VALUES(?,?)")?;
+        let mut rows = stmt.query([])?;
+        while let Some(r) = rows.next()? {
+            let fields = Fields {
+                code: r.get(1)?,
+                mineral: r.get(2)?,
+                companions: r.get(3)?,
+                place: r.get(4)?,
+                form: r.get(5)?,
+                kind: r.get(6)?,
+                source: r.get(7)?,
+                year: r.get(8)?,
+                ..Default::default()
+            };
+            insert.execute(params![r.get::<_, i64>(0)?, terms(&fields)])?;
+        }
+    }
+    tx.execute_batch("PRAGMA user_version=2")?;
+    tx.commit()?;
+    Ok(())
+}
+
+/// Güte eines Suchworts in einem Feld: 4 ganzes Feld, 3 ganzes Wort, 2 Wortanfang,
+/// 1 Wortteil, 0 kein Treffer.
+fn quality(field: &str, word: &str) -> u64 {
+    let letter = |c: Option<char>| c.is_some_and(char::is_alphanumeric);
+    field
+        .match_indices(word)
+        .map(|(at, _)| {
+            let rest = &field[at + word.len()..];
+            match (
+                letter(field[..at].chars().next_back()),
+                letter(rest.chars().next()),
+            ) {
+                (false, false) if word.len() == field.len() => 4,
+                (false, false) => 3,
+                (false, true) => 2,
+                _ => 1,
+            }
+        })
+        .max()
+        .unwrap_or(0)
+}
+
+/// Relevanz eines Treffers. Die Felder zählen streng in ihrer Reihenfolge: Erst wenn zwei
+/// Stufen in einem Feld gleich gut treffen, entscheidet das nächste.
+fn score(terms: &str, words: &[String]) -> u64 {
+    terms.split(SEPARATOR).take(6).fold(0, |total, field| {
+        // Höchstens 64 Wörter mit Güte 4 bleiben unter den 10 Bit je Feld.
+        (total << 10) + words.iter().map(|word| quality(field, word)).sum::<u64>()
+    })
 }
 
 #[derive(Serialize, Deserialize, Default, Debug)]
@@ -83,10 +170,7 @@ pub fn write(
         year=excluded.year,price=excluded.price,cents=excluded.cents,currency=excluded.currency RETURNING id")?
         .query_row(params![id,f.code,sort_key(&f.code),f.mineral,place,f.form,f.companions,f.kind,f.source,f.year,f.price,f.cents,f.currency,photo_ref,original],|r|r.get::<_,i64>(0))?;
     tx.prepare_cached("INSERT OR REPLACE INTO search(rowid,terms) VALUES(?,?)")?
-        .execute(params![
-            id,
-            format!("{}\n{}\n{}", f.code, f.mineral, f.place).to_lowercase()
-        ])?;
+        .execute(params![id, terms(f)])?;
     Ok(id)
 }
 
@@ -170,30 +254,36 @@ pub struct Filter {
 pub fn find(db: &Connection, f: Filter) -> Result<Vec<i64>> {
     let mut clauses = Vec::new();
     let mut args: Vec<String> = Vec::new();
-    let mut match_words = Vec::new();
-    let mut short = Vec::new();
-    for word in f.q.to_lowercase().split_whitespace().take(64) {
-        if word.chars().count() >= 3 {
-            match_words.push(format!("\"{}\"", word.replace('"', "\"\"")))
-        } else {
-            short.push(word.to_owned())
-        }
+    let words: Vec<String> =
+        f.q.to_lowercase()
+            .split_whitespace()
+            .take(64)
+            .map(str::to_owned)
+            .collect();
+    // Der Index kennt nur Folgen ab drei Zeichen. Kürzere Wörter sucht instr im Suchtext.
+    let (long, short): (Vec<_>, Vec<_>) = words.iter().partition(|w| w.chars().count() >= 3);
+    if !long.is_empty() {
+        clauses.push("search MATCH ?".to_owned());
+        args.push(
+            long.iter()
+                .map(|w| format!("\"{}\"", w.replace('"', "\"\"")))
+                .collect::<Vec<_>>()
+                .join(" AND "),
+        );
     }
-    if !match_words.is_empty() || !short.is_empty() {
-        let mut terms = Vec::new();
-        if !match_words.is_empty() {
-            terms.push("search MATCH ?");
-            args.push(match_words.join(" AND "));
-        }
-        for word in short {
-            terms.push("instr(terms,?)>0");
-            args.push(word);
-        }
-        clauses.push(format!(
-            "s.id IN (SELECT rowid FROM search WHERE {})",
-            terms.join(" AND ")
-        ));
+    for word in short {
+        clauses.push("instr(terms,?)>0".to_owned());
+        args.push(word.clone());
     }
+    // Die Suche steht vorn, damit SQLite den Index nur einmal befragt.
+    let from = if words.is_empty() {
+        "specimen s"
+    } else {
+        "search CROSS JOIN specimen s ON s.id=search.rowid"
+    };
+    // Nach Relevanz ordnet die Liste nur, solange keine Spalte gewählt ist.
+    let ranked = f.sort == "rank" && !words.is_empty();
+    let terms = if ranked { "terms" } else { "''" };
     for (field, val) in [
         ("mineral", f.mineral),
         ("country", f.country),
@@ -229,12 +319,18 @@ pub fn find(db: &Connection, f: Filter) -> Result<Vec<i64>> {
         format!("WHERE {}", clauses.join(" AND "))
     };
     let direction = if f.desc { "DESC" } else { "ASC" };
-    let sql=format!("SELECT s.id FROM specimen s LEFT JOIN place p ON s.place_id=p.id {filter} ORDER BY {order} {direction},s.id");
+    let sql=format!("SELECT s.id,{terms} FROM {from} LEFT JOIN place p ON s.place_id=p.id {filter} ORDER BY {order} {direction},s.id");
     let mut stmt = db.prepare(&sql)?;
-    let ids = stmt
-        .query_map(rusqlite::params_from_iter(args), |r| r.get(0))?
-        .collect::<rusqlite::Result<_>>()?;
-    Ok(ids)
+    let mut hits = stmt
+        .query_map(rusqlite::params_from_iter(args), |r| {
+            Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    if ranked {
+        // Stabil: Gleich gute Treffer bleiben in der Reihenfolge des Katalogs.
+        hits.sort_by_cached_key(|(_, terms)| std::cmp::Reverse(score(terms, &words)));
+    }
+    Ok(hits.into_iter().map(|(id, _)| id).collect())
 }
 
 pub fn rows(db: &Connection, ids: Vec<i64>) -> Result<Vec<Value>> {

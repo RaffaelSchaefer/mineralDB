@@ -5,6 +5,8 @@ import {
   History20Regular,
   ArrowExportLtr20Regular,
   ArrowImport20Regular,
+  ArrowSync20Regular,
+  FolderOpen20Regular,
 } from "@fluentui/react-icons";
 import { type Meta, type Prefs, type Notice, number, request } from "./api";
 import { Confirm, exportCsv } from "./shared";
@@ -15,6 +17,7 @@ type Props = {
   notify: Notice;
   refresh: () => void;
   startImport: () => void;
+  indexPhotos: () => void;
 };
 export default function Settings({
   meta,
@@ -23,10 +26,13 @@ export default function Settings({
   notify,
   refresh,
   startImport,
+  indexPhotos,
 }: Props) {
   const [confirm, set] = useState(false);
   const [busy, setBusy] = useState(false);
-  async function run(action: "backup" | "restore" | "export") {
+  async function run(
+    action: "backup" | "restore" | "export" | "chooseFolder" | "saveUnassigned",
+  ) {
     set(false);
     setBusy(true);
     try {
@@ -39,12 +45,15 @@ export default function Settings({
       }
       const path = await request<string | null>(action);
       if (!path) return;
-      if (action === "restore") refresh();
-      notify(
-        (action === "backup"
-          ? "Sicherung gespeichert in "
-          : "Wiederhergestellt. Vorherige Sammlung gesichert in ") + path,
-      );
+      if (action === "restore" || action === "chooseFolder") refresh();
+      if (action !== "chooseFolder")
+        notify(
+          {
+            backup: "Sicherung gespeichert in ",
+            restore: "Wiederhergestellt. Vorherige Sammlung gesichert in ",
+            saveUnassigned: "Liste gespeichert in ",
+          }[action] + path,
+        );
     } catch (e) {
       notify(String(e), true);
     } finally {
@@ -108,6 +117,37 @@ export default function Settings({
               {number(meta.photos)} Stufen mit verknüpften Fotos ·{" "}
               {number(meta.refs)} Stufen mit alten Fotoverweisen
             </p>
+            <strong>Fotoordner</strong>
+            <p style={{ overflowWrap: "anywhere" }}>
+              {meta.folder ?? "Noch kein Ordner gewählt."}
+            </p>
+            <p>
+              „Fotos zuordnen“ durchsucht den Ordner samt Unterordnern und
+              verknüpft jedes Bild mit der Stufe, deren Nummer am Anfang des
+              Dateinamens steht. Verknüpfungen zu Dateien, die es nicht mehr
+              gibt, werden entfernt.
+            </p>
+            <div className="tools">
+              <Button
+                icon={<FolderOpen20Regular />}
+                disabled={busy}
+                onClick={() => run("chooseFolder")}
+              >
+                Ordner wählen …
+              </Button>
+              <Button
+                icon={<ArrowSync20Regular />}
+                disabled={busy || !meta.folder || !meta.count}
+                onClick={indexPhotos}
+              >
+                Fotos zuordnen
+              </Button>
+              {meta.unassigned > 0 && (
+                <Button disabled={busy} onClick={() => run("saveUnassigned")}>
+                  Liste der {number(meta.unassigned)} offenen Fotos speichern …
+                </Button>
+              )}
+            </div>
           </article>
           <article>
             <h2>Sicherung</h2>
@@ -141,7 +181,7 @@ export default function Settings({
             </p>
             {!meta.count ? (
               <Button icon={<ArrowImport20Regular />} onClick={startImport}>
-                JSON importieren …
+                ODS importieren …
               </Button>
             ) : (
               <Button

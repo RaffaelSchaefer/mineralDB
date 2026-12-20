@@ -14,14 +14,12 @@ import {
 import {
   Add20Regular,
   Edit20Regular,
-  Print20Regular,
   Location20Regular,
   ImageRegular,
   Dismiss16Regular,
   LinkDismiss20Regular,
 } from "@fluentui/react-icons";
 import {
-  amount,
   number,
   pickPhotos,
   request,
@@ -33,7 +31,7 @@ import {
   type Notice,
   type Place,
 } from "./api";
-import { Confirm, Crumb, Photo, printLabels } from "./shared";
+import { Acquisition, Confirm, Crumb, Facts, Photo } from "./shared";
 type DetailProps = {
   data: Detail;
   parent: string;
@@ -46,20 +44,6 @@ type DetailProps = {
   notify: Notice;
   refresh: () => void;
 };
-function Facts({ entries }: { entries: Record<string, string | undefined> }) {
-  return (
-    <dl>
-      {Object.entries(entries)
-        .filter(([, v]) => v)
-        .map(([k, v]) => (
-          <div key={k}>
-            <dt>{k}</dt>
-            <dd>{v}</dd>
-          </div>
-        ))}
-    </dl>
-  );
-}
 export function Specimen({
   data,
   parent,
@@ -121,13 +105,6 @@ export function Specimen({
         <Button icon={<Edit20Regular />} onClick={edit}>
           Bearbeiten
         </Button>
-        <Button
-          appearance="subtle"
-          icon={<Print20Regular />}
-          onClick={() => printLabels([id], notify)}
-        >
-          Etikett drucken
-        </Button>
         {place && (
           <Button
             appearance="subtle"
@@ -137,6 +114,7 @@ export function Specimen({
             {place.lat === null ? "Fundort verorten" : "Auf Karte zeigen"}
           </Button>
         )}
+        <Acquisition fields={f} convert={convert} />
       </div>
       <div className="columns details">
         <div>
@@ -149,7 +127,7 @@ export function Specimen({
                 <h2>Kein Foto verknüpft</h2>
                 {!!(original?.Fotolink1 || original?.Fotolink2) && (
                   <p>
-                    Der alte Fotoverweis enthält keinen Dateipfad.
+                    Das Foto aus der Tabelle wurde beim Import nicht gefunden.
                     <br />
                     Wähle die passende Datei auf deinem Rechner aus.
                   </p>
@@ -214,18 +192,6 @@ export function Specimen({
                 Alle {number(place.count)} Stufen dieser Fundstelle
               </Link>
             )}
-          </article>
-          <article>
-            <h2>Erwerb und Wert</h2>
-            <Facts
-              entries={{
-                Erwerb: f.kind || "Keine Angabe",
-                Quelle: f.source,
-                Jahr: f.year,
-                Preis: f.price,
-                Wert: amount(f, convert),
-              }}
-            />
           </article>
           {original && (
             <article>

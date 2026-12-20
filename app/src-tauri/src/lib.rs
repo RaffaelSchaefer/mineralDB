@@ -1,17 +1,20 @@
 pub mod catalog;
 pub mod files;
 pub mod import;
+pub mod index;
 
-use anyhow::{ensure, Result};
+use anyhow::{ensure, Context, Result};
 use rusqlite::Connection;
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::{collections::HashSet, path::PathBuf};
+use std::{collections::HashSet, fs, path::PathBuf};
 
 pub struct Store {
     db: Connection,
     folder: PathBuf,
     picked: HashSet<String>,
+    /// Fotos, die der letzte Lauf des Fotoindex keiner Stufe zuordnen konnte.
+    unassigned: Vec<index::Unassigned>,
 }
 
 #[derive(Deserialize)]
@@ -46,6 +49,9 @@ pub enum Request {
         id: i64,
     },
     ChoosePhotos,
+    ChooseFolder,
+    IndexPhotos,
+    SaveUnassigned,
     Import,
     Backup,
     Restore,
@@ -62,6 +68,7 @@ impl Store {
             db,
             folder,
             picked: HashSet::new(),
+            unassigned: Vec::new(),
         })
     }
     pub fn photo_path(&self, id: i64) -> Result<PathBuf> {
@@ -74,8 +81,15 @@ impl Store {
         use Request::*;
         let db = &mut self.db;
         let dialog = rfd::FileDialog::new;
+        // Der Fotoordner steht neben der Datenbank und stammt immer aus dem Auswahldialog.
+        let setting = self.folder.join("Fotoordner.txt");
         Ok(match req {
-            Meta => catalog::meta(db)?,
+            Meta => {
+                let mut meta = catalog::meta(db)?;
+                meta["folder"] = json!(fs::read_to_string(&setting).ok());
+                meta["unassigned"] = json!(self.unassigned.len());
+                meta
+            }
             Find { filter } => json!(catalog::find(db, filter)?),
             Rows { ids } => json!(catalog::rows(db, ids)?),
             Detail { id } => catalog::detail(db, id)?,
@@ -120,8 +134,33 @@ impl Store {
                 self.picked.extend(paths.iter().cloned());
                 json!(paths)
             }
+            ChooseFolder => {
+                let Some(path) = dialog().pick_folder() else {
+                    return Ok(Value::Null);
+                };
+                fs::write(&setting, path.to_string_lossy().as_bytes())?;
+                json!(path)
+            }
+            IndexPhotos => {
+                let folder =
+                    fs::read_to_string(&setting).context("Bitte zuerst den Fotoordner wählen.")?;
+                let (done, open) = index::index(db, folder.as_ref())?;
+                self.unassigned = open;
+                json!(done)
+            }
+            SaveUnassigned => {
+                let Some(path) = dialog()
+                    .add_filter("CSV", &["csv"])
+                    .set_file_name("Fotos ohne Zuordnung.csv")
+                    .save_file()
+                else {
+                    return Ok(Value::Null);
+                };
+                files::unassigned(&path, &self.unassigned)?;
+                json!(path)
+            }
             Import => {
-                let Some(path) = dialog().add_filter("Sammlung", &["json"]).pick_file() else {
+                let Some(path) = dialog().add_filter("Sammlung", &["ods"]).pick_file() else {
                     return Ok(Value::Null);
                 };
                 json!(import::import(db, &path)?)

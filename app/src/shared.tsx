@@ -1,8 +1,18 @@
 import { useEffect, useState, useRef } from "react";
-import { Button, Spinner } from "@fluentui/react-components";
-import { ChevronRight16Regular, ImageOffRegular } from "@fluentui/react-icons";
+import {
+  Button,
+  Popover,
+  PopoverSurface,
+  PopoverTrigger,
+  Spinner,
+} from "@fluentui/react-components";
+import {
+  ChevronRight16Regular,
+  ImageOffRegular,
+  MoreHorizontal20Regular,
+} from "@fluentui/react-icons";
 import { invoke } from "@tauri-apps/api/core";
-import { request, type Notice, type Row } from "./api";
+import { amount, request, type Fields, type Notice } from "./api";
 
 export function Crumb({
   parent,
@@ -21,6 +31,62 @@ export function Crumb({
       <ChevronRight16Regular />
       <strong>{title}</strong>
     </div>
+  );
+}
+export function Facts({
+  entries,
+}: {
+  entries: Record<string, string | undefined>;
+}) {
+  return (
+    <dl>
+      {Object.entries(entries)
+        .filter(([, v]) => v)
+        .map(([k, v]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+    </dl>
+  );
+}
+// Erwerb und Wert liegen nie offen, sondern erst nach Klick auf „…“.
+export function Acquisition({
+  fields: f,
+  convert,
+}: {
+  fields: Pick<Fields, "kind" | "source" | "cents" | "currency"> &
+    Partial<Pick<Fields, "year" | "price">>;
+  convert?: boolean;
+}) {
+  return (
+    <Popover positioning="below-end" closeOnScroll>
+      <PopoverTrigger disableButtonEnhancement>
+        <Button
+          appearance="subtle"
+          title="Erwerb und Wert"
+          aria-label="Erwerb und Wert"
+          icon={<MoreHorizontal20Regular />}
+        />
+      </PopoverTrigger>
+      <PopoverSurface
+        className="acquisition"
+        aria-label="Erwerb und Wert"
+        tabIndex={-1}
+      >
+        <h2>Erwerb und Wert</h2>
+        <Facts
+          entries={{
+            Erwerb: f.kind || "Keine Angabe",
+            Quelle: f.source,
+            Jahr: f.year,
+            Preis: f.price,
+            Wert: amount(f, convert),
+          }}
+        />
+      </PopoverSurface>
+    </Popover>
   );
 }
 export function Confirm({
@@ -136,31 +202,6 @@ export async function exportCsv(ids: number[], notify: Notice) {
   try {
     const file = await request<string | null>("export", { ids });
     if (file) notify("CSV gespeichert in " + file);
-  } catch (e) {
-    notify(String(e), true);
-  }
-}
-export async function printLabels(ids: number[], notify: Notice) {
-  if (ids.length > 200) {
-    notify("Bitte höchstens 200 Stufen für einen Druck auswählen.", true);
-    return;
-  }
-  try {
-    const rows = await request<Row[]>("rows", { ids });
-    const labels = document.createElement("section");
-    labels.id = "labels";
-    for (const row of rows) {
-      const label = document.createElement("article");
-      for (const field of [row.mineral, row.place, row.code]) {
-        const line = document.createElement("div");
-        line.textContent = field;
-        label.append(line);
-      }
-      labels.append(label);
-    }
-    document.getElementById("labels")?.remove();
-    document.body.append(labels);
-    window.print();
   } catch (e) {
     notify(String(e), true);
   }

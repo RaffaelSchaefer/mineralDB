@@ -9,6 +9,11 @@ import {
 import {
   Button,
   Checkbox,
+  Menu,
+  MenuItem,
+  MenuList,
+  MenuPopover,
+  MenuTrigger,
   SearchBox,
   Select,
   Spinner,
@@ -20,28 +25,29 @@ import {
   ArrowExportLtr20Regular,
   ArrowUp16Regular,
   ArrowDown16Regular,
-  Print20Regular,
   Image16Regular,
   Dismiss16Regular,
   ImageMultipleRegular,
   ArrowImport20Regular,
+  MoreHorizontal16Regular,
 } from "@fluentui/react-icons";
 import {
   initial,
   number,
-  amount,
   useQuery,
   type Filter,
   type Row,
   type Meta,
   type Notice,
 } from "./api";
-import { exportCsv, Photo, printLabels } from "./shared";
+import { Acquisition, exportCsv, Photo } from "./shared";
 const columns = [
   ["code", "Nummer"],
   ["mineral", "Mineral"],
   ["place", "Fundort"],
   ["country", "Land"],
+];
+const hidden = [
   ["kind", "Erwerb"],
   ["value", "Wert"],
 ];
@@ -141,15 +147,28 @@ export default function Collection({
     "rows",
     visible.length ? { ids: visible } : null,
   );
+  const sortBy = (key: string) =>
+    update({ sort: key, desc: f.sort === key && !f.desc });
+  const arrow = f.desc ? <ArrowDown16Regular /> : <ArrowUp16Regular />;
   const full = ids?.length && ids.length === selection.size;
   const search = (
     <SearchBox
       id="search"
       className="search"
       aria-label="Sammlung durchsuchen"
-      placeholder="Nummer, Mineral oder Fundort"
+      placeholder="Nummer, Mineral, Fundort …"
       value={f.q}
-      onChange={(_, d) => update({ q: d.value })}
+      onChange={(_, d) => {
+        const empty = !d.value.trim();
+        // Eine neue Suche ordnet nach Relevanz, bis eine Spalte gewählt wird.
+        const sort =
+          !empty && !f.q.trim()
+            ? { sort: "rank", desc: false }
+            : empty && f.sort === "rank"
+              ? { sort: "code" }
+              : {};
+        update({ q: d.value, ...sort });
+      }}
     />
   );
   const count = (
@@ -235,14 +254,6 @@ export default function Collection({
           >
             Exportieren
           </Button>
-          <Button
-            appearance="subtle"
-            icon={<Print20Regular />}
-            disabled={!selection.size}
-            onClick={() => printLabels([...selection], notify)}
-          >
-            Etiketten drucken
-          </Button>
           {search}
         </div>
       )}
@@ -270,8 +281,8 @@ export default function Collection({
               <ImageMultipleRegular />
               <h2>Noch keine Fotos verknüpft</h2>
               <p>
-                {number(meta.refs)} Stufen haben alte Fotoverweise ohne
-                Dateipfad.
+                {number(meta.refs)} Stufen verweisen auf Fotos, die beim Import
+                nicht gefunden wurden.
                 <br />
                 Öffne eine Stufe und wähle „Foto hinzufügen“.
               </p>
@@ -283,7 +294,7 @@ export default function Collection({
             <>
               <h2>Deine Sammlung ist leer</h2>
               <p>
-                Importiere die vorhandene JSON-Datei oder lege die erste Stufe
+                Importiere die vorhandene ODS-Tabelle oder lege die erste Stufe
                 an.
               </p>
               <Button appearance="primary" onClick={startImport}>
@@ -321,16 +332,45 @@ export default function Collection({
                 <button
                   key={key}
                   className="plain"
-                  onClick={() =>
-                    update({ sort: key, desc: f.sort === key && !f.desc })
-                  }
+                  onClick={() => sortBy(key)}
                   title={"Nach " + label + " sortieren"}
                 >
                   {label}
-                  {f.sort === key &&
-                    (f.desc ? <ArrowDown16Regular /> : <ArrowUp16Regular />)}
+                  {f.sort === key && arrow}
                 </button>
               ))}
+              <Menu hasIcons>
+                <MenuTrigger disableButtonEnhancement>
+                  <button
+                    className="plain"
+                    title="Nach Erwerb oder Wert sortieren"
+                    aria-label="Nach Erwerb oder Wert sortieren"
+                  >
+                    <MoreHorizontal16Regular />
+                    {hidden.some(([key]) => key === f.sort) && arrow}
+                  </button>
+                </MenuTrigger>
+                <MenuPopover>
+                  <MenuList>
+                    {hidden.map(([key, label]) => (
+                      <MenuItem
+                        key={key}
+                        icon={f.sort === key ? arrow : undefined}
+                        onClick={() => sortBy(key)}
+                      >
+                        {"Nach " + label + " sortieren"}
+                      </MenuItem>
+                    ))}
+                    {f.q.trim() && f.sort !== "rank" && (
+                      <MenuItem
+                        onClick={() => update({ sort: "rank", desc: false })}
+                      >
+                        Nach Relevanz sortieren
+                      </MenuItem>
+                    )}
+                  </MenuList>
+                </MenuPopover>
+              </Menu>
             </div>
           )}
           <div
@@ -398,14 +438,13 @@ export default function Collection({
                         row.mineral || "Ohne Namen",
                         row.place,
                         row.country,
-                        [row.kind, row.source].filter(Boolean).join(", "),
-                        amount(row),
                       ].map((s, i) => (
                         <span key={i} title={s}>
                           {s}
                         </span>
                       ))}
                     </button>
+                    <Acquisition fields={row} />
                   </div>
                 ),
               )}
