@@ -144,7 +144,13 @@ jobs:
       # Die Liste für den Updater. Die App liest sie unter releases/latest, Vorabversionen erreichen
       # sie also nie.
       - name: Write updater manifest
-        run: node scripts/updater-manifest.mjs artifacts "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY" > latest.json
+        run: |
+          # GitHub ersetzt Leerzeichen beim Upload. Darum vorab Pakete und Signaturen gleich benennen.
+          find artifacts -type f -name '* *' -print0 | while IFS= read -r -d '' file; do
+            name=${file##*/}
+            mv "$file" "${file%/*}/${name// /-}"
+          done
+          node scripts/updater-manifest.mjs artifacts "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY" > latest.json
 
       - name: Create GitHub release
         env:

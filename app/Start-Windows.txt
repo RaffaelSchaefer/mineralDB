@@ -1,12 +1,15 @@
-Mineraliensammlung für Windows 11 (x64)
+Crystal journey für Windows 11 (x64)
 
-1. Den Installer (Mineraliensammlung_…_x64-setup.exe) ausführen. Er ist
+1. Den Installer (Crystal-journey_…_x64-setup.exe) ausführen. Er ist
    nicht signiert: Bei der SmartScreen-Frage „Weitere Informationen“ und
    „Trotzdem ausführen“ wählen.
-2. Mineraliensammlung über das Startmenü öffnen. Neue Versionen meldet
+2. Crystal journey über das Startmenü öffnen. Neue Versionen meldet
    die App beim Start und spielt sie auf Knopfdruck ein.
-3. Beim ersten Start „Sammlung importieren“ wählen und die separat
-   übertragene Datei mineral_data_german_211119.json auswählen.
+3. Eine vorhandene Sammlung öffnet sich automatisch. Bei einer leeren
+   Sammlung „Sammlung importieren“ wählen und die Tabelle
+   „Mineraliensammlung 047 2026.ods“ an ihrem gewohnten Ort öffnen.
+   Die App verknüpft die in der Tabelle verlinkten Fotos, wenn der
+   Ordner „Fotodatenbank“ wie gewohnt neben dem Ordner der Tabelle liegt.
    Gibt es bereits eine neuere SQLite-Sicherung, stattdessen in den
    Einstellungen „Wiederherstellen“ wählen.
 4. Zum Ausprobieren „Menzenschwand“ suchen. Der ursprüngliche Bestand

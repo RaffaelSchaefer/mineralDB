@@ -76,7 +76,7 @@ function TitleBar({ notify }: { notify: Notice }) {
         if (e.target === e.currentTarget) toggleMaximize();
       }}
     >
-      Mineraliensammlung
+      {document.title}
       <button
         className="plain"
         aria-label="Minimieren"
@@ -116,7 +116,7 @@ function App() {
   const [pending, setPending] = useState<() => void>();
   const [focus, locate] = useState<number | null>(null);
   const [filter, change] = useState<Filter>(initial);
-  const [busy, working] = useState(false);
+  const [busy, working] = useState("");
   const scroll = useRef(0);
   const [note, message] = useState<{ text: string; error: boolean }>();
   const notify = (text: string, error = false) => message({ text, error });
@@ -203,19 +203,41 @@ function App() {
   function related(site: Place) {
     navigate("Sammlung", site);
   }
-  async function startImport() {
-    working(true);
+  async function indexPhotos() {
+    working("Fotos werden zugeordnet …");
     try {
-      const n = await request<number | null>("import");
+      const n = await request<Record<string, number>>("indexPhotos");
+      refresh();
+      notify(
+        `${number(n.link + n.code + n.words)} Fotos zugeordnet: ${number(n.link)} über den alten Fotoverweis, ${number(n.code)} über die Nummer, ${number(n.words)} über den Wortvergleich. ` +
+          `${number(n.added)} Verknüpfungen neu, ${number(n.removed)} entfernt, ${number(n.kept)} Fotos waren schon verknüpft. ` +
+          `${number(n.ambiguous + n.unknown)} Fotos ohne Zuordnung, ${number(n.skipped)} Dateien in anderem Format übersprungen.`,
+      );
+    } catch (e) {
+      notify(String(e), true);
+    } finally {
+      working("");
+    }
+  }
+  async function startImport() {
+    working("Import wird vorbereitet …");
+    try {
+      const n = await request<{
+        specimens: number;
+        photos: number;
+        links: number;
+      } | null>("import");
       if (n) {
         navigate("Sammlung");
         refresh();
-        notify(number(n) + " Stufen importiert.");
+        notify(
+          `${number(n.specimens)} Stufen importiert, ${number(n.photos)} von ${number(n.links)} Fotos verknüpft.`,
+        );
       }
     } catch (e) {
       notify(String(e), true);
     } finally {
-      working(false);
+      working("");
     }
   }
   const m = meta.data;
@@ -231,11 +253,7 @@ function App() {
         </div>
       );
     if (busy || !m || (id && !d))
-      return (
-        <Spinner
-          label={busy ? "Import wird vorbereitet …" : "Sammlung wird geladen …"}
-        />
-      );
+      return <Spinner label={busy || "Sammlung wird geladen …"} />;
     if (editing)
       return (
         <Editor
@@ -286,6 +304,7 @@ function App() {
           refresh={refresh}
           notify={notify}
           startImport={startImport}
+          indexPhotos={indexPhotos}
         />
       );
     if (page === "Fundstellenkarte")

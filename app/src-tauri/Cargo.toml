@@ -1,5 +1,5 @@
 [package]
-name = "mineraliensammlung"
+name = "crystal-journey"
 version = "0.2.1"
 edition = "2021"
 publish = false
@@ -17,6 +17,13 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 regex = "1"
 csv = "1"
+# ODS-Import: alle vier Crates stehen über Tauri bereits in Cargo.lock.
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+flate2 = "1"
+quick-xml = "0.42"
+percent-encoding = "2"
+# Fotoindex: sucht alle Dateinamen zugleich in den alten Fotoverweisen. Steht über regex in Cargo.lock.
+aho-corasick = "1"
 tempfile = "3"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 tauri-plugin-updater = "2"

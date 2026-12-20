@@ -33,4 +33,4 @@ CREATE TABLE photo (
     UNIQUE(specimen_id,path)
 );
 CREATE VIRTUAL TABLE search USING fts5(terms,tokenize='trigram');
-PRAGMA user_version=1;
+PRAGMA user_version=2;

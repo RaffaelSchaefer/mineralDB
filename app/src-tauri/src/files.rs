@@ -26,9 +26,9 @@ pub fn restore(db: &mut Connection, path: &Path, folder: &Path) -> Result<PathBu
     source.execute_batch("PRAGMA trusted_schema=OFF;BEGIN")?;
     let version: i64 = source.query_row("PRAGMA user_version", [], |row| row.get(0))?;
     ensure!(
-        version == 1
+        (1..=2).contains(&version)
             && source.query_row("PRAGMA integrity_check", [], |r| r.get::<_, String>(0))? == "ok",
-        "Keine gültige Sicherung der Mineraliensammlung."
+        "Keine gültige Sicherung für Crystal journey."
     );
     let mut schema =
         source.prepare("SELECT name,sql FROM sqlite_schema WHERE sql IS NOT NULL ORDER BY name")?;
@@ -39,7 +39,7 @@ pub fn restore(db: &mut Connection, path: &Path, folder: &Path) -> Result<PathBu
     };
     ensure!(
         read(&mut schema)? == read(&mut current)?,
-        "Die Tabellen passen nicht zur Mineraliensammlung."
+        "Die Tabellen der Sicherung passen nicht zu Crystal journey."
     );
     drop(current);
     ensure!(
@@ -50,6 +50,11 @@ pub fn restore(db: &mut Connection, path: &Path, folder: &Path) -> Result<PathBu
     backup(db, &safety)?;
     let restore = rusqlite::backup::Backup::new(&source, db)?;
     restore.run_to_completion(512, std::time::Duration::from_millis(1), None)?;
+    drop(restore);
+    // Sicherungen der Version 1 bringen den alten Suchindex mit.
+    if version == 1 {
+        crate::catalog::reindex(db)?;
+    }
     Ok(safety)
 }
 
@@ -58,6 +63,31 @@ pub fn stamp() -> u128 {
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
         .as_millis()
+}
+
+/// Tabellenprogramme rechnen Felder aus, die wie eine Formel beginnen.
+fn plain(mut field: String) -> String {
+    if field.trim_start().starts_with(['=', '+', '-', '@']) {
+        field.insert(0, '\'');
+    }
+    field
+}
+
+/// Liste der Fotos, die der Fotoindex keiner Stufe zuordnen konnte.
+pub fn unassigned(path: &Path, rows: &[crate::index::Unassigned]) -> Result<()> {
+    let mut file = new_file(path)?;
+    file.write_all(&[0xef, 0xbb, 0xbf])?;
+    let mut writer = csv::WriterBuilder::new()
+        .delimiter(b';')
+        .from_writer(&mut file);
+    writer.write_record(["Datei", "Grund", "Mögliche Stufen"])?;
+    for row in rows {
+        writer.write_record(row.clone().map(plain))?;
+    }
+    writer.flush()?;
+    drop(writer);
+    file.persist_noclobber(path)?;
+    Ok(())
 }
 
 pub fn export(db: &Connection, path: &Path, ids: &[i64]) -> Result<()> {
@@ -88,13 +118,7 @@ pub fn export(db: &Connection, path: &Path, ids: &[i64]) -> Result<()> {
     let mut rows = stmt.query([serde_json::to_string(ids)?])?;
     while let Some(row) = rows.next()? {
         let fields = (0..13)
-            .map(|i| {
-                let mut field = row.get::<_, String>(i)?;
-                if field.trim_start().starts_with(['=', '+', '-', '@']) {
-                    field.insert(0, '\'');
-                }
-                Ok(field)
-            })
+            .map(|i| row.get(i).map(plain))
             .collect::<rusqlite::Result<Vec<_>>>()?;
         writer.write_record(fields)?;
     }

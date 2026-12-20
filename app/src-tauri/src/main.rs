@@ -1,5 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-use mineraliensammlung::{files, Request, Store};
+use crystal_journey::{files, Request, Store};
 use std::sync::{Arc, Mutex};
 use tauri::{Manager, State};
 use tauri_plugin_updater::UpdaterExt;
@@ -88,5 +88,5 @@ fn main() {
             install_update
         ])
         .run(tauri::generate_context!())
-        .expect("Mineraliensammlung konnte nicht gestartet werden");
+        .expect("Crystal journey konnte nicht gestartet werden");
 }

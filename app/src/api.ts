@@ -13,6 +13,10 @@ export interface Meta {
   count: number;
   refs: number;
   photos: number;
+  /** Fotoordner für „Fotos zuordnen“. */
+  folder: string | null;
+  /** Fotos, die der letzte Lauf keiner Stufe zuordnen konnte. */
+  unassigned: number;
   minerals: [string, number][];
   places: Place[];
 }
