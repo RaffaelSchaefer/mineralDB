@@ -26,7 +26,7 @@ pub fn restore(db: &mut Connection, path: &Path, folder: &Path) -> Result<PathBu
     source.execute_batch("PRAGMA trusted_schema=OFF;BEGIN")?;
     let version: i64 = source.query_row("PRAGMA user_version", [], |row| row.get(0))?;
     ensure!(
-        (1..=3).contains(&version)
+        (1..=4).contains(&version)
             && source.query_row("PRAGMA integrity_check", [], |r| r.get::<_, String>(0))? == "ok",
         "Keine gültige Sicherung für Crystal journey."
     );
@@ -35,8 +35,11 @@ pub fn restore(db: &mut Connection, path: &Path, folder: &Path) -> Result<PathBu
     // Vergleiche mit dem unveränderten Schema der jeweiligen Sicherungsversion.
     let expected = Connection::open_in_memory()?;
     expected.execute_batch(include_str!("schema.sql"))?;
-    if version == 3 {
+    if version >= 3 {
         expected.execute_batch(include_str!("trash.sql"))?;
+    }
+    if version >= 4 {
+        expected.execute_batch(include_str!("photo_settings.sql"))?;
     }
     let mut current = expected
         .prepare("SELECT name,sql FROM sqlite_schema WHERE sql IS NOT NULL ORDER BY name")?;
@@ -116,8 +119,8 @@ pub fn export(db: &Connection, path: &Path, ids: &[i64]) -> Result<()> {
     ])?;
     let mut stmt=db.prepare("SELECT code,mineral,coalesce(name,''),coalesce(country,''),form,companions,kind,source,year,price,
         CASE WHEN cents IS NULL THEN '' ELSE replace(printf('%.2f',cents/100.0),'.',',') END,currency,
-        coalesce((SELECT group_concat(path,char(10)) FROM photo WHERE specimen_id=s.id),'')
-        FROM json_each(?) j JOIN active_specimen s ON j.value=s.id LEFT JOIN place p ON s.place_id=p.id ORDER BY j.key")?;
+        coalesce((SELECT group_concat(path,char(10)) FROM visible_photo WHERE specimen_id=s.id),'')
+        FROM json_each(?) j JOIN active_specimen s ON j.value=s.id LEFT JOIN resolved_place p ON s.place_id=p.id ORDER BY j.key")?;
     let mut rows = stmt.query([serde_json::to_string(ids)?])?;
     while let Some(row) = rows.next()? {
         let fields = (0..13)

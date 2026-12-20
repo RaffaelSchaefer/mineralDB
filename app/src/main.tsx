@@ -4,6 +4,7 @@ import {
   useEffect,
   useEffectEvent,
   useRef,
+  useMemo,
   useState,
 } from "react";
 import { createRoot } from "react-dom/client";
@@ -50,6 +51,7 @@ import {
 } from "./api";
 import Collection, { useResults } from "./Collection";
 import Trash from "./Trash";
+import { countryTotals, locationRule } from "./countries";
 import {
   afterDelete,
   mouseDirection,
@@ -264,10 +266,6 @@ function App() {
           filter: {
             ...initial,
             photos: to === "Fotos",
-            rules:
-              to === "Sammlung" && site
-                ? [{ field: "place", value: String(site.id), exclude: false }]
-                : [],
           },
         }),
       ),
@@ -293,8 +291,20 @@ function App() {
       working("");
     }
   }
-  function related(site: Place) {
-    navigate("Sammlung", site);
+  function related(target: Place | string, countryQuery?: string) {
+    const current = snapshot();
+    if (page === "Fundstellenkarte") {
+      current.current.countryQuery = countryQuery;
+      if (countryQuery !== undefined) current.current.focus = null;
+    }
+    display(
+      visit(current, {
+        page: "Sammlung",
+        focus: null,
+        scroll: 0,
+        filter: { ...initial, rules: [locationRule(target)] },
+      }),
+    );
   }
   async function indexPhotos() {
     working("Fotos werden zugeordnet …");
@@ -317,6 +327,7 @@ function App() {
     setManualImport(true);
   }
   const m = meta.data;
+  const countries = useMemo(() => countryTotals(m?.places ?? []), [m]);
   const setup = m?.count === 0 && (m.onboarding || manualImport);
   const standalone = setup || (!m && version === 0);
   const d = id ? detail.data : undefined;
@@ -493,7 +504,8 @@ function App() {
             edit(true);
           }}
           map={() => navigate("Fundstellenkarte", place)}
-          related={() => place && related(place)}
+          countryTotal={countries.get(d.country)}
+          related={related}
           notify={notify}
           refresh={refresh}
         />
@@ -525,6 +537,8 @@ function App() {
           <MapPage
             meta={m}
             focus={focus}
+            countries={countries}
+            countryQuery={history.current.countryQuery}
             dark={dark}
             refresh={refresh}
             notify={notify}
@@ -539,6 +553,7 @@ function App() {
           filter={filter}
           meta={m}
           change={change}
+          refresh={refresh}
           results={results}
           anchor={anchor}
           open={open}

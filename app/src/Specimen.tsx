@@ -19,6 +19,8 @@ import {
   ChevronRight20Regular,
   Location20Regular,
   ImageRegular,
+  Star16Filled,
+  EyeOff16Regular,
   Dismiss16Regular,
   LinkDismiss20Regular,
   Warning16Regular,
@@ -36,10 +38,12 @@ import {
   type Place,
 } from "./api";
 import { Acquisition, Confirm, Crumb, Facts, Photo } from "./shared";
+import { PhotoActions, PhotoViewer } from "./PhotoTools";
 import { SuggestedInput } from "./SuggestionField";
 import { measurementWarning } from "./measurements";
 import { conditions, type Search } from "./search";
 import { createHighlights } from "./Highlight";
+import type { Country } from "./countries";
 
 type DetailProps = {
   data: Detail;
@@ -54,7 +58,8 @@ type DetailProps = {
   moveToTrash: () => void;
   edit: () => void;
   map: () => void;
-  related: () => void;
+  countryTotal?: Country;
+  related: (target: Place | string) => void;
   notify: Notice;
   refresh: () => void;
 };
@@ -71,11 +76,13 @@ export function Specimen({
   moveToTrash,
   edit,
   map,
+  countryTotal,
   related,
   notify,
   refresh,
 }: DetailProps) {
   const [selected, select] = useState(0);
+  const [zoom, setZoom] = useState(false);
   const [remove, setRemove] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const { fields: f, photos, original, id } = data;
@@ -183,16 +190,21 @@ export function Specimen({
         <div>
           <div className="hero">
             {active ? (
-              <Photo key={active.id} id={active.id} alt={title} />
+              <button
+                className="plain enlarge"
+                aria-label="Foto vergrößern"
+                title="Foto vergrößern"
+                onClick={() => setZoom(true)}
+              >
+                <Photo key={active.id} id={active.id} alt={title} />
+              </button>
             ) : (
               <div className="empty">
                 <ImageRegular />
-                <h2>Kein Foto verknüpft</h2>
+                <h2>Kein Foto sichtbar</h2>
                 {data.reference && (
                   <p>
                     Zu dieser Stufe gibt es einen Fotoverweis aus der Tabelle.
-                    <br />
-                    Wähle die passende Datei auf deinem Rechner aus.
                   </p>
                 )}
               </div>
@@ -206,11 +218,33 @@ export function Specimen({
                 className={
                   "plain thumb" + (p.id === active.id ? " active" : "")
                 }
-                onClick={() => select(i)}
+                aria-pressed={p.id === active.id}
+                onClick={() => {
+                  select(i);
+                  setZoom(true);
+                }}
               >
                 <Photo id={p.id} thumb alt={safeName(p.path) ?? title} />
+                {(p.favorite || p.hidden) && (
+                  <span className="photoMarks">
+                    {p.favorite && (
+                      <Star16Filled className="starred" aria-label="Favorit" />
+                    )}
+                    {p.hidden && <EyeOff16Regular aria-label="Ausgeblendet" />}
+                  </span>
+                )}
               </button>
             ))}
+          </div>
+          <div className="tools photoBar">
+            {active && (
+              <PhotoActions
+                key={active.id}
+                photo={active}
+                refresh={refresh}
+                notify={notify}
+              />
+            )}
             <Button icon={<Add20Regular />} onClick={add}>
               Foto hinzufügen
             </Button>
@@ -250,11 +284,19 @@ export function Specimen({
                     : undefined,
               }}
             />
-            {place && place.count > 1 && (
-              <Link onClick={related}>
-                Alle {number(place.count)} Stufen dieser Fundstelle
-              </Link>
-            )}
+            <div className="relatedLinks">
+              {place && place.count > 1 && (
+                <Link onClick={() => related(place)}>
+                  Alle {number(place.count)} Stufen dieser Fundstelle
+                </Link>
+              )}
+              {countryTotal && (
+                <Link onClick={() => related(countryTotal.name)}>
+                  {countryTotal.name} · {number(countryTotal.count)}{" "}
+                  {countryTotal.count === 1 ? "Stufe" : "Stufen"} anzeigen
+                </Link>
+              )}
+            </div>
           </article>
           {original && (
             <article>
@@ -266,6 +308,17 @@ export function Specimen({
           )}
         </div>
       </div>
+      {zoom && active && (
+        <PhotoViewer
+          photos={photos}
+          initialId={active.id}
+          title={title}
+          close={(index) => {
+            select(index);
+            setZoom(false);
+          }}
+        />
+      )}
       {deleting && (
         <Confirm
           title="Stufe löschen?"

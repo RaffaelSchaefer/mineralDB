@@ -33,6 +33,17 @@ export default function Settings({
 }: Props) {
   const [confirm, set] = useState(false);
   const [busy, setBusy] = useState(false);
+  async function showHidden(show: boolean) {
+    setBusy(true);
+    try {
+      await request("showHidden", { show });
+      refresh(false);
+    } catch (e) {
+      notify(String(e), true);
+    } finally {
+      setBusy(false);
+    }
+  }
   async function run(
     action: "backup" | "restore" | "export" | "chooseFolder" | "saveUnassigned",
   ) {
@@ -125,9 +136,15 @@ export default function Settings({
               Dateipfad.
             </p>
             <p>
-              {number(meta.photos)} Stufen mit verknüpften Fotos ·{" "}
+              {number(meta.photos)} Stufen mit sichtbaren Fotos ·{" "}
               {number(meta.refs)} Stufen mit alten Fotoverweisen
             </p>
+            <Switch
+              label="Ausgeblendete Fotos anzeigen"
+              checked={meta.showHidden}
+              disabled={busy}
+              onChange={(_, d) => showHidden(d.checked)}
+            />
             <strong>Fotoordner</strong>
             <p style={{ overflowWrap: "anywhere" }}>
               {meta.folder ?? "Noch kein Ordner gewählt."}

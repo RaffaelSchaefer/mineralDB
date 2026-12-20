@@ -7,6 +7,7 @@ export type Route = {
   id?: number;
   scroll: number;
   anchor?: number;
+  countryQuery?: string;
 };
 
 export type History = { past: Route[]; current: Route; future: Route[] };

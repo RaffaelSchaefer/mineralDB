@@ -137,22 +137,22 @@ fn search_ranks_fields_and_matches() -> Result<()> {
 fn old_search_index_is_rebuilt() -> Result<()> {
     let dir = tempdir()?;
     let live = dir.path().join("live.sqlite");
-    let mut db = open(&live)?;
-    let id = save(
-        &mut db,
+    let mut db = rusqlite::Connection::open(&live)?;
+    db.execute_batch(include_str!("../src/schema.sql"))?;
+    let tx = db.transaction()?;
+    let id = write(
+        &tx,
         None,
-        Fields {
+        &Fields {
             companions: "Baryt".into(),
             ..specimen("Mz-1")
         },
         false,
-        &[],
+        None,
     )?;
+    tx.commit()?;
     db.execute_batch(
-        "DROP VIEW active_photo;
-        DROP VIEW active_specimen;
-        DROP TABLE trash;
-        DELETE FROM search;
+        "DELETE FROM search;
         INSERT INTO search(rowid,terms) SELECT id,lower(code||char(10)||mineral) FROM specimen;
         PRAGMA user_version=1",
     )?;
@@ -172,10 +172,10 @@ fn old_search_index_is_rebuilt() -> Result<()> {
         |db: &rusqlite::Connection| db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0));
     let mut db = open(&live)?;
     assert_eq!(baryt(&db)?, [id]);
-    assert_eq!(version(&db)?, 3);
+    assert_eq!(version(&db)?, 4);
     files::restore(&mut db, &old, dir.path())?;
     assert_eq!(baryt(&db)?, [id]);
-    assert_eq!(version(&db)?, 3);
+    assert_eq!(version(&db)?, 4);
     Ok(())
 }
 

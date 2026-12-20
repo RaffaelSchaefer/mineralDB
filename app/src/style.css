@@ -862,3 +862,12 @@ button.areaRow strong {
   font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
+
+.relatedLinks {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.mapList .countryAction {
+  flex-shrink: 0;
+}

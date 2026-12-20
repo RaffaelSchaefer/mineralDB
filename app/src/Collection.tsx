@@ -22,6 +22,7 @@ import {
   ArrowExportLtr20Regular,
   ArrowUp16Regular,
   ArrowDown16Regular,
+  ChevronRight20Regular,
   Image16Regular,
   Link16Regular,
   ImageMultipleRegular,
@@ -32,11 +33,13 @@ import {
   initial,
   number,
   useQuery,
+  type Detail,
   type Filter,
   type Row,
   type Meta,
   type Notice,
 } from "./api";
+import { PhotoActions, PhotoViewer } from "./PhotoTools";
 import { Acquisition, exportCsv, Photo } from "./shared";
 import { canRank, conditions, removeLast, type Search } from "./search";
 import { SearchControls } from "./SearchControls";
@@ -83,6 +86,7 @@ type Props = {
   open: (id: number) => void;
   add: () => void;
   notify: Notice;
+  refresh: () => void;
   collection: () => void;
   startImport: () => void;
   size: number;
@@ -97,6 +101,7 @@ export default function Collection({
   open,
   add,
   notify,
+  refresh,
   collection,
   startImport,
   size,
@@ -104,6 +109,8 @@ export default function Collection({
 }: Props) {
   const [selection, setSelection] = useState(new Set<number>());
   const list = useRef<HTMLDivElement>(null);
+  const [zoom, setZoom] = useState<Row>();
+  const viewer = useQuery<Detail>("detail", zoom ? { id: zoom.id } : null);
   const [view, setView] = useState({
     top: 0,
     width: 1000,
@@ -196,6 +203,16 @@ export default function Collection({
     });
   return (
     <section className="collection">
+      {zoom && viewer.data?.photos.length ? (
+        <PhotoViewer
+          photos={viewer.data.photos}
+          initialId={zoom.photo!}
+          title={zoom.mineral || zoom.code || "Ohne Namen"}
+          open={() => open(zoom.id)}
+          close={() => setZoom(undefined)}
+        />
+      ) : null}
+      {viewer.error && <div role="alert">{viewer.error}</div>}
       <div className="tools collectionTitle">
         <h1>{f.photos ? "Fotos" : "Sammlung"}</h1>
         {!f.photos && (
@@ -247,7 +264,7 @@ export default function Collection({
           {total === 0 && f.photos ? (
             <>
               <ImageMultipleRegular />
-              <h2>Noch keine Fotos verknüpft</h2>
+              <h2>Keine Fotos sichtbar</h2>
               <p>
                 {meta.refs > 0 && (
                   <>
@@ -374,25 +391,44 @@ export default function Collection({
             >
               {rows?.map((row) =>
                 f.photos ? (
-                  <Card
-                    key={row.id}
-                    className="photoCard"
-                    onClick={() => open(row.id)}
-                  >
+                  <Card key={row.id} className="photoCard">
                     <CardPreview>
-                      <Photo
-                        key={row.photo}
-                        id={row.photo!}
-                        thumb
-                        alt={row.mineral}
+                      <button
+                        className="plain enlarge"
+                        aria-label={row.mineral + " – Foto vergrößern"}
+                        onClick={() => setZoom(row)}
+                      >
+                        <Photo
+                          key={row.photo}
+                          id={row.photo!}
+                          thumb
+                          alt={row.mineral}
+                        />
+                      </button>
+                      <PhotoActions
+                        compact
+                        photo={{
+                          id: row.photo!,
+                          favorite: row.favorite,
+                          hidden: row.hidden,
+                        }}
+                        notify={notify}
+                        refresh={refresh}
                       />
                     </CardPreview>
-                    <div>
-                      <strong>
-                        {highlights.field("mineral", row.mineral)}
-                      </strong>
-                      <small>{highlights.field("code", row.code)}</small>
-                    </div>
+                    <button
+                      className="plain photoTitle"
+                      title="Stufe öffnen"
+                      onClick={() => open(row.id)}
+                    >
+                      <span>
+                        <strong>
+                          {highlights.field("mineral", row.mineral)}
+                        </strong>
+                        <small>{highlights.field("code", row.code)}</small>
+                      </span>
+                      <ChevronRight20Regular />
+                    </button>
                   </Card>
                 ) : (
                   <div

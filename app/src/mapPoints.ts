@@ -32,43 +32,7 @@ for (const [country, rows] of Object.entries(labels.states)) {
 
 // Approximate centres from the Fluent study. More specific areas win over
 // their enclosing region. These positions never become place coordinates.
-const regions: [country: string, ...label: Label][] = [
-  ["Schweiz", "Binntal", 46.37, 8.21],
-  ["Schweiz", "Wallis", 46.2, 7.7, "Oberwallis"],
-  ["Schweiz", "Graubünden", 46.65, 9.6],
-  ["Schweiz", "Uri", 46.7, 8.6],
-  ["Schweiz", "Tessin", 46.35, 8.85],
-  ["Italien", "Baveno", 45.91, 8.5],
-  ["Italien", "Lago Maggiore", 45.95, 8.65],
-  ["Italien", "Val d’Ossola", 46.12, 8.28, "Ossola"],
-  ["Deutschland", "Schwarzwald", 48.15, 8.15],
-  ["Deutschland", "Odenwald", 49.7, 8.85],
-  ["Deutschland", "Eifel", 50.3, 6.9],
-  ["Deutschland", "Saarland", 49.4, 6.95],
-  [
-    "Deutschland",
-    "Nahe/Hunsrück",
-    49.65,
-    7.35,
-    "Baumholder",
-    "Idar-Oberstein",
-    "Hunsrück",
-    "Rhein-Hunsrück-Kreis",
-  ],
-  ["Deutschland", "Rheinland-Pfalz", 49.55, 7.8, "Pfalz", "Rheinland Pfalz"],
-  ["Deutschland", "Taunus", 50.25, 8.3],
-  ["Deutschland", "Siegerland", 50.85, 8],
-  ["Deutschland", "Sauerland", 51.25, 8.1],
-  ["Deutschland", "Harz", 51.75, 10.6],
-  ["Deutschland", "Sachsen", 50.7, 13],
-  ["Deutschland", "Fichtelgebirge", 50.05, 11.85],
-  ["Deutschland", "Oberpfalz", 49.6, 12.2],
-  ["Österreich", "Tirol", 47.1, 11.4],
-  ["Österreich", "Salzburg", 47.2, 13, "Salzburger Land"],
-  ["Österreich", "Steiermark", 47.3, 14.8],
-  ["Österreich", "Kärnten", 46.75, 13.8],
-  ["Frankreich", "Vogesen", 48.1, 7.1],
-];
+const regions = labels.regions as [country: string, ...label: Label][];
 
 const regionByName = new Map<string, number>();
 regions.forEach(([, name, , , ...aliases], index) => {

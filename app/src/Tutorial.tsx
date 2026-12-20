@@ -30,7 +30,7 @@ function steps({ count, photos }: Meta): Step[] {
       target: "Fotos",
       title: photos ? "Fotos ansehen" : "Fotos hinzufügen",
       text: photos
-        ? "Unter „Fotos“ siehst du alle Stufen mit Bildern. Klicke auf ein Foto, um die zugehörige Stufe zu öffnen."
+        ? "Unter „Fotos“ siehst du alle Stufen mit Bildern. Klicke auf ein Foto für die Großansicht oder auf den Namen, um die Stufe zu öffnen."
         : "Öffne eine Stufe und wähle „Foto hinzufügen“. Unter „Fotos“ siehst du dann alle Stufen mit verknüpften Bildern.",
       position: "right",
     },

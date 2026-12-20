@@ -188,7 +188,9 @@ fn local_search_counts() -> Result<()> {
         {"field":"mineral","value":"Silber"}, {"field":"mineral","value":"Gold"},
         {"field":"country","value":"Deutschland","exclude":true}
     ]}))?;
-    assert_eq!(find(&db, exact)?.len(), 475);
+    // Sieben zusätzliche Treffer aus Sachsen-Anhalt, Niedersachsen und
+    // Baden-Würtemberg werden über die gemeinsamen Kartennamen erkannt.
+    assert_eq!(find(&db, exact)?.len(), 468);
     Ok(())
 }
 
@@ -254,5 +256,66 @@ fn description_filters_match_only_their_own_column() -> Result<()> {
     for key in ["form", "companions", "year"] {
         assert_eq!(row[key], detail["fields"][key]);
     }
+    Ok(())
+}
+
+#[test]
+fn country_links_include_regions_aliases_and_exact_locations_but_skip_trash() -> Result<()> {
+    let mut db = open(Path::new(":memory:"))?;
+    let tx = db.transaction()?;
+    for (i, name) in [
+        "Denver, Colorado",
+        "Phoenix, Arizona, United States",
+        "Boise, Idaho",
+        "Mexiko",
+        "Kanton Uri",
+        "Vancouver Island",
+        "Moschellandsberg, Rheinland -Pfalz",
+        "Kütahya, Turkei",
+    ]
+    .iter()
+    .enumerate()
+    {
+        write(
+            &tx,
+            None,
+            &Fields {
+                code: i.to_string(),
+                mineral: "Quarz".into(),
+                place: name.to_string(),
+                currency: "EUR".into(),
+                ..Default::default()
+            },
+            false,
+            None,
+        )?;
+    }
+    tx.execute("UPDATE place SET lat=43.6,lon=-116.2 WHERE id=3", [])?;
+    tx.commit()?;
+    let by_country = |country: &str| {
+        find(
+            &db,
+            serde_json::from_value(
+                json!({"rules":[{"field":"country","value":country,"exclude":false}]}),
+            )?,
+        )
+    };
+    assert_eq!(by_country("USA")?, [1, 2, 3]);
+    assert_eq!(by_country("Schweiz")?, [5]);
+    assert_eq!(by_country("")?, [6]);
+    assert_eq!(by_country("Deutschland")?, [7]);
+    assert_eq!(by_country("Türkei")?, [8]);
+    assert_eq!(detail(&db, 2)?["country"], "USA");
+    assert_eq!(rows(&db, vec![3])?[0]["country"], "USA");
+    crystal_journey::trash::move_to_trash(&db, 2)?;
+    assert_eq!(by_country("USA")?, [1, 3]);
+    let count: u64 = meta(&db)?["places"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|p| p["country"] == "USA")
+        .map(|p| p["count"].as_u64().unwrap())
+        .sum();
+    assert_eq!(count, 2);
     Ok(())
 }

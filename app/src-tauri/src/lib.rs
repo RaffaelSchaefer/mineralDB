@@ -1,4 +1,5 @@
 pub mod catalog;
+mod countries;
 pub mod files;
 pub mod import;
 pub mod index;
@@ -78,6 +79,14 @@ pub enum Request {
     Unlink {
         id: i64,
     },
+    SetPhoto {
+        id: i64,
+        favorite: Option<bool>,
+        hidden: Option<bool>,
+    },
+    ShowHidden {
+        show: bool,
+    },
     ChoosePhotos,
     ChooseFolder,
     IndexPhotos,
@@ -101,6 +110,7 @@ pub enum Request {
     },
 }
 
+const SHOW_HIDDEN: &str = "AusgeblendeteFotos.anzeigen";
 const ONBOARDING: &str = "Einrichtung.offen";
 
 impl Store {
@@ -112,6 +122,9 @@ impl Store {
             fs::write(folder.join(ONBOARDING), [])?;
         }
         let db = catalog::open(&path)?;
+        if folder.join(SHOW_HIDDEN).is_file() {
+            db.execute("UPDATE photo_preferences SET show_hidden=1", [])?;
+        }
         Ok(Self {
             db,
             folder,
@@ -124,7 +137,7 @@ impl Store {
     pub fn photo_path(&self, id: i64) -> Result<PathBuf> {
         let path: String =
             self.db
-                .query_row("SELECT path FROM active_photo WHERE id=?", [id], |r| {
+                .query_row("SELECT path FROM visible_photo WHERE id=?", [id], |r| {
                     r.get(0)
                 })?;
         Ok(path.into())
@@ -227,6 +240,31 @@ impl Store {
                     "DELETE FROM photo WHERE id=? AND specimen_id NOT IN (SELECT specimen_id FROM trash)",
                     [id],
                 )?;
+                Value::Null
+            }
+            SetPhoto {
+                id,
+                favorite,
+                hidden,
+            } => {
+                ensure!(
+                    db.execute(
+                        "UPDATE photo SET favorite=coalesce(?,favorite),hidden=coalesce(?,hidden)
+                        WHERE id=? AND specimen_id NOT IN (SELECT specimen_id FROM trash)",
+                        rusqlite::params![favorite, hidden, id]
+                    )? == 1,
+                    "Foto nicht gefunden."
+                );
+                Value::Null
+            }
+            ShowHidden { show } => {
+                let setting = self.folder.join(SHOW_HIDDEN);
+                if show {
+                    fs::write(setting, [])?;
+                } else if setting.try_exists()? {
+                    fs::remove_file(setting)?;
+                }
+                db.execute("UPDATE photo_preferences SET show_hidden=?", [show])?;
                 Value::Null
             }
             ChoosePhotos => {

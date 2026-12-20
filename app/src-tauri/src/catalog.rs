@@ -24,6 +24,13 @@ pub fn open(path: &Path) -> Result<Connection> {
         tx.commit()?;
     }
     migrate(&db)?;
+    crate::countries::register(&db)?;
+    db.execute_batch(
+        "CREATE TEMP TABLE photo_preferences(show_hidden INTEGER NOT NULL);
+         INSERT INTO photo_preferences VALUES(0);
+         CREATE TEMP VIEW visible_photo AS SELECT * FROM active_photo
+         WHERE hidden=0 OR (SELECT show_hidden FROM photo_preferences);",
+    )?;
     Ok(db)
 }
 
@@ -31,7 +38,7 @@ pub fn open(path: &Path) -> Result<Connection> {
 pub(crate) fn migrate(db: &Connection) -> Result<()> {
     let version: i64 = db.query_row("PRAGMA user_version", [], |row| row.get(0))?;
     ensure!(
-        (1..=3).contains(&version),
+        (1..=4).contains(&version),
         "Unbekannte Datenbankversion {version}."
     );
     // Version 1 durchsuchte nur Nummer, Mineral und Fundort.
@@ -41,6 +48,11 @@ pub(crate) fn migrate(db: &Connection) -> Result<()> {
     if version < 3 {
         let tx = db.unchecked_transaction()?;
         tx.execute_batch(include_str!("trash.sql"))?;
+        tx.commit()?;
+    }
+    if version < 4 {
+        let tx = db.unchecked_transaction()?;
+        tx.execute_batch(include_str!("photo_settings.sql"))?;
         tx.commit()?;
     }
     crate::trash::purge_expired(db)?;
@@ -492,7 +504,7 @@ pub fn find(db: &Connection, f: Filter) -> Result<Vec<i64>> {
     }
     // Für die Galerie und die Tabelle zählt dieselbe Verknüpfung. Ein alter
     // ODS-Verweis allein genügt nicht, mehrere Bilder zählen nur einmal.
-    const HAS_PHOTO: &str = "EXISTS(SELECT 1 FROM photo WHERE specimen_id=s.id)";
+    const HAS_PHOTO: &str = "EXISTS(SELECT 1 FROM visible_photo WHERE specimen_id=s.id)";
     if f.photos || f.has_photo == Some(true) {
         clauses.push(HAS_PHOTO.into());
     } else if f.has_photo == Some(false) {
@@ -520,41 +532,57 @@ pub fn find(db: &Connection, f: Filter) -> Result<Vec<i64>> {
     } else {
         "s.id"
     };
+    let (favorite, priority) = if f.photos {
+        (
+            "EXISTS(SELECT 1 FROM visible_photo WHERE specimen_id=s.id AND favorite)",
+            "starred DESC,",
+        )
+    } else {
+        ("0", "")
+    };
     let sql = format!(
-        "SELECT s.id,{terms} FROM {from} LEFT JOIN place p ON s.place_id=p.id
-         {filter} ORDER BY {order} {direction},{tie_breaker}"
+        "SELECT s.id,{terms},{favorite} AS starred FROM {from} LEFT JOIN resolved_place p ON s.place_id=p.id
+         {filter} ORDER BY {priority}{order} {direction},{tie_breaker}"
     );
     let mut stmt = db.prepare(&sql)?;
     let mut hits = stmt
         .query_map(rusqlite::params_from_iter(args), |r| {
-            Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, bool>(2)?,
+            ))
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     if ranked {
         // Stabil: Gleich gute Treffer bleiben in der Reihenfolge des Katalogs.
-        hits.sort_by_cached_key(|(_, terms)| std::cmp::Reverse(score(terms, &words)));
+        hits.sort_by_cached_key(|(_, terms, starred)| {
+            std::cmp::Reverse((*starred, score(terms, &words)))
+        });
     }
-    Ok(hits.into_iter().map(|(id, _)| id).collect())
+    Ok(hits.into_iter().map(|(id, ..)| id).collect())
 }
 
 pub fn rows(db: &Connection, ids: Vec<i64>) -> Result<Vec<Value>> {
     let mut stmt=db.prepare("SELECT s.id,code,mineral,name,country,kind,source,cents,currency,photo_ref,
         companions,form,place_id,year,
-        (SELECT min(id) FROM photo WHERE specimen_id=s.id) FROM json_each(?) j JOIN active_specimen s ON s.id=j.value
-        LEFT JOIN place p ON p.id=s.place_id ORDER BY j.key")?;
+        cover.id,cover.favorite,cover.hidden FROM json_each(?) j JOIN active_specimen s ON s.id=j.value
+        LEFT JOIN resolved_place p ON p.id=s.place_id
+        LEFT JOIN photo cover ON cover.id=(SELECT id FROM visible_photo WHERE specimen_id=s.id ORDER BY favorite DESC,id LIMIT 1)
+        ORDER BY j.key")?;
     let rows=stmt.query_map([serde_json::to_string(&ids)?],|r|{
         let text=|i:usize|r.get::<_,Option<String>>(i).map(Option::unwrap_or_default);
         Ok(json!({"id":r.get::<_,i64>(0)?,"code":text(1)?,"mineral":text(2)?,"place":text(3)?,"country":text(4)?,
         "kind":text(5)?,"source":text(6)?,"cents":r.get::<_,Option<i64>>(7)?,"currency":text(8)?,
         "reference":r.get::<_,bool>(9)?,"companions":text(10)?,"form":text(11)?,
-        "placeId":r.get::<_,Option<i64>>(12)?,"year":text(13)?,"photo":r.get::<_,Option<i64>>(14)?}))
+        "placeId":r.get::<_,Option<i64>>(12)?,"year":text(13)?,"photo":r.get::<_,Option<i64>>(14)?,"favorite":r.get::<_,Option<bool>>(15)?.unwrap_or(false),"hidden":r.get::<_,Option<bool>>(16)?.unwrap_or(false)}))
     })?.collect::<rusqlite::Result<_>>()?;
     Ok(rows)
 }
 
 pub fn detail(db: &Connection, id: i64) -> Result<Value> {
     let mut data=db.query_row("SELECT code,mineral,coalesce(name,''),form,companions,kind,source,year,price,cents,currency,
-        coalesce(country,''),place_id,original,photo_ref FROM active_specimen s LEFT JOIN place p ON s.place_id=p.id WHERE s.id=?",[id],|r|{
+        coalesce(country,''),place_id,original,photo_ref FROM active_specimen s LEFT JOIN resolved_place p ON s.place_id=p.id WHERE s.id=?",[id],|r|{
         let t=|i:usize|r.get::<_,String>(i);
         Ok(json!({"id":id,"fields":Fields{code:t(0)?,mineral:t(1)?,place:t(2)?,form:t(3)?,companions:t(4)?,kind:t(5)?,source:t(6)?,year:t(7)?,price:t(8)?,cents:r.get(9)?,currency:t(10)?},
             "country":t(11)?,"placeId":r.get::<_,Option<i64>>(12)?,"original":r.get::<_,Option<String>>(13)?,
@@ -563,10 +591,10 @@ pub fn detail(db: &Connection, id: i64) -> Result<Value> {
     if let Some(s) = data["original"].as_str() {
         data["original"] = serde_json::from_str(s)?
     }
-    let mut stmt = db.prepare("SELECT id,path FROM photo WHERE specimen_id=? ORDER BY id")?;
+    let mut stmt = db.prepare("SELECT id,path,favorite,hidden FROM visible_photo WHERE specimen_id=? ORDER BY favorite DESC,id")?;
     let photos = stmt
         .query_map([id], |r| {
-            Ok(json!({"id":r.get::<_,i64>(0)?,"path":r.get::<_,String>(1)?}))
+            Ok(json!({"id":r.get::<_,i64>(0)?,"path":r.get::<_,String>(1)?,"favorite":r.get::<_,bool>(2)?,"hidden":r.get::<_,bool>(3)?}))
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     data["photos"] = json!(photos);
@@ -588,16 +616,19 @@ pub fn meta(db: &Connection) -> Result<Value> {
             |r| r.get(0),
         )
         .optional()?;
-    let mut stmt=db.prepare("SELECT p.id,name,country,lat,lon,count(*) n FROM place p JOIN active_specimen s ON s.place_id=p.id GROUP BY p.id ORDER BY n DESC,name")?;
+    let mut stmt=db.prepare("SELECT p.id,name,country,lat,lon,count(*) n FROM resolved_place p JOIN active_specimen s ON s.place_id=p.id GROUP BY p.id ORDER BY n DESC,name")?;
     let places=stmt.query_map([],|r|Ok(json!({"id":r.get::<_,i64>(0)?,"name":r.get::<_,String>(1)?,"country":r.get::<_,String>(2)?,"lat":r.get::<_,Option<f64>>(3)?,
         "lon":r.get::<_,Option<f64>>(4)?,"count":r.get::<_,i64>(5)?})))?.collect::<rusqlite::Result<Vec<_>>>()?;
     let mut stmt=db.prepare("SELECT mineral,count(*) FROM active_specimen WHERE mineral<>'' GROUP BY mineral ORDER BY mineral COLLATE NOCASE")?;
     let minerals = stmt
         .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?
         .collect::<rusqlite::Result<Vec<_>>>()?;
-    let (count,refs,photos):(i64,i64,i64)=db.query_row("SELECT count(*),coalesce(sum(photo_ref),0),(SELECT count(DISTINCT specimen_id) FROM active_photo) FROM active_specimen",[],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?)))?;
+    let (count,refs,photos):(i64,i64,i64)=db.query_row("SELECT count(*),coalesce(sum(photo_ref),0),(SELECT count(DISTINCT specimen_id) FROM visible_photo) FROM active_specimen",[],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?)))?;
+    let show_hidden: bool = db.query_row("SELECT show_hidden FROM photo_preferences", [], |r| {
+        r.get(0)
+    })?;
     let trashed: i64 = db.query_row("SELECT count(*) FROM trash", [], |r| r.get(0))?;
     Ok(
-        json!({"trashed":trashed,"places":places,"minerals":minerals,"count":count,"refs":refs,"photos":photos,"valueLimit":value_limit}),
+        json!({"showHidden":show_hidden,"trashed":trashed,"places":places,"minerals":minerals,"count":count,"refs":refs,"photos":photos,"valueLimit":value_limit}),
     )
 }

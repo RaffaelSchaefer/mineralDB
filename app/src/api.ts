@@ -11,6 +11,7 @@ export interface Place {
   lon: number | null;
 }
 export interface Meta {
+  showHidden: boolean;
   count: number;
   onboarding: boolean;
   /** Warnschwelle für außergewöhnlich hohe Werte in Eurocent. */
@@ -43,6 +44,8 @@ export interface Row extends Omit<Fields, "price"> {
   country: string;
   reference: boolean;
   photo: number | null;
+  favorite: boolean;
+  hidden: boolean;
 }
 export interface Detail {
   id: number;
@@ -51,7 +54,7 @@ export interface Detail {
   country: string;
   placeId: number | null;
   original: Record<string, string> | null;
-  photos: { id: number; path: string }[];
+  photos: { id: number; path: string; favorite: boolean; hidden: boolean }[];
 }
 export type Filter = {
   q: string;

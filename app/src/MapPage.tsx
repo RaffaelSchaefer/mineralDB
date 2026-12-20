@@ -11,6 +11,8 @@ import {
   Field,
   Input,
   SearchBox,
+  Tab,
+  TabList,
   MessageBar,
   MessageBarBody,
   MessageBarActions,
@@ -28,6 +30,7 @@ import worker from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { number, request, type Meta, type Notice, type Place } from "./api";
 import { ArrowLeft16Regular } from "@fluentui/react-icons";
 import { mapPoints, type MapPoint } from "./mapPoints";
+import type { Country } from "./countries";
 import { showMarkers } from "./mapMarkers";
 import { Confirm } from "./shared";
 setWorkerUrl(new URL(worker, document.baseURI).href);
@@ -37,7 +40,9 @@ type Props = {
   dark: boolean;
   notify: Notice;
   refresh: () => void;
-  related: (p: Place) => void;
+  countries: Map<string, Country>;
+  countryQuery?: string;
+  related: (target: Place | string, countryQuery?: string) => void;
 };
 function parse(s: string) {
   return s.trim() ? Number(s.replace(",", ".")) : NaN;
@@ -48,6 +53,8 @@ export default function MapPage({
   dark,
   notify,
   refresh,
+  countries,
+  countryQuery,
   related,
 }: Props) {
   const { areas, exact, points } = useMemo(
@@ -57,9 +64,10 @@ export default function MapPage({
   const [picked, setPicked] = useState(focus);
   // null is the area overview, [] lists all places, otherwise drill into a pin.
   const [group, setGroup] = useState<MapPoint[] | null>(
-    focus != null ? [] : null,
+    focus != null && countryQuery === undefined ? [] : null,
   );
-  const [q, setQ] = useState("");
+  const [byCountry, setByCountry] = useState(countryQuery !== undefined);
+  const [q, setQ] = useState(countryQuery ?? "");
   const [offline, setOffline] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const selected = meta.places.find((p) => p.id === picked);
@@ -82,13 +90,29 @@ export default function MapPage({
         : meta.places,
     [group, meta.places],
   );
-  const matching = query
-    ? subset.filter(
-        (p) =>
-          p.name.toLowerCase().includes(query) ||
-          p.country.toLowerCase().includes(query),
-      )
-    : subset;
+  const countryName =
+    selected?.country ??
+    (group?.length && subset.every((p) => p.country === subset[0]?.country)
+      ? subset[0]?.country
+      : "");
+  const country = countries.get(countryName);
+  const countryRows = useMemo(
+    () =>
+      [...countries.values()]
+        .filter((c) => c.name.toLowerCase().includes(query))
+        .sort(
+          (a, b) => b.count - a.count || a.name.localeCompare(b.name, "de"),
+        ),
+    [countries, query],
+  );
+  const matching =
+    !byCountry && query
+      ? subset.filter(
+          (p) =>
+            p.name.toLowerCase().includes(query) ||
+            p.country.toLowerCase().includes(query),
+        )
+      : subset;
   const [limit, more] = useState(60);
   const fitOverview = useCallback(
     (m: MapLibre) => {
@@ -118,6 +142,7 @@ export default function MapPage({
       });
   }
   function showPlaces(next: MapPoint[] | null) {
+    setByCountry(false);
     setGroup(next);
     setPicked(null);
     setQ("");
@@ -284,18 +309,35 @@ export default function MapPage({
       <div className="mapLayout">
         <div className="map" ref={root} />
         <div className="mapList">
-          {!overview && (areas.length > 0 || !!group?.length) && (
-            <div>
-              <Button
-                size="small"
-                appearance="subtle"
-                icon={<ArrowLeft16Regular />}
-                onClick={() => showPlaces(null)}
-              >
-                {areas.length ? "Alle Fundgebiete" : "Alle Fundorte"}
-              </Button>
-            </div>
+          {group === null && countries.size > 0 && (
+            <TabList
+              aria-label="Ansicht"
+              selectedValue={byCountry ? "countries" : "areas"}
+              onTabSelect={(_, data) => {
+                setByCountry(data.value === "countries");
+                setQ("");
+                more(60);
+              }}
+            >
+              <Tab value="areas">
+                {areas.length ? "Fundgebiete" : "Fundorte"}
+              </Tab>
+              <Tab value="countries">Länder</Tab>
+            </TabList>
           )}
+          {group !== null &&
+            (areas.length > 0 || countries.size > 0 || !!group.length) && (
+              <div>
+                <Button
+                  size="small"
+                  appearance="subtle"
+                  icon={<ArrowLeft16Regular />}
+                  onClick={() => showPlaces(null)}
+                >
+                  {areas.length ? "Alle Fundgebiete" : "Alle Fundorte"}
+                </Button>
+              </div>
+            )}
           {selected && (
             <article className="position">
               <strong>{selected.name}</strong>
@@ -331,80 +373,129 @@ export default function MapPage({
                 )}
               </div>
               <Button size="small" onClick={() => related(selected)}>
-                {number(selected.count)}{" "}
+                Fundort · {number(selected.count)}{" "}
                 {selected.count === 1 ? "Stufe" : "Stufen"} anzeigen
               </Button>
             </article>
           )}
-          <h2>
-            {overview && !query
-              ? "Fundgebiete"
-              : group?.length === 1
-                ? group[0].name
-                : "Fundorte"}
-          </h2>
-          {group?.length ? (
-            <div className="areaSummary">
-              {number(subset.length)}{" "}
-              {subset.length === 1 ? "Fundort" : "Fundorte"} ·{" "}
-              {number(group.reduce((sum, p) => sum + p.count, 0))} Stufen
-            </div>
-          ) : null}
-          <SearchBox
-            aria-label="Fundorte durchsuchen"
-            placeholder="Fundort suchen"
-            value={q}
-            onChange={(_, d) => {
-              setQ(d.value);
-              more(60);
-            }}
-          />
-          {overview && !query ? (
-            <div className="places scroll">
-              <div className="areaRow areaHead">
-                <span>Gebiet</span>
-                <span>Fundorte</span>
-                <span>Stufen</span>
+          {country && (
+            <Button
+              className="countryAction"
+              onClick={() => related(country.name)}
+            >
+              {country.name} · {number(country.count)}{" "}
+              {country.count === 1 ? "Stufe" : "Stufen"} anzeigen
+            </Button>
+          )}
+          {byCountry ? (
+            <>
+              <SearchBox
+                aria-label="Länder durchsuchen"
+                placeholder="Land suchen"
+                value={q}
+                onChange={(_, d) => setQ(d.value)}
+              />
+              <div className="places scroll" key={q}>
+                <div className="areaRow areaHead">
+                  <span>Land</span>
+                  <span>Fundorte</span>
+                  <span>Stufen</span>
+                </div>
+                {countryRows.map((row) => (
+                  <button
+                    key={row.name}
+                    className="plain areaRow"
+                    onClick={() => related(row.name, q)}
+                    aria-label={
+                      row.name +
+                      " · " +
+                      number(row.count) +
+                      (row.count === 1 ? " Stufe anzeigen" : " Stufen anzeigen")
+                    }
+                  >
+                    <span>{row.name}</span>
+                    <span>{number(row.places)}</span>
+                    <strong>{number(row.count)}</strong>
+                  </button>
+                ))}
+                {!countryRows.length && <p>Kein Land gefunden.</p>}
               </div>
-              {areas.map((area) => (
-                <button
-                  key={area.name}
-                  className="plain areaRow"
-                  onClick={() => openPin([area])}
-                >
-                  <span>{area.name}</span>
-                  <span>{number(area.places.length)}</span>
-                  <strong>{number(area.count)}</strong>
-                </button>
-              ))}
-            </div>
+            </>
           ) : (
-            <div className="places scroll" key={q + ":" + group?.[0]?.name}>
-              {matching.slice(0, limit).map((p) => (
-                <button
-                  key={p.id}
-                  className={
-                    "plain place" + (p.id === picked ? " selected" : "")
-                  }
-                  onClick={() => {
-                    if (overview) setGroup([]);
-                    pick(p);
-                  }}
-                >
-                  <span>
-                    {p.name}
-                    {p.lat !== null && <small>Verortet</small>}
-                  </span>
-                  <strong>{number(p.count)}</strong>
-                </button>
-              ))}
-              {!matching.length && <p>Kein Fundort gefunden.</p>}
-              {matching.length > limit && (
-                <Button onClick={() => more(limit + 100)}>
-                  Weitere anzeigen
-                </Button>
+            <>
+              {(group !== null || query || !countries.size) && (
+                <h2>
+                  {overview && !query
+                    ? "Fundgebiete"
+                    : group?.length === 1
+                      ? group[0].name
+                      : "Fundorte"}
+                </h2>
               )}
-            </div>
+              {group?.length ? (
+                <div className="areaSummary">
+                  {number(subset.length)}{" "}
+                  {subset.length === 1 ? "Fundort" : "Fundorte"} ·{" "}
+                  {number(group.reduce((sum, p) => sum + p.count, 0))} Stufen
+                </div>
+              ) : null}
+              <SearchBox
+                aria-label="Fundorte durchsuchen"
+                placeholder="Fundort suchen"
+                value={q}
+                onChange={(_, d) => {
+                  setQ(d.value);
+                  more(60);
+                }}
+              />
+              {overview && !query ? (
+                <div className="places scroll">
+                  <div className="areaRow areaHead">
+                    <span>Gebiet</span>
+                    <span>Fundorte</span>
+                    <span>Stufen</span>
+                  </div>
+                  {areas.map((area) => (
+                    <button
+                      key={area.name}
+                      className="plain areaRow"
+                      onClick={() => openPin([area])}
+                    >
+                      <span>{area.name}</span>
+                      <span>{number(area.places.length)}</span>
+                      <strong>{number(area.count)}</strong>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="places scroll" key={q + ":" + group?.[0]?.name}>
+                  {matching.slice(0, limit).map((p) => (
+                    <button
+                      key={p.id}
+                      className={
+                        "plain place" + (p.id === picked ? " selected" : "")
+                      }
+                      onClick={() => {
+                        if (group === null) setGroup([]);
+                        pick(p);
+                      }}
+                    >
+                      <span>
+                        {p.name}
+                        {p.lat !== null && <small>Verortet</small>}
+                      </span>
+                      <strong>{number(p.count)}</strong>
+                    </button>
+                  ))}
+                  {!matching.length && <p>Kein Fundort gefunden.</p>}
+                  {matching.length > limit && (
+                    <Button onClick={() => more(limit + 100)}>
+                      Weitere anzeigen
+                    </Button>
+                  )}
+                </div>
+              )}
+            </>
           )}
         </div>
       </div>
