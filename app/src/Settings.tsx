@@ -16,7 +16,7 @@ type Props = {
   prefs: Prefs;
   setPrefs: (p: Prefs) => void;
   notify: Notice;
-  refresh: () => void;
+  refresh: (restored: boolean) => void;
   startImport: () => void;
   startTutorial: () => void;
   indexPhotos: () => void;
@@ -48,7 +48,8 @@ export default function Settings({
       }
       const path = await request<string | null>(action);
       if (!path) return;
-      if (action === "restore" || action === "chooseFolder") refresh();
+      if (action === "restore" || action === "chooseFolder")
+        refresh(action === "restore");
       if (action !== "chooseFolder")
         notify(
           {
@@ -162,14 +163,14 @@ export default function Settings({
           <article>
             <h2>Sicherung</h2>
             <p>
-              Die Sicherung enthält alle Stufen, Fundorte und Fotopfade. Sichere
-              die Fotodateien separat.
+              Die Sicherung enthält alle Stufen, den Papierkorb, Fundorte und
+              Fotopfade. Sichere die Fotodateien separat.
             </p>
             <div className="tools">
               <Button
                 appearance="primary"
                 icon={<Save20Regular />}
-                disabled={busy || !meta.count}
+                disabled={busy}
                 onClick={() => run("backup")}
               >
                 Jetzt sichern

@@ -17,9 +17,10 @@
 }
 .searchLine {
   position: relative;
+  flex-wrap: wrap;
 }
 .searchLine > .fui-SearchBox {
-  flex: 1;
+  flex: 1 1 220px;
   max-width: none;
   min-width: 0;
 }

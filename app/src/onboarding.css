@@ -27,6 +27,7 @@ main.standalone {
   text-wrap: pretty;
 }
 .setup-intro p,
+.setup-hint,
 .onboarding h2 span {
   color: var(--muted);
   font-size: var(--fontSizeBase300);
@@ -63,6 +64,9 @@ main.standalone {
 .setup-choice .fui-RadioGroup {
   margin: 4px 0 -6px -6px;
 }
+.setup-choice .setup-relocate {
+  margin: 10px 0 0 20px;
+}
 .setup-choice .fui-Radio strong {
   color: var(--colorNeutralForeground1);
 }
@@ -87,4 +91,17 @@ main.standalone {
 }
 .setup-actions .fui-Spinner {
   margin-right: auto;
+}
+@media (max-height: 760px) {
+  .onboarding {
+    padding-block: 16px;
+  }
+  .setup-content {
+    margin-top: 0;
+    gap: 16px;
+  }
+  .setup-choice,
+  .setup-actions {
+    padding-top: 12px;
+  }
 }

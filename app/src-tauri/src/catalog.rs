@@ -18,19 +18,33 @@ pub fn open(path: &Path) -> Result<Connection> {
         FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
         |ctx| Ok(ctx.get_raw(0).as_str()?.to_lowercase()),
     )?;
-    let version: i64 = db.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-    match version {
-        0 => {
-            db.execute_batch("BEGIN IMMEDIATE")?;
-            db.execute_batch(include_str!("schema.sql"))?;
-            db.execute_batch("COMMIT")?;
-        }
-        // Version 1 durchsuchte nur Nummer, Mineral und Fundort.
-        1 => reindex(&db)?,
-        2 => {}
-        _ => bail!("Unbekannte Datenbankversion {version}."),
+    if db.query_row("PRAGMA user_version", [], |row| row.get::<_, i64>(0))? == 0 {
+        let tx = db.unchecked_transaction()?;
+        tx.execute_batch(include_str!("schema.sql"))?;
+        tx.commit()?;
     }
+    migrate(&db)?;
     Ok(db)
+}
+
+/// Bestehende Sammlungen und wiederhergestellte Sicherungen durchlaufen dieselben Schritte.
+pub(crate) fn migrate(db: &Connection) -> Result<()> {
+    let version: i64 = db.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+    ensure!(
+        (1..=3).contains(&version),
+        "Unbekannte Datenbankversion {version}."
+    );
+    // Version 1 durchsuchte nur Nummer, Mineral und Fundort.
+    if version == 1 {
+        reindex(db)?;
+    }
+    if version < 3 {
+        let tx = db.unchecked_transaction()?;
+        tx.execute_batch(include_str!("trash.sql"))?;
+        tx.commit()?;
+    }
+    crate::trash::purge_expired(db)?;
+    Ok(())
 }
 
 /// Trennt die Felder im Suchtext. Das Zeichen kommt in keiner Eingabe vor.
@@ -192,7 +206,7 @@ pub fn duplicate(db: &Connection, code: &str, exclude: Option<i64>) -> Result<Op
     Ok(db
         .query_row(
             "SELECT coalesce(nullif(mineral,''),'Ohne Namen') || coalesce(', ' || name,'')
-             FROM specimen s LEFT JOIN place p ON s.place_id=p.id
+             FROM active_specimen s LEFT JOIN place p ON s.place_id=p.id
              WHERE code=? AND s.id IS NOT ? LIMIT 1",
             params![code.trim(), exclude],
             |r| r.get(0),
@@ -225,10 +239,11 @@ pub fn save(
         "Ungültiger Wert."
     );
     let changed = if let Some(id) = id {
-        let (old, currency): (String, String) =
-            tx.query_row("SELECT code,currency FROM specimen WHERE id=?", [id], |r| {
-                Ok((r.get(0)?, r.get(1)?))
-            })?;
+        let (old, currency): (String, String) = tx.query_row(
+            "SELECT code,currency FROM active_specimen WHERE id=?",
+            [id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
         ensure!(
             currency == f.currency,
             "Die Währung darf nicht geändert werden."
@@ -276,7 +291,7 @@ pub fn filter_values(db: &Connection, field: FilterField, term: &str) -> Result<
         _ => bail!("Unbekanntes Textfeld."),
     };
     let mut stmt = db.prepare(&format!(
-        "SELECT {column} FROM specimen
+        "SELECT {column} FROM active_specimen
          WHERE trim({column}) <> '' AND (?1 = '' OR instr(lower_unicode({column}), ?1) > 0)
          GROUP BY {column} ORDER BY count(*) DESC, {column} COLLATE NOCASE LIMIT 40"
     ))?;
@@ -305,6 +320,7 @@ pub struct Filter {
     pub kind: String,
     pub place: Option<i64>,
     pub photos: bool,
+    pub has_photo: Option<bool>,
     pub sort: String,
     pub desc: bool,
 }
@@ -435,9 +451,9 @@ pub fn find(db: &Connection, f: Filter) -> Result<Vec<i64>> {
     }
     // Die Suche steht vorn, damit SQLite den Index nur einmal befragt.
     let from = if !words.is_empty() || exclude.iter().any(|w| w.chars().count() < 3) {
-        "search CROSS JOIN specimen s ON s.id=search.rowid"
+        "search CROSS JOIN active_specimen s ON s.id=search.rowid"
     } else {
-        "specimen s"
+        "active_specimen s"
     };
     // Nach Relevanz ordnet die Liste nur, solange keine Spalte gewählt ist.
     let ranked = f.sort == "rank" && !words.is_empty();
@@ -474,10 +490,16 @@ pub fn find(db: &Connection, f: Filter) -> Result<Vec<i64>> {
         clauses.push(format!("{column} {op} (SELECT value FROM json_each(?))"));
         args.push(serde_json::to_string(&values)?);
     }
-    if f.photos {
-        clauses.push("EXISTS(SELECT 1 FROM photo WHERE specimen_id=s.id)".into());
+    // Für die Galerie und die Tabelle zählt dieselbe Verknüpfung. Ein alter
+    // ODS-Verweis allein genügt nicht, mehrere Bilder zählen nur einmal.
+    const HAS_PHOTO: &str = "EXISTS(SELECT 1 FROM photo WHERE specimen_id=s.id)";
+    if f.photos || f.has_photo == Some(true) {
+        clauses.push(HAS_PHOTO.into());
+    } else if f.has_photo == Some(false) {
+        clauses.push(format!("NOT {HAS_PHOTO}"));
     }
     let order = match f.sort.as_str() {
+        "photo" => HAS_PHOTO,
         "mineral" => "mineral COLLATE NOCASE",
         "companions" => "companions COLLATE NOCASE",
         "form" => "form COLLATE NOCASE",
@@ -493,7 +515,15 @@ pub fn find(db: &Connection, f: Filter) -> Result<Vec<i64>> {
         format!("WHERE {}", clauses.join(" AND "))
     };
     let direction = if f.desc { "DESC" } else { "ASC" };
-    let sql=format!("SELECT s.id,{terms} FROM {from} LEFT JOIN place p ON s.place_id=p.id {filter} ORDER BY {order} {direction},s.id");
+    let tie_breaker = if f.sort == "photo" {
+        "s.sort_key,s.id"
+    } else {
+        "s.id"
+    };
+    let sql = format!(
+        "SELECT s.id,{terms} FROM {from} LEFT JOIN place p ON s.place_id=p.id
+         {filter} ORDER BY {order} {direction},{tie_breaker}"
+    );
     let mut stmt = db.prepare(&sql)?;
     let mut hits = stmt
         .query_map(rusqlite::params_from_iter(args), |r| {
@@ -510,7 +540,7 @@ pub fn find(db: &Connection, f: Filter) -> Result<Vec<i64>> {
 pub fn rows(db: &Connection, ids: Vec<i64>) -> Result<Vec<Value>> {
     let mut stmt=db.prepare("SELECT s.id,code,mineral,name,country,kind,source,cents,currency,photo_ref,
         companions,form,place_id,year,
-        (SELECT min(id) FROM photo WHERE specimen_id=s.id) FROM json_each(?) j JOIN specimen s ON s.id=j.value
+        (SELECT min(id) FROM photo WHERE specimen_id=s.id) FROM json_each(?) j JOIN active_specimen s ON s.id=j.value
         LEFT JOIN place p ON p.id=s.place_id ORDER BY j.key")?;
     let rows=stmt.query_map([serde_json::to_string(&ids)?],|r|{
         let text=|i:usize|r.get::<_,Option<String>>(i).map(Option::unwrap_or_default);
@@ -524,7 +554,7 @@ pub fn rows(db: &Connection, ids: Vec<i64>) -> Result<Vec<Value>> {
 
 pub fn detail(db: &Connection, id: i64) -> Result<Value> {
     let mut data=db.query_row("SELECT code,mineral,coalesce(name,''),form,companions,kind,source,year,price,cents,currency,
-        coalesce(country,''),place_id,original,photo_ref FROM specimen s LEFT JOIN place p ON s.place_id=p.id WHERE s.id=?",[id],|r|{
+        coalesce(country,''),place_id,original,photo_ref FROM active_specimen s LEFT JOIN place p ON s.place_id=p.id WHERE s.id=?",[id],|r|{
         let t=|i:usize|r.get::<_,String>(i);
         Ok(json!({"id":id,"fields":Fields{code:t(0)?,mineral:t(1)?,place:t(2)?,form:t(3)?,companions:t(4)?,kind:t(5)?,source:t(6)?,year:t(7)?,price:t(8)?,cents:r.get(9)?,currency:t(10)?},
             "country":t(11)?,"placeId":r.get::<_,Option<i64>>(12)?,"original":r.get::<_,Option<String>>(13)?,
@@ -550,7 +580,7 @@ pub fn meta(db: &Connection) -> Result<Value> {
         .query_row(
             "WITH prices AS (
             SELECT CASE WHEN currency='DM' THEN cents/1.95583 ELSE cents END AS euro
-            FROM specimen WHERE cents>0
+            FROM active_specimen WHERE cents>0
         )
         SELECT 10.0 * euro FROM prices WHERE (SELECT count(*) FROM prices) >= 20
         ORDER BY euro DESC LIMIT 1 OFFSET (SELECT count(*)/20 FROM prices)",
@@ -558,15 +588,16 @@ pub fn meta(db: &Connection) -> Result<Value> {
             |r| r.get(0),
         )
         .optional()?;
-    let mut stmt=db.prepare("SELECT p.id,name,country,lat,lon,count(*) n FROM place p JOIN specimen s ON s.place_id=p.id GROUP BY p.id ORDER BY n DESC,name")?;
+    let mut stmt=db.prepare("SELECT p.id,name,country,lat,lon,count(*) n FROM place p JOIN active_specimen s ON s.place_id=p.id GROUP BY p.id ORDER BY n DESC,name")?;
     let places=stmt.query_map([],|r|Ok(json!({"id":r.get::<_,i64>(0)?,"name":r.get::<_,String>(1)?,"country":r.get::<_,String>(2)?,"lat":r.get::<_,Option<f64>>(3)?,
         "lon":r.get::<_,Option<f64>>(4)?,"count":r.get::<_,i64>(5)?})))?.collect::<rusqlite::Result<Vec<_>>>()?;
-    let mut stmt=db.prepare("SELECT mineral,count(*) FROM specimen WHERE mineral<>'' GROUP BY mineral ORDER BY mineral COLLATE NOCASE")?;
+    let mut stmt=db.prepare("SELECT mineral,count(*) FROM active_specimen WHERE mineral<>'' GROUP BY mineral ORDER BY mineral COLLATE NOCASE")?;
     let minerals = stmt
         .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?
         .collect::<rusqlite::Result<Vec<_>>>()?;
-    let (count,refs,photos):(i64,i64,i64)=db.query_row("SELECT count(*),coalesce(sum(photo_ref),0),(SELECT count(DISTINCT specimen_id) FROM photo) FROM specimen",[],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?)))?;
+    let (count,refs,photos):(i64,i64,i64)=db.query_row("SELECT count(*),coalesce(sum(photo_ref),0),(SELECT count(DISTINCT specimen_id) FROM active_photo) FROM active_specimen",[],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?)))?;
+    let trashed: i64 = db.query_row("SELECT count(*) FROM trash", [], |r| r.get(0))?;
     Ok(
-        json!({"places":places,"minerals":minerals,"count":count,"refs":refs,"photos":photos,"valueLimit":value_limit}),
+        json!({"trashed":trashed,"places":places,"minerals":minerals,"count":count,"refs":refs,"photos":photos,"valueLimit":value_limit}),
     )
 }

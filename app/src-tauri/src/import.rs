@@ -29,31 +29,78 @@ const HEADER: [&str; 13] = [
 ];
 type Row = [String; HEADER.len()];
 
-// ODF behandelt die Tabelle wie einen Ordner. Das erste „../“ führt in den Ordner
-// der ODS-Datei. Beim Umzug ersetzen wir stattdessen den alten Fotoordner.
+// Laufwerksbuchstaben auch auf macOS erkennen. So kann beim Umzug der alte
+// Fotoordner ersetzt werden, ohne einen fremden Pfad auf dem Gerät zu öffnen.
+#[derive(Clone, PartialEq)]
+enum PhotoRoot {
+    Relative(usize),
+    Absolute(PathBuf),
+}
+
 #[derive(Clone, PartialEq)]
 struct PhotoLink {
-    up: usize,
+    root: PhotoRoot,
     path: PathBuf,
     supported: bool,
 }
 
 impl PhotoLink {
     fn parse(href: &str) -> Option<Self> {
-        let href = href.split('#').next()?;
-        if href.starts_with('/') {
+        let normalized = href.trim().replace('\\', "/");
+        let mut href = normalized.as_str();
+        let uri = href
+            .get(..5)
+            .is_some_and(|p| p.eq_ignore_ascii_case("file:"));
+        if uri {
+            href = &href[5..];
+            if let Some(location) = href.strip_prefix("//") {
+                let (host, _) = location.split_once('/')?;
+                if !host.is_empty() && !host.eq_ignore_ascii_case("localhost") {
+                    return None;
+                }
+                href = &location[host.len()..];
+            }
+        }
+        // Keine Netzfreigaben, Gerätepfade oder anderen URL-Schemata.
+        if href.starts_with("//") {
             return None;
         }
+        let drive = href.strip_prefix('/').unwrap_or(href);
+        let mut root = if matches!(
+            drive.as_bytes(),
+            [b'a'..=b'z' | b'A'..=b'Z', b':', b'/', ..]
+        ) {
+            href = &drive[3..];
+            PhotoRoot::Absolute(format!("{}:\\", &drive[..1]).into())
+        } else if let Some(rest) = href.strip_prefix('/') {
+            href = rest;
+            PhotoRoot::Absolute("/".into())
+        } else if uri {
+            return None;
+        } else {
+            PhotoRoot::Relative(0)
+        };
+        // Ein # in einem gewöhnlichen absoluten Dateipfad ist Teil des Namens.
+        let encoded = uri || matches!(root, PhotoRoot::Relative(_));
+        if encoded {
+            href = href.split('#').next()?;
+        }
         let mut path = PathBuf::new();
-        let mut up = 0;
         for part in href.split('/') {
             match part {
                 "" | "." => continue,
-                ".." if path.as_os_str().is_empty() => up += 1,
+                ".." if path.as_os_str().is_empty() => {
+                    let PhotoRoot::Relative(up) = &mut root else {
+                        return None;
+                    };
+                    *up += 1;
+                }
                 _ => {
-                    // Nur lokale, relative Pfade. Kein URL-Schema, Laufwerksbuchstabe
-                    // oder maskierter Verzeichniswechsel innerhalb eines Namens.
-                    let name = percent_decode_str(part).decode_utf8().ok()?;
+                    let name = if encoded {
+                        percent_decode_str(part).decode_utf8().ok()?
+                    } else {
+                        part.into()
+                    };
                     if name == ".." || name.contains(['/', '\\', ':', '\0']) {
                         return None;
                     }
@@ -70,7 +117,7 @@ impl PhotoLink {
             _ => return None,
         };
         Some(Self {
-            up,
+            root,
             path,
             supported,
         })
@@ -78,10 +125,13 @@ impl PhotoLink {
 
     fn find(&self, ods: &Path, folder: Option<&PhotoFolder>) -> Option<PathBuf> {
         let file = if let Some(folder) = folder {
-            let relative = self
-                .path
-                .strip_prefix("Fotodatenbank")
-                .unwrap_or(&self.path);
+            let mut parts = self.path.components();
+            let relative =
+                if parts.any(|part| part.as_os_str().eq_ignore_ascii_case("Fotodatenbank")) {
+                    parts.as_path()
+                } else {
+                    &self.path
+                };
             let file = folder.path.join(relative);
             // Auch Verknüpfungen in Unterordnern dürfen nicht aus dem gewählten
             // Ordner führen. Gespeichert wird der Pfad wie im Fotoindex.
@@ -90,7 +140,13 @@ impl PhotoLink {
             }
             file
         } else {
-            ods.ancestors().nth(self.up)?.join(&self.path)
+            let base = match &self.root {
+                // Das erste „../“ führt aus dem ODS-Paket in dessen Ordner.
+                PhotoRoot::Relative(up) => ods.ancestors().nth((*up).max(1))?,
+                PhotoRoot::Absolute(root) if root.is_absolute() => root.as_path(),
+                PhotoRoot::Absolute(_) => return None,
+            };
+            base.join(&self.path)
         };
         file.is_file().then_some(file)
     }
@@ -183,6 +239,7 @@ fn rows(xml: impl BufRead) -> Result<Vec<(Row, Vec<PhotoLink>)>> {
     let (mut buf, mut skipped, mut rows) = (Vec::new(), Vec::new(), Vec::new());
     let (mut row, mut column, mut cell) = (Row::default(), 0usize, String::new());
     let mut links = Vec::new();
+    let mut has_href = false;
     let (mut row_count, mut cell_count, mut paragraphs, mut in_paragraph) = (1, 1, 0, false);
     loop {
         match reader.read_event_into(&mut buf)? {
@@ -194,6 +251,7 @@ fn rows(xml: impl BufRead) -> Result<Vec<(Row, Vec<PhotoLink>)>> {
                 }
                 "table:table-cell" | "table:covered-table-cell" => {
                     cell.clear();
+                    has_href = false;
                     paragraphs = 0;
                     cell_count = repeated(&e, "table:number-columns-repeated")?;
                 }
@@ -210,6 +268,7 @@ fn rows(xml: impl BufRead) -> Result<Vec<(Row, Vec<PhotoLink>)>> {
                 }
                 "text:a" => {
                     if let Some(href) = e.try_get_attribute("xlink:href")? {
+                        has_href = true;
                         let href = href.normalized_value(XmlVersion::Implicit1_0)?;
                         if let Some(link) = PhotoLink::parse(&href) {
                             if !links.contains(&link) {
@@ -235,6 +294,19 @@ fn rows(xml: impl BufRead) -> Result<Vec<(Row, Vec<PhotoLink>)>> {
                 "text:p" => in_paragraph = false,
                 // Ab der vierzehnten Spalte folgt nur noch Füllung bis zum Blattrand.
                 "table:table-cell" | "table:covered-table-cell" => {
+                    // Vollständige Pfade kommen auch als Text ohne Hyperlink vor.
+                    // Bei einem Hyperlink zählt nur das Ziel, nicht seine Beschriftung.
+                    if !has_href && (11..=12).contains(&column) {
+                        for line in cell.lines() {
+                            if let Some(link) = PhotoLink::parse(line) {
+                                if matches!(link.root, PhotoRoot::Absolute(_))
+                                    && !links.contains(&link)
+                                {
+                                    links.push(link);
+                                }
+                            }
+                        }
+                    }
                     for slot in row.iter_mut().skip(column).take(cell_count) {
                         slot.clone_from(&cell);
                     }
@@ -393,14 +465,24 @@ impl Table {
         link_photos: bool,
         folder: Option<&Path>,
     ) -> Result<Imported> {
+        self.import_for_setup(db, link_photos, folder, false)
+    }
+
+    pub(crate) fn import_for_setup(
+        &self,
+        db: &mut Connection,
+        link_photos: bool,
+        folder: Option<&Path>,
+        index_selected: bool,
+    ) -> Result<Imported> {
         let links = self.links();
         let mut files = Vec::new();
         // Laufwerke und Bilder können seit der Vorschau verschwunden sein.
         let stats = if link_photos && links > 0 {
             let stats = self.scan(folder, |row, path| files.push((row, path)))?;
             ensure!(
-                stats.photos > 0,
-                "Keine Fotos gefunden. Ändere den Fotoordner oder importiere nur die Stufen."
+                stats.photos > 0 || index_selected,
+                "Keine Fotos gefunden. Überspringe die Fotopfade oder wähle einen Ordner für den Index."
             );
             stats
         } else {
@@ -409,8 +491,7 @@ impl Table {
 
         let tx = db.transaction()?;
         ensure!(
-            !tx.query_row("SELECT EXISTS(SELECT 1 FROM specimen)", [], |r| r
-                .get::<_, bool>(0))?,
+            !tx.prepare("SELECT 1 FROM active_specimen")?.exists([])?,
             "Ein Erstimport ist nur in eine leere Sammlung möglich."
         );
         let mut ids = Vec::with_capacity(self.specimens());

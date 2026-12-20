@@ -83,7 +83,11 @@ export default function MapPage({
     [group, meta.places],
   );
   const matching = query
-    ? subset.filter((p) => p.name.toLowerCase().includes(query))
+    ? subset.filter(
+        (p) =>
+          p.name.toLowerCase().includes(query) ||
+          p.country.toLowerCase().includes(query),
+      )
     : subset;
   const [limit, more] = useState(60);
   const fitOverview = useCallback(
@@ -93,7 +97,7 @@ export default function MapPage({
       if (!bounds.isEmpty()) {
         m.fitBounds(bounds, {
           padding: { top: 40, right: 56, bottom: 72, left: 56 },
-          maxZoom: 9,
+          maxZoom: points.reduce((zoom, p) => Math.min(zoom, p.zoom), 9),
           duration: 0,
         });
         fitted.current = true;
@@ -110,7 +114,7 @@ export default function MapPage({
     if (point)
       map.current?.flyTo({
         center: point.position,
-        zoom: point.exact ? 10 : 8,
+        zoom: point.zoom,
       });
   }
   function showPlaces(next: MapPoint[] | null) {
@@ -133,7 +137,9 @@ export default function MapPage({
       m.flyTo({
         center: first.position,
         zoom:
-          members.length > 1 ? Math.min(m.getZoom() + 2, m.getMaxZoom()) : 8,
+          members.length > 1
+            ? Math.min(m.getZoom() + 2, m.getMaxZoom())
+            : first.zoom,
       });
   }
   const onMarkerClick = useEffectEvent(openPin);
@@ -146,8 +152,8 @@ export default function MapPage({
     try {
       m = new MapLibre({
         container: root.current,
-        center: [9, 48.5],
-        zoom: 5,
+        center: [0, 20],
+        zoom: 0,
         trackResize: false,
         style:
           "https://tiles.openfreemap.org/styles/" +
@@ -192,8 +198,7 @@ export default function MapPage({
       fitted.current = false;
     });
     const current = points.find((pt) => pt.places.some((p) => p.id === focus));
-    if (current)
-      m.jumpTo({ center: current.position, zoom: current.exact ? 10 : 8 });
+    if (current) m.jumpTo({ center: current.position, zoom: current.zoom });
     else fitOverview(m);
     const removeMarkers = showMarkers(m, points, (members) =>
       onMarkerClick(members),
@@ -263,7 +268,7 @@ export default function MapPage({
             : selected
               ? "Klicke auf die Karte oder trage die Koordinaten für den ausgewählten Fundort ein."
               : approxCount
-                ? "Die Zahlen zeigen die Anzahl der Stufen. Blau markiert ungefähre Fundgebiete, Grün gespeicherte Fundorte."
+                ? "Die Zahlen zeigen die Anzahl der Stufen. Blau markiert ungefähre Gebiete oder Länder, Grün gespeicherte Fundorte."
                 : exactCount
                   ? "Wähle einen Punkt, um die zugehörigen Fundorte zu sehen."
                   : "Wähle rechts einen Fundort, um seine Position einzutragen."}

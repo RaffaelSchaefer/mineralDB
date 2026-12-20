@@ -149,7 +149,10 @@ fn old_search_index_is_rebuilt() -> Result<()> {
         &[],
     )?;
     db.execute_batch(
-        "DELETE FROM search;
+        "DROP VIEW active_photo;
+        DROP VIEW active_specimen;
+        DROP TABLE trash;
+        DELETE FROM search;
         INSERT INTO search(rowid,terms) SELECT id,lower(code||char(10)||mineral) FROM specimen;
         PRAGMA user_version=1",
     )?;
@@ -169,10 +172,10 @@ fn old_search_index_is_rebuilt() -> Result<()> {
         |db: &rusqlite::Connection| db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0));
     let mut db = open(&live)?;
     assert_eq!(baryt(&db)?, [id]);
-    assert_eq!(version(&db)?, 2);
+    assert_eq!(version(&db)?, 3);
     files::restore(&mut db, &old, dir.path())?;
     assert_eq!(baryt(&db)?, [id]);
-    assert_eq!(version(&db)?, 2);
+    assert_eq!(version(&db)?, 3);
     Ok(())
 }
 
@@ -278,13 +281,20 @@ fn onboarding_import_and_folder_selection() -> Result<()> {
         json!({"name":"Sammlung.ods","specimens":1,"links":1})
     );
     let preview = || serde_json::from_value(json!({"action":"previewImport","folder":photos}));
-    let submit =
-        || serde_json::from_value(json!({"action":"import","folder":photos,"linkPhotos":true}));
+    let submit = || {
+        serde_json::from_value(json!({
+            "action":"import", "folder":photos, "linkPhotos":true, "relocate":true
+        }))
+    };
     // Ein vom Webview frei übermittelter Pfad reicht nicht.
     assert!(store.execute(preview()?).is_err());
     store.select_import_folder(photos.clone());
     assert_eq!(store.execute(preview()?)?["missing"], 1);
-    assert!(store.execute(submit()?).is_err());
+    assert!(store
+        .execute(serde_json::from_value(json!({
+            "action":"import", "folder":null, "linkPhotos":true
+        }))?)
+        .is_err());
     let meta = store.execute(Request::Meta)?;
     assert!(meta["folder"].is_null());
     assert_eq!(meta["onboarding"], true);
@@ -293,12 +303,95 @@ fn onboarding_import_and_folder_selection() -> Result<()> {
     let done = store.execute(submit()?)?;
     assert_eq!(done["folderError"], false);
     assert_eq!(done["photos"], 1);
+    assert_eq!(done["index"]["kept"], 1);
     assert!(store.execute(submit()?).is_err());
     drop(store);
     let meta = start()?.execute(Request::Meta)?;
     assert_eq!(meta["onboarding"], false);
     assert_eq!(meta["folder"], json!(photos));
     assert_eq!(meta["photos"], 1);
+    Ok(())
+}
+
+#[test]
+fn onboarding_always_indexes_the_selected_folder() -> Result<()> {
+    let dir = tempdir()?;
+    let photos = dir.path().join("Fotos");
+    std::fs::create_dir_all(photos.join("Bilder"))?;
+    let indexed = photos.join("Bilder/Q1 Neu.jpg");
+    std::fs::write(&indexed, b"")?;
+    std::fs::write(photos.join("unbekannt.jpg"), b"")?;
+    let original = dir.path().join("Original.jpg");
+    std::fs::write(&original, b"")?;
+    for (href, link_photos, expected) in [
+        ("../Original.jpg", false, 0),
+        ("../Original.jpg", true, 1),
+        ("../nicht-da.jpg", true, 0),
+        ("", false, 0),
+    ] {
+        let rows = format!(
+            r#"<table:table-row>
+            <table:table-cell><text:p>Q1</text:p></table:table-cell>
+            <table:table-cell><text:p><text:a xlink:href="{href}">Quarz</text:a></text:p></table:table-cell>
+            </table:table-row>"#
+        );
+        let db = tempdir()?;
+        let mut store = Store::new(db.path().into())?;
+        store.select_import_folder(photos.clone());
+        store.select_table(&collection_ods(dir.path(), &rows)?)?;
+        let done = store.execute(Request::Import {
+            folder: Some(photos.clone()),
+            link_photos,
+            relocate: false,
+        })?;
+        assert_eq!(done["photos"], expected);
+        assert_eq!(done["index"]["added"], 1);
+        assert_eq!(store.execute(Request::Meta)?["unassigned"], 1);
+        let detail = store.execute(Request::Detail { id: 1 })?;
+        let paths = detail["photos"].as_array().unwrap();
+        assert_eq!(paths.len(), expected + 1);
+        assert!(paths
+            .iter()
+            .any(|photo| photo["path"] == serde_json::json!(indexed)));
+        assert_eq!(
+            paths
+                .iter()
+                .any(|photo| photo["path"] == serde_json::json!(original)),
+            expected == 1
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn ods_accepts_local_absolute_paths_and_relocates_windows_links() -> Result<()> {
+    let dir = tempdir()?;
+    let photos = dir.path().join("Neue Fotos");
+    std::fs::create_dir_all(photos.join("Bäche"))?;
+    let original = dir.path().join("#Foto.jpg");
+    std::fs::write(&original, b"")?;
+    std::fs::write(photos.join("Bäche/Quarz 1.jpg"), b"")?;
+    std::fs::write(photos.join("Bäche/Quarz 2.jpg"), b"")?;
+    let rows = format!(
+        r#"<table:table-row>
+        <table:table-cell><text:p>Q1</text:p></table:table-cell>
+        <table:table-cell><text:p>Quarz</text:p></table:table-cell>
+        <table:table-cell table:number-columns-repeated="9"/>
+        <table:table-cell><text:p>{}</text:p></table:table-cell>
+        <table:table-cell><text:p>
+        <text:a xlink:href="file:///D:/Alt/Fotodatenbank/B%C3%A4che/Quarz%201.jpg">Foto</text:a>
+        <text:a xlink:href="D:\Alt\Fotodatenbank\Bäche\Quarz 2.jpg">Foto</text:a>
+        <text:a xlink:href="file://server/Fotodatenbank/Bild.jpg">Netz</text:a>
+        <text:a xlink:href="\\server\Freigabe\Bild.jpg">Netz</text:a>
+        <text:a xlink:href="file:///D:/Alt/Fotodatenbank/%2e%2e/Bild.jpg">Ungültig</text:a>
+        </text:p></table:table-cell>
+        </table:table-row>"#,
+        original.display()
+    );
+    let table = import::read(&collection_ods(dir.path(), &rows)?)?;
+    assert_eq!(table.links(), 3);
+    assert_eq!(table.preview(None)?.photos, 1);
+    assert_eq!(table.preview(Some(&photos))?.photos, 2);
     Ok(())
 }
 
@@ -327,6 +420,7 @@ fn onboarding_remembers_only_the_confirmed_folder() -> Result<()> {
         let done = store.execute(Request::Import {
             folder: folder.cloned(),
             link_photos: false,
+            relocate: false,
         })?;
         assert_eq!(done["photos"], 0);
         assert_eq!(
@@ -342,8 +436,10 @@ fn onboarding_remembers_only_the_confirmed_folder() -> Result<()> {
     let done = store.execute(Request::Import {
         folder: Some(selected),
         link_photos: false,
+        relocate: false,
     })?;
     assert_eq!(done["folderError"], true);
+    assert!(done["indexError"].is_string());
     assert_eq!(store.execute(Request::Meta)?["count"], 1);
     Ok(())
 }

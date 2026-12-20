@@ -14,6 +14,9 @@ import {
 import {
   Add20Regular,
   Edit20Regular,
+  Delete20Regular,
+  ChevronLeft20Regular,
+  ChevronRight20Regular,
   Location20Regular,
   ImageRegular,
   Dismiss16Regular,
@@ -45,6 +48,10 @@ type DetailProps = {
   place?: Place;
   convert: boolean;
   back: () => void;
+  position: number;
+  total: number;
+  step: (direction: -1 | 1) => void;
+  moveToTrash: () => void;
   edit: () => void;
   map: () => void;
   related: () => void;
@@ -58,6 +65,10 @@ export function Specimen({
   back,
   place,
   convert,
+  position,
+  total,
+  step,
+  moveToTrash,
   edit,
   map,
   related,
@@ -66,6 +77,7 @@ export function Specimen({
 }: DetailProps) {
   const [selected, select] = useState(0);
   const [remove, setRemove] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const { fields: f, photos, original, id } = data;
   const active = photos[selected] ?? photos[0];
   const title = f.mineral || "Ohne Namen";
@@ -100,7 +112,32 @@ export function Specimen({
   }
   return (
     <section className="sheet">
-      <Crumb parent={parent} title={title} back={back} />
+      <div className="detailNav">
+        <Crumb parent={parent} title={title} back={back} />
+        {position >= 0 && (
+          <div className="tools">
+            <Button
+              icon={<ChevronLeft20Regular />}
+              disabled={position === 0}
+              title="Vorherige Stufe (←)"
+              aria-label="Vorherige Stufe"
+              aria-keyshortcuts="ArrowLeft ArrowUp"
+              onClick={() => step(-1)}
+            />
+            <span aria-live="polite">
+              {number(position + 1)} von {number(total)}
+            </span>
+            <Button
+              icon={<ChevronRight20Regular />}
+              disabled={position === total - 1}
+              title="Nächste Stufe (→)"
+              aria-label="Nächste Stufe"
+              aria-keyshortcuts="ArrowRight ArrowDown"
+              onClick={() => step(1)}
+            />
+          </div>
+        )}
+      </div>
       <div className="title">
         <h1>{mineral}</h1>
         {f.code && (
@@ -133,6 +170,14 @@ export function Specimen({
           </Button>
         )}
         <Acquisition fields={f} highlights={highlights} convert={convert} />
+        <Button
+          appearance="subtle"
+          className="delete"
+          icon={<Delete20Regular />}
+          onClick={() => setDeleting(true)}
+        >
+          Löschen
+        </Button>
       </div>
       <div className="columns details">
         <div>
@@ -221,6 +266,15 @@ export function Specimen({
           )}
         </div>
       </div>
+      {deleting && (
+        <Confirm
+          title="Stufe löschen?"
+          text={`Möchtest du „${title}${f.code ? " (" + f.code + ")" : ""}“ wirklich in den Papierkorb verschieben? Nach drei Monaten wird die Stufe endgültig gelöscht. Deine Fotodateien bleiben erhalten.`}
+          action="In den Papierkorb"
+          cancel={() => setDeleting(false)}
+          accept={moveToTrash}
+        />
+      )}
       {remove && (
         <Confirm
           title="Verknüpfung entfernen?"

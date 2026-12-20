@@ -59,6 +59,7 @@ export type Filter = {
   sort: string;
   desc: boolean;
   photos: boolean;
+  hasPhoto: boolean | null;
 };
 export const initial: Filter = {
   q: "",
@@ -66,8 +67,14 @@ export const initial: Filter = {
   sort: "code",
   desc: false,
   photos: false,
+  hasPhoto: null,
 };
-export type Page = "Sammlung" | "Fotos" | "Fundstellenkarte" | "Einstellungen";
+export type Page =
+  | "Sammlung"
+  | "Fotos"
+  | "Fundstellenkarte"
+  | "Papierkorb"
+  | "Einstellungen";
 export type Prefs = {
   theme: "light" | "dark" | "system";
   size: number;

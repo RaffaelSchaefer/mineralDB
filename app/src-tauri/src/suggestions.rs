@@ -54,7 +54,7 @@ pub fn suggestions(
                 (:kind <> '' AND kind = :kind) +
                 (:year <> '' AND year = :year)
         ) AS score
-        FROM specimen s LEFT JOIN place p ON s.place_id=p.id
+        FROM active_specimen s LEFT JOIN place p ON s.place_id=p.id
         WHERE s.id IS NOT :id AND {column} <> ''
         )
         SELECT value, score, count(*) FROM candidates

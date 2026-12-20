@@ -26,14 +26,20 @@ pub fn restore(db: &mut Connection, path: &Path, folder: &Path) -> Result<PathBu
     source.execute_batch("PRAGMA trusted_schema=OFF;BEGIN")?;
     let version: i64 = source.query_row("PRAGMA user_version", [], |row| row.get(0))?;
     ensure!(
-        (1..=2).contains(&version)
+        (1..=3).contains(&version)
             && source.query_row("PRAGMA integrity_check", [], |r| r.get::<_, String>(0))? == "ok",
         "Keine gültige Sicherung für Crystal journey."
     );
     let mut schema =
         source.prepare("SELECT name,sql FROM sqlite_schema WHERE sql IS NOT NULL ORDER BY name")?;
-    let mut current =
-        db.prepare("SELECT name,sql FROM sqlite_schema WHERE sql IS NOT NULL ORDER BY name")?;
+    // Vergleiche mit dem unveränderten Schema der jeweiligen Sicherungsversion.
+    let expected = Connection::open_in_memory()?;
+    expected.execute_batch(include_str!("schema.sql"))?;
+    if version == 3 {
+        expected.execute_batch(include_str!("trash.sql"))?;
+    }
+    let mut current = expected
+        .prepare("SELECT name,sql FROM sqlite_schema WHERE sql IS NOT NULL ORDER BY name")?;
     let read = |s: &mut rusqlite::Statement| -> rusqlite::Result<Vec<(String, String)>> {
         s.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect()
     };
@@ -51,10 +57,7 @@ pub fn restore(db: &mut Connection, path: &Path, folder: &Path) -> Result<PathBu
     let restore = rusqlite::backup::Backup::new(&source, db)?;
     restore.run_to_completion(512, std::time::Duration::from_millis(1), None)?;
     drop(restore);
-    // Sicherungen der Version 1 bringen den alten Suchindex mit.
-    if version == 1 {
-        crate::catalog::reindex(db)?;
-    }
+    crate::catalog::migrate(db)?;
     Ok(safety)
 }
 
@@ -114,7 +117,7 @@ pub fn export(db: &Connection, path: &Path, ids: &[i64]) -> Result<()> {
     let mut stmt=db.prepare("SELECT code,mineral,coalesce(name,''),coalesce(country,''),form,companions,kind,source,year,price,
         CASE WHEN cents IS NULL THEN '' ELSE replace(printf('%.2f',cents/100.0),'.',',') END,currency,
         coalesce((SELECT group_concat(path,char(10)) FROM photo WHERE specimen_id=s.id),'')
-        FROM json_each(?) j JOIN specimen s ON j.value=s.id LEFT JOIN place p ON s.place_id=p.id ORDER BY j.key")?;
+        FROM json_each(?) j JOIN active_specimen s ON j.value=s.id LEFT JOIN place p ON s.place_id=p.id ORDER BY j.key")?;
     let mut rows = stmt.query([serde_json::to_string(ids)?])?;
     while let Some(row) = rows.next()? {
         let fields = (0..13)

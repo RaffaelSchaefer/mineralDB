@@ -257,6 +257,11 @@ main > .fui-MessageBar {
   white-space: nowrap;
   padding: 0 8px;
 }
+.grid.head > button.plain.photoSort {
+  justify-content: center;
+  padding: 0;
+  gap: 0;
+}
 .rowData > span:first-child {
   color: var(--muted);
   display: flex;
@@ -729,7 +734,7 @@ button.areaRow strong {
   }
   .grid {
     grid-template-columns:
-      36px 24px 1.1fr 1fr minmax(112px, 1.25fr) minmax(113px, 1.4fr)
+      36px 32px 1.1fr 1fr minmax(112px, 1.25fr) minmax(113px, 1.4fr)
       1.4fr 0.8fr 42px;
     padding-right: 4px;
   }
@@ -806,4 +811,54 @@ button.areaRow strong {
 .caution svg {
   color: var(--colorStatusWarningForeground1);
   flex-shrink: 0;
+}
+
+.trash > p {
+  color: var(--muted);
+  margin-top: -6px;
+}
+.trash table {
+  width: 100%;
+  border-spacing: 0;
+  text-align: left;
+}
+.trash th {
+  position: sticky;
+  top: 0;
+  background: var(--base);
+  font-weight: 600;
+}
+.trash th,
+.trash td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.trash td:nth-child(-n + 2) {
+  overflow-wrap: anywhere;
+}
+.trash td:last-child {
+  text-align: right;
+}
+.trash tbody tr:hover {
+  background: var(--colorNeutralBackground1Hover);
+}
+.detailActions .delete {
+  margin-left: auto;
+  color: var(--colorStatusDangerForeground1);
+}
+.detailNav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  gap: 8px;
+}
+.detailNav .crumb {
+  margin-bottom: 0;
+  overflow-wrap: anywhere;
+}
+.detailNav .tools {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
 }

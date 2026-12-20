@@ -1,4 +1,11 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 import { createRoot } from "react-dom/client";
 import {
   FluentProvider,
@@ -18,6 +25,8 @@ import {
   ImageMultiple20Filled,
   Map20Regular,
   Map20Filled,
+  Delete20Regular,
+  Delete20Filled,
   Settings20Regular,
   Settings20Filled,
   Subtract16Regular,
@@ -39,7 +48,17 @@ import {
   type Filter,
   type Place,
 } from "./api";
-import Collection from "./Collection";
+import Collection, { useResults } from "./Collection";
+import Trash from "./Trash";
+import {
+  afterDelete,
+  mouseDirection,
+  resultDirection,
+  start,
+  travel,
+  visit,
+  type History,
+} from "./navigation";
 import { Specimen, Editor } from "./Specimen";
 import { Confirm } from "./shared";
 import Settings from "./Settings";
@@ -52,6 +71,7 @@ const pages = [
   ["Sammlung", Library20Regular, Library20Filled],
   ["Fotos", ImageMultiple20Regular, ImageMultiple20Filled],
   ["Fundstellenkarte", Map20Regular, Map20Filled],
+  ["Papierkorb", Delete20Regular, Delete20Filled],
   ["Einstellungen", Settings20Regular, Settings20Filled],
 ] as const;
 const appearance = window.matchMedia("(prefers-color-scheme: dark)");
@@ -109,15 +129,15 @@ function App() {
   const [systemDark, setSystem] = useState(appearance.matches);
   const dark =
     prefs.theme === "dark" || (prefs.theme === "system" && systemDark);
-  const [page, setPage] = useState<Page>("Sammlung");
+  const [history, setHistory] = useState(() =>
+    start({ page: "Sammlung", filter: initial, focus: null, scroll: 0 }),
+  );
+  const { page, filter, focus, id, anchor } = history.current;
   const [version, revise] = useState(0);
   const refresh = () => revise((n) => n + 1);
-  const [id, show] = useState<number>();
   const [editing, edit] = useState(false);
   const [dirty, mark] = useState(false);
   const [pending, setPending] = useState<() => void>();
-  const [focus, locate] = useState<number | null>(null);
-  const [filter, change] = useState<Filter>(initial);
   const [busy, working] = useState("");
   const [manualImport, setManualImport] = useState(false);
   const [tutorial, setTutorial] = useState(false);
@@ -191,25 +211,87 @@ function App() {
         .finally(() => setUpdating(false));
     });
   }
-  function navigate(to: Page, site?: Place) {
-    guard(() => {
-      if (to !== page || site) {
-        change({
-          ...initial,
-          photos: to === "Fotos",
-          rules:
-            to === "Sammlung" && site
-              ? [{ field: "place", value: String(site.id), exclude: false }]
-              : [],
-        });
-        scroll.current = 0;
-      }
-      show(undefined);
-      edit(false);
-      setPage(to);
-      locate(site?.id ?? null);
-      message(undefined);
+  function snapshot(): History {
+    return {
+      ...history,
+      current: {
+        ...history.current,
+        scroll: scroll.current,
+        anchor: undefined,
+      },
+    };
+  }
+  function display(next: History) {
+    scroll.current = next.current.scroll;
+    setHistory(next);
+    edit(false);
+    message(undefined);
+  }
+  function change(next: Filter) {
+    setHistory({
+      ...history,
+      current: {
+        ...history.current,
+        filter: next,
+        scroll: 0,
+        anchor: undefined,
+      },
+      future: [],
     });
+  }
+  function go(direction: -1 | 1) {
+    if (editing && direction === -1) {
+      guard(() => edit(false));
+      return;
+    }
+    const current = snapshot();
+    const next = travel(current, direction);
+    if (next !== current) guard(() => display(next));
+  }
+  function navigate(to: Page, site?: Place) {
+    if (busy) return;
+    if (to === page && !site) {
+      if (id) guard(() => display(travel(snapshot(), -1)));
+      else if (editing) guard(() => edit(false));
+      return;
+    }
+    guard(() =>
+      display(
+        visit(snapshot(), {
+          page: to,
+          focus: site?.id ?? null,
+          scroll: 0,
+          filter: {
+            ...initial,
+            photos: to === "Fotos",
+            rules:
+              to === "Sammlung" && site
+                ? [{ field: "place", value: String(site.id), exclude: false }]
+                : [],
+          },
+        }),
+      ),
+    );
+  }
+  function open(idToOpen: number) {
+    const current = snapshot();
+    display(visit(current, { ...current.current, id: idToOpen }));
+  }
+  async function moveToTrash() {
+    if (!id) return;
+    working("Stufe wird in den Papierkorb verschoben …");
+    try {
+      await request("moveToTrash", { id });
+      display(afterDelete(history, id));
+      refresh();
+      notify(
+        "Stufe in den Papierkorb verschoben. Dort kannst du sie drei Monate lang wiederherstellen.",
+      );
+    } catch (e) {
+      notify(String(e), true);
+    } finally {
+      working("");
+    }
   }
   function related(site: Place) {
     navigate("Sammlung", site);
@@ -240,6 +322,97 @@ function App() {
   const d = id ? detail.data : undefined;
   const place = d ? m?.places.find((p) => p.id === d.placeId) : undefined;
   const error = meta.error || (id ? detail.error : undefined);
+  const results = useResults(
+    filter,
+    version,
+    !!m && !setup && (page === "Sammlung" || page === "Fotos"),
+  );
+  const ids = results.data;
+  const position = id && ids ? ids.indexOf(id) : -1;
+  function step(direction: -1 | 1) {
+    const next = ids?.[position + direction];
+    if (position < 0 || !next) return;
+    // Blättern ersetzt die aktuelle Detailansicht. Zurück führt direkt zur Liste.
+    display({
+      ...history,
+      current: { ...history.current, id: next },
+      future: [],
+    });
+  }
+  const shortcuts = useEffectEvent((event: MouseEvent | KeyboardEvent) => {
+    if (
+      event.defaultPrevented ||
+      busy ||
+      standalone ||
+      tutorial ||
+      pending ||
+      updating ||
+      document.querySelector("dialog[open]")
+    )
+      return;
+    if (event instanceof MouseEvent) {
+      const direction = mouseDirection(event.button);
+      if (!direction) return;
+      event.preventDefault();
+      if (event.type === "mouseup") go(direction);
+      return;
+    }
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing)
+      return;
+    if (
+      event.key === "BrowserBack" ||
+      (event.altKey && event.key === "ArrowLeft")
+    ) {
+      event.preventDefault();
+      go(-1);
+    } else if (
+      event.key === "BrowserForward" ||
+      (event.altKey && event.key === "ArrowRight")
+    ) {
+      event.preventDefault();
+      go(1);
+    } else if (d && !editing && !event.altKey && position >= 0) {
+      if (
+        event.target instanceof Element &&
+        event.target.closest(
+          'input, textarea, select, [contenteditable], [role="menu"], [role="dialog"], [role="listbox"]',
+        )
+      )
+        return;
+      const direction = resultDirection(event.key);
+      if (!direction) return;
+      event.preventDefault();
+      step(direction);
+    }
+  });
+  useEffect(() => {
+    const handle = (event: MouseEvent | KeyboardEvent) => shortcuts(event);
+    window.addEventListener("keydown", handle);
+    window.addEventListener("mousedown", handle);
+    window.addEventListener("mouseup", handle);
+    window.addEventListener("auxclick", handle);
+    return () => {
+      window.removeEventListener("keydown", handle);
+      window.removeEventListener("mousedown", handle);
+      window.removeEventListener("mouseup", handle);
+      window.removeEventListener("auxclick", handle);
+    };
+  }, []);
+  const [cleanup, setCleanup] = useState(0);
+  useEffect(() => {
+    // Auch nach längerem Betrieb aufräumen. Offene Formulare bleiben dabei erhalten.
+    const timer = setInterval(
+      () => {
+        request<number>("purgeExpired")
+          .then((count) => {
+            if (count) setCleanup((v) => v + 1);
+          })
+          .catch((e) => message({ text: String(e), intent: "error" }));
+      },
+      60 * 60 * 1000,
+    );
+    return () => clearInterval(timer);
+  }, []);
   function render() {
     if (error)
       return (
@@ -259,9 +432,14 @@ function App() {
             setManualImport(false);
             if (m.onboarding) setTutorial(true);
             if (summary) {
-              navigate("Sammlung");
-              change(initial);
-              scroll.current = 0;
+              display(
+                start({
+                  page: "Sammlung",
+                  filter: initial,
+                  focus: null,
+                  scroll: 0,
+                }),
+              );
               message({
                 text: summary,
                 intent: warning ? "warning" : "success",
@@ -280,14 +458,20 @@ function App() {
           back={() => guard(() => edit(false))}
           saved={(newId) => {
             mark(false);
-            show(newId);
-            edit(false);
+            if (d) edit(false);
+            else {
+              const list = {
+                ...history.current,
+                filter: initial,
+                scroll: 0,
+                anchor: undefined,
+              };
+              display(
+                visit({ ...history, current: list }, { ...list, id: newId }),
+              );
+            }
             refresh();
             notify("Stufe gespeichert.");
-            if (!d) {
-              change(initial);
-              scroll.current = 0;
-            }
           }}
         />
       );
@@ -299,10 +483,11 @@ function App() {
           parent={page}
           place={place}
           convert={prefs.convert}
-          back={() => {
-            show(undefined);
-            message(undefined);
-          }}
+          back={() => go(-1)}
+          position={position}
+          total={ids?.length ?? 0}
+          step={step}
+          moveToTrash={moveToTrash}
           edit={() => {
             message(undefined);
             edit(true);
@@ -313,13 +498,18 @@ function App() {
           refresh={refresh}
         />
       );
+    if (page === "Papierkorb")
+      return <Trash refresh={refresh} notify={notify} version={cleanup} />;
     if (page === "Einstellungen")
       return (
         <Settings
           prefs={prefs}
           meta={m}
           setPrefs={setPrefs}
-          refresh={refresh}
+          refresh={(restored) => {
+            if (restored) display(start(history.current));
+            refresh();
+          }}
           notify={notify}
           startImport={startImport}
           startTutorial={() => {
@@ -349,7 +539,9 @@ function App() {
           filter={filter}
           meta={m}
           change={change}
-          open={show}
+          results={results}
+          anchor={anchor}
+          open={open}
           add={() => edit(true)}
           scrollRef={scroll}
           notify={notify}

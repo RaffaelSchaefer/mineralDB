@@ -145,6 +145,33 @@ fn last_sign_wins_and_manual_sort_survives() -> Result<()> {
 }
 
 #[test]
+fn photo_filter_and_sort_use_linked_files_once_per_specimen() -> Result<()> {
+    let db = collection()?;
+    // Ein reiner ODS-Verweis ist kein Foto. Nummer und Einfügereihenfolge
+    // weichen absichtlich voneinander ab.
+    db.execute("UPDATE specimen SET photo_ref=1 WHERE id=1", [])?;
+    db.execute("UPDATE specimen SET code='Z', sort_key='z' WHERE id=2", [])?;
+    let run = |filter| find(&db, serde_json::from_value(filter)?);
+    assert_eq!(run(json!({"hasPhoto": true}))?, [4, 2]);
+    assert_eq!(run(json!({"hasPhoto": false}))?, [1, 3, 5, 6]);
+    assert_eq!(run(json!({"photos": true, "hasPhoto": null}))?, [4, 2]);
+    assert_eq!(
+        run(json!({"hasPhoto": false, "required": ["Silber"]}))?,
+        [1, 3]
+    );
+    assert_eq!(
+        run(json!({"hasPhoto": true, "rules": [{"field":"kind","value":"Kauf"}]}))?,
+        [2]
+    );
+    assert_eq!(
+        run(json!({"sort": "photo", "desc": true, "hasPhoto": null}))?,
+        [4, 2, 1, 3, 5, 6]
+    );
+    assert_eq!(run(json!({"sort": "photo"}))?, [1, 3, 5, 6, 4, 2]);
+    Ok(())
+}
+
+#[test]
 fn local_search_counts() -> Result<()> {
     let path = Path::new("../../dataset/Mineraliensammlung 047 2026.ods");
     if !path.exists() {

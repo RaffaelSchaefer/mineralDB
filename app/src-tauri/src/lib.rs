@@ -3,6 +3,7 @@ pub mod files;
 pub mod import;
 pub mod index;
 pub mod suggestions;
+pub mod trash;
 
 use anyhow::{ensure, Context, Result};
 use rusqlite::Connection;
@@ -46,6 +47,14 @@ pub enum Request {
     Detail {
         id: i64,
     },
+    MoveToTrash {
+        id: i64,
+    },
+    Trash,
+    Recover {
+        id: i64,
+    },
+    PurgeExpired,
     Duplicate {
         code: String,
         id: Option<i64>,
@@ -81,6 +90,8 @@ pub enum Request {
     Import {
         folder: Option<PathBuf>,
         link_photos: bool,
+        #[serde(default)]
+        relocate: bool,
     },
     DismissImport,
     Backup,
@@ -111,9 +122,11 @@ impl Store {
         })
     }
     pub fn photo_path(&self, id: i64) -> Result<PathBuf> {
-        let path: String = self
-            .db
-            .query_row("SELECT path FROM photo WHERE id=?", [id], |r| r.get(0))?;
+        let path: String =
+            self.db
+                .query_row("SELECT path FROM active_photo WHERE id=?", [id], |r| {
+                    r.get(0)
+                })?;
         Ok(path.into())
     }
     /// Übernimmt die native Dateiauswahl. Der Webview erhält nur die Zusammenfassung.
@@ -158,7 +171,8 @@ impl Store {
         Ok(match req {
             Meta => {
                 let mut meta = catalog::meta(db)?;
-                meta["onboarding"] = json!(meta["count"] == 0 && pending.is_file());
+                meta["onboarding"] =
+                    json!(meta["count"] == 0 && meta["trashed"] == 0 && pending.is_file());
                 meta["folder"] = json!(fs::read_to_string(&setting).ok());
                 meta["unassigned"] = json!(self.unassigned.len());
                 meta
@@ -167,6 +181,19 @@ impl Store {
             FilterValues { field, term } => json!(catalog::filter_values(db, field, &term)?),
             Rows { ids } => json!(catalog::rows(db, ids)?),
             Detail { id } => catalog::detail(db, id)?,
+            MoveToTrash { id } => {
+                trash::move_to_trash(db, id)?;
+                Value::Null
+            }
+            Trash => {
+                trash::purge_expired(db)?;
+                json!(trash::list(db)?)
+            }
+            Recover { id } => {
+                trash::recover(db, id)?;
+                Value::Null
+            }
+            PurgeExpired => json!(trash::purge_expired(db)?),
             Duplicate { code, id } => json!(catalog::duplicate(db, &code, id)?),
             Suggestions { field, id, context } => {
                 json!(suggestions::suggestions(db, field, id, context)?)
@@ -196,7 +223,10 @@ impl Store {
                 Value::Null
             }
             Unlink { id } => {
-                db.execute("DELETE FROM photo WHERE id=?", [id])?;
+                db.execute(
+                    "DELETE FROM photo WHERE id=? AND specimen_id NOT IN (SELECT specimen_id FROM trash)",
+                    [id],
+                )?;
                 Value::Null
             }
             ChoosePhotos => {
@@ -255,9 +285,12 @@ impl Store {
             Import {
                 folder,
                 link_photos,
+                relocate,
             } => {
                 let table = import_source(folder.as_deref())?;
-                let mut result = json!(table.import(db, link_photos, folder.as_deref())?);
+                let source = if relocate { folder.as_deref() } else { None };
+                let mut result =
+                    json!(table.import_for_setup(db, link_photos, source, folder.is_some())?);
                 // Nach dem Commit darf ein Fehler beim Speichern der Einstellung
                 // keinen zweiten Import nahelegen. Auch der Bestand beendet den Erststart.
                 let selected = self
@@ -270,6 +303,18 @@ impl Store {
                 result["folderError"] = json!(failed);
                 self.table = None;
                 let _ = fs::remove_file(pending);
+                // Der Index hängt nur von der Ordnerwahl ab. Die ODS-Verweise
+                // dürfen fehlen oder auf ein ganz anderes Laufwerk zeigen.
+                self.unassigned.clear();
+                if let Some(path) = folder {
+                    match index::index(db, &path) {
+                        Ok((done, open)) => {
+                            self.unassigned = open;
+                            result["index"] = json!(done);
+                        }
+                        Err(error) => result["indexError"] = json!(format!("{error:#}")),
+                    }
+                }
                 result
             }
             DismissImport => {
@@ -296,7 +341,10 @@ impl Store {
                 let Some(path) = dialog().add_filter("SQLite", &["sqlite"]).pick_file() else {
                     return Ok(Value::Null);
                 };
-                json!(files::restore(db, &path, &self.folder)?)
+                let safety = files::restore(db, &path, &self.folder)?;
+                self.unassigned.clear();
+                self.picked.clear();
+                json!(safety)
             }
             Export { ids } => {
                 let Some(path) = dialog()

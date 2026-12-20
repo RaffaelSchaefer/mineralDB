@@ -96,7 +96,7 @@ pub fn index(db: &mut Connection, folder: &Path) -> Result<(Indexed, Vec<Unassig
     // Ohne diese Prüfung löschte ein abgezogenes Laufwerk alle Verknüpfungen.
     ensure!(
         !photos.is_empty(),
-        "Im Fotoordner wurden keine Fotos (JPG, PNG, WebP) gefunden. Es wurde nichts geändert."
+        "Im Fotoordner wurden keine Fotos (JPG, PNG, WebP) gefunden. Bestehende Verknüpfungen bleiben erhalten."
     );
     photos.sort();
     let stems: Vec<String> = photos
@@ -110,7 +110,7 @@ pub fn index(db: &mut Connection, folder: &Path) -> Result<(Indexed, Vec<Unassig
         let mut stmt = db.prepare(
             "SELECT s.id,code,mineral,coalesce(name,''),companions,
             coalesce(json_extract(original,'$.Fotolink1'),''),coalesce(json_extract(original,'$.Fotolink2'),'')
-            FROM specimen s LEFT JOIN place p ON p.id=s.place_id ORDER BY s.id",
+            FROM active_specimen s LEFT JOIN place p ON p.id=s.place_id ORDER BY s.id",
         )?;
         let mut rows = stmt.query([])?;
         while let Some(row) = rows.next()? {
@@ -163,6 +163,7 @@ pub fn index(db: &mut Connection, folder: &Path) -> Result<(Indexed, Vec<Unassig
         .iter()
         .map(|file| file.to_string_lossy().into_owned())
         .collect();
+    // Auch Bilder im Papierkorb bleiben bis zur endgültigen Löschung reserviert.
     let known = db
         .prepare("SELECT id,path FROM photo")?
         .query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))?
@@ -222,7 +223,7 @@ pub fn index(db: &mut Connection, folder: &Path) -> Result<(Indexed, Vec<Unassig
         let present: HashSet<&str> = paths.iter().map(String::as_str).collect();
         for (id, path) in known {
             if !present.contains(path.as_str()) && gone(Path::new(&path)) {
-                done.removed += tx.execute("DELETE FROM photo WHERE id=?", [id])?;
+                done.removed += tx.execute("DELETE FROM photo WHERE id=? AND specimen_id NOT IN (SELECT specimen_id FROM trash)", [id])?;
             }
         }
         let mut insert = tx.prepare("INSERT OR IGNORE INTO photo(specimen_id,path) VALUES(?,?)")?;

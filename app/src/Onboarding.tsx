@@ -1,6 +1,7 @@
 import { useReducer, useState } from "react";
 import {
   Button,
+  Checkbox,
   MessageBar,
   MessageBarBody,
   Radio,
@@ -22,6 +23,8 @@ type Imported = PhotoStats & {
   specimens: number;
   links: number;
   folderError: boolean;
+  index?: { added: number; ambiguous: number; unknown: number };
+  indexError?: string;
 };
 
 function specimens(n: number) {
@@ -43,12 +46,27 @@ function summary(result: Imported, linkPhotos: boolean) {
   const parts = [`${specimens(result.specimens)} importiert.`];
   if (linkPhotos) {
     parts.push(
-      `${number(result.photos)} ${result.photos === 1 ? "Foto" : "Fotos"} verknüpft.`,
+      `${number(result.photos)} ${result.photos === 1 ? "Foto" : "Fotos"} über die Tabelle verknüpft.`,
       skipped(result),
     );
   } else if (result.links) {
-    parts.push("Fotos wurden übersprungen.");
+    parts.push("Fotopfade der Tabelle übersprungen.");
   }
+  if (result.index) {
+    const { added, ambiguous, unknown } = result.index;
+    parts.push(
+      `Fotoindex mit ${number(added)} ${added === 1 ? "neuer Verknüpfung" : "neuen Verknüpfungen"}.`,
+    );
+    const open = ambiguous + unknown;
+    if (open)
+      parts.push(
+        `${number(open)} ${open === 1 ? "Foto" : "Fotos"} ohne Zuordnung. Die Liste findest du unter „Einstellungen → Fotos“.`,
+      );
+  }
+  if (result.indexError)
+    parts.push(
+      `Der Fotoindex konnte nicht erstellt werden. ${result.indexError} Versuche es unter „Einstellungen → Fotos“ erneut.`,
+    );
   if (result.folderError)
     parts.push(
       "Der Fotoordner konnte nicht gespeichert werden. Wähle ihn unter „Einstellungen → Fotos“ erneut aus.",
@@ -66,6 +84,7 @@ export default function Onboarding({ firstRun, savedFolder, finish }: Props) {
   const [table, setTable] = useState<Table>();
   const [folder, setFolder] = useState(savedFolder);
   const [choice, setChoice] = useState("");
+  const [relocate, setRelocate] = useState(false);
   const [busy, working] = useState("");
   const [tableError, setTableError] = useState("");
   const [error, setError] = useState("");
@@ -73,12 +92,14 @@ export default function Onboarding({ firstRun, savedFolder, finish }: Props) {
   const linkPhotos = choice === "yes";
   const preview = useQuery<PhotoStats>(
     "previewImport",
-    linkPhotos ? { folder } : null,
+    linkPhotos ? { folder: relocate ? folder : null } : null,
     revision,
   );
   const ready =
     table &&
-    (!table.links || choice === "no" || (linkPhotos && !!preview.data?.photos));
+    (!table.links ||
+      choice === "no" ||
+      (linkPhotos && preview.data && (preview.data.photos > 0 || !!folder)));
 
   async function chooseTable() {
     working("Tabelle wird geprüft …");
@@ -88,6 +109,7 @@ export default function Onboarding({ firstRun, savedFolder, finish }: Props) {
       setTable(file);
       setTableError("");
       setChoice("");
+      setRelocate(false);
       setError("");
     } catch (e) {
       setTable(undefined);
@@ -101,8 +123,9 @@ export default function Onboarding({ firstRun, savedFolder, finish }: Props) {
 
   function changeFolder(path: string | null) {
     setFolder(path);
+    if (!path) setRelocate(false);
     setError("");
-    recheck();
+    if (relocate) recheck();
   }
 
   async function chooseFolder() {
@@ -118,7 +141,13 @@ export default function Onboarding({ firstRun, savedFolder, finish }: Props) {
   }
 
   async function submit(skip: boolean) {
-    working(skip ? "Sammlung wird geöffnet …" : "Sammlung wird importiert …");
+    working(
+      skip
+        ? "Sammlung wird geöffnet …"
+        : folder
+          ? "Import und Fotoindex laufen …"
+          : "Sammlung wird importiert …",
+    );
     setError("");
     try {
       if (skip) {
@@ -128,8 +157,12 @@ export default function Onboarding({ firstRun, savedFolder, finish }: Props) {
         const result = await request<Imported>("import", {
           folder,
           linkPhotos,
+          relocate: linkPhotos && relocate,
         });
-        finish(summary(result, linkPhotos), result.folderError);
+        finish(
+          summary(result, linkPhotos),
+          result.folderError || !!result.indexError,
+        );
       }
     } catch (e) {
       setError(String(e));
@@ -151,14 +184,14 @@ export default function Onboarding({ firstRun, savedFolder, finish }: Props) {
                 : "Sammlung importieren"}
             </h1>
             <p>
-              Wähle deine .ods Tabelle aus. Die App liest die Datei lokal und
+              Wähle deine ODS-Tabelle aus. Die App liest die Datei lokal und
               lässt deine Fotos an ihrem Speicherort.
             </p>
           </div>
         </div>
 
         <div>
-          <h2>.ods Tabelle</h2>
+          <h2>ODS-Tabelle</h2>
           <div className="setup-row">
             <DocumentTable24Regular />
             <div className="path" aria-live="polite">
@@ -189,12 +222,17 @@ export default function Onboarding({ firstRun, savedFolder, finish }: Props) {
 
         <div>
           <h2>
-            Fotoordner <span>(optional)</span>
+            Fotoordner für den Index <span>(optional)</span>
           </h2>
+          <p className="setup-hint">
+            Die App durchsucht diesen Ordner samt Unterordnern nach dem Import
+            und ordnet Fotos anhand der Dateinamen zu. Das funktioniert auch,
+            wenn du die Fotopfade der Tabelle überspringst.
+          </p>
           <div className="setup-row">
             <Folder24Regular />
             <div className="path" aria-live="polite">
-              {folder || "Wähle den Ordner mit deinen Fotos und Unterordnern."}
+              {folder || "Kein Ordner ausgewählt"}
             </div>
             <Button disabledFocusable={!!busy} onClick={chooseFolder}>
               {folder ? "Ordner ändern …" : "Ordner auswählen …"}
@@ -214,10 +252,7 @@ export default function Onboarding({ firstRun, savedFolder, finish }: Props) {
 
         {!!table?.links && (
           <div className="setup-choice">
-            <h2 id="photo-choice">
-              Möchtest du die Fotopfade aus deiner .ods Tabelle gleich
-              übernehmen?
-            </h2>
+            <h2 id="photo-choice">Fotopfade aus der Tabelle</h2>
             <RadioGroup
               aria-labelledby="photo-choice"
               value={choice}
@@ -232,10 +267,10 @@ export default function Onboarding({ firstRun, savedFolder, finish }: Props) {
                 value="yes"
                 label={
                   <span>
-                    <strong>Ja, Fotos jetzt verknüpfen</strong>
+                    <strong>Pfade übernehmen</strong>
                     <small>
-                      Die Fotos bleiben an ihrem Speicherort. Die App speichert
-                      nur die Pfade.
+                      Verknüpft die Fotos an den in der Tabelle angegebenen
+                      Speicherorten.
                     </small>
                   </span>
                 }
@@ -244,15 +279,25 @@ export default function Onboarding({ firstRun, savedFolder, finish }: Props) {
                 value="no"
                 label={
                   <span>
-                    <strong>Nein, nur Stufen importieren</strong>
+                    <strong>Pfade überspringen</strong>
                     <small>
-                      {folder && "Die App merkt sich den Ordner. "}Du kannst
-                      Fotos später in den Einstellungen zuordnen.
+                      {folder
+                        ? "Nur der Fotoindex ordnet Fotos zu."
+                        : "Du kannst Fotos später in den Einstellungen zuordnen."}
                     </small>
                   </span>
                 }
               />
             </RadioGroup>
+            {linkPhotos && folder && (
+              <Checkbox
+                className="setup-relocate"
+                checked={relocate}
+                disabled={!!busy}
+                label="„Fotodatenbank“ in den Pfaden durch den gewählten Ordner ersetzen"
+                onChange={(_, data) => setRelocate(!!data.checked)}
+              />
+            )}
             {linkPhotos && (
               <div className="setup-result" aria-live="polite">
                 {preview.data ? (
@@ -261,7 +306,9 @@ export default function Onboarding({ firstRun, savedFolder, finish }: Props) {
                     <div>
                       {preview.data.photos
                         ? `${number(preview.data.photos)} von ${number(table.links)} ${table.links === 1 ? "Fotoverweis gefunden." : "Fotoverweisen gefunden."}`
-                        : "Keine Fotos gefunden. Wähle einen anderen Ordner oder importiere nur die Stufen."}{" "}
+                        : folder
+                          ? "Keine Fotos über die Tabelle gefunden. Der Fotoindex läuft trotzdem."
+                          : "Keine Fotos gefunden. Überspringe die Pfade oder wähle einen Ordner für den Index."}{" "}
                       {skipped(preview.data)}
                     </div>
                   </>

@@ -1,6 +1,11 @@
 import { Marker, type Map as MapLibre } from "maplibre-gl";
 import { number } from "./api";
-import { layoutPins, pinSize, type MapPoint } from "./mapPoints";
+import {
+  displayPosition,
+  layoutPins,
+  pinSize,
+  type MapPoint,
+} from "./mapPoints";
 
 // HTML markers keep counts legible without map fonts and are keyboard buttons.
 export function showMarkers(
@@ -16,11 +21,14 @@ export function showMarkers(
   function draw() {
     clear();
     const { clientWidth: width, clientHeight: height } = map.getContainer();
+    const center = map.getCenter().lng;
+    const project = (pos: MapPoint["position"]) =>
+      map.project(displayPosition(pos, center));
     const visible = points.filter((p) => {
-      const { x, y } = map.project(p.position);
+      const { x, y } = project(p.position);
       return x >= -80 && y >= -80 && x < width + 80 && y < height + 80;
     });
-    const pins = layoutPins(visible, (pos) => map.project(pos), map.getZoom());
+    const pins = layoutPins(visible, project, map.getZoom());
     const boxes = pins.map(({ x, y, count }) => {
       const r = pinSize(count) / 2 + 3;
       return { left: x - r, top: y - r, right: x + r, bottom: y + r };
@@ -51,7 +59,7 @@ export function showMarkers(
         open(pin.points);
       });
       const marker = new Marker({ element: el, offset: pin.offset })
-        .setLngLat(first.position)
+        .setLngLat(displayPosition(first.position, center))
         .addTo(map);
       markers.push(marker);
       if (!single || first.exact || pin.count < 400) continue;
