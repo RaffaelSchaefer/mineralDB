@@ -6,7 +6,9 @@ fn main() -> anyhow::Result<()> {
     let target = PathBuf::from(args.next().expect("Zielordner fehlt"));
     std::fs::create_dir_all(&target)?;
     let mut db = catalog::open(&target.join("Mineralien.sqlite"))?;
-    println!("{:?}", import::import(&mut db, &source)?);
+    let table = import::read(&source)?;
+    let link_photos = table.preview(None)?.photos > 0;
+    println!("{:?}", table.import(&mut db, link_photos, None)?);
     // Optional: Fotoordner, dessen Bilder danach über den Dateinamen zugeordnet werden.
     if let Some(folder) = args.next() {
         println!("{:?}", index::index(&mut db, folder.as_ref())?.0);

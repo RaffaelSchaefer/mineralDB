@@ -1,0 +1,170 @@
+.collectionTitle h1 {
+  margin-right: 12px;
+}
+.searchControls {
+  --negative: var(--colorStatusDangerForeground1);
+  position: relative;
+  min-width: 0;
+}
+.searchLine,
+.pickerTop,
+.ruleRow,
+.ruleItem,
+.ruleChip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.searchLine {
+  position: relative;
+}
+.searchLine > .fui-SearchBox {
+  flex: 1;
+  max-width: none;
+  min-width: 0;
+}
+.searchLine > .fui-Button {
+  flex-shrink: 0;
+}
+.searchPicker {
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  width: min(660px, 100%);
+  z-index: 4;
+  background: var(--base);
+  border: 1px solid var(--line);
+  border-radius: var(--borderRadiusLarge);
+  box-shadow: var(--shadow16);
+  overflow: hidden;
+}
+.searchPicker.editing {
+  left: auto;
+  right: 0;
+}
+.pickerTop {
+  padding: 8px 12px;
+  color: var(--muted);
+  font-size: var(--fontSizeBase200);
+  border-bottom: 1px solid var(--line);
+}
+.pickerTop .fui-Input {
+  flex: 1;
+  min-width: 0;
+}
+.pickerTop .fui-Button {
+  margin-left: auto;
+}
+.searchChoices {
+  max-height: min(310px, 42vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.searchChoice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px 6px 14px;
+}
+.searchChoice:hover,
+.searchChoice:focus-within {
+  background: var(--panel);
+}
+.searchChoice > span {
+  overflow-wrap: anywhere;
+}
+.choiceLabel,
+.joiner,
+.ruleLabel,
+.noChoice {
+  color: var(--muted);
+}
+.searchChoice .positive .fui-Button__icon {
+  color: var(--accent);
+}
+.searchChoice .negative .fui-Button__icon {
+  color: var(--negative);
+}
+.searchChoice .fui-Button {
+  font-size: var(--fontSizeBase300);
+  min-height: 28px;
+}
+.searchChoice .preferred {
+  font-weight: 600;
+}
+.searchChoice .positive.preferred {
+  color: var(--accent);
+}
+.searchChoice .negative.preferred {
+  color: var(--negative);
+}
+.noChoice {
+  padding: 16px;
+}
+.activeRules {
+  margin-top: 10px;
+  max-height: min(200px, 24vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ruleRow {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ruleRow + .ruleRow {
+  margin-top: 6px;
+}
+.ruleLabel,
+.joiner {
+  font-size: 0.92em;
+}
+.ruleLabel {
+  width: 7.6em;
+}
+.ruleItem {
+  max-width: 100%;
+  gap: 6px;
+}
+.ruleChip {
+  max-width: 100%;
+  min-width: 0;
+  gap: 0;
+  border-radius: var(--borderRadiusMedium);
+  background: var(--chosen);
+  color: var(--accent);
+}
+.negative .ruleChip {
+  background: var(--colorStatusDangerBackground1);
+  color: var(--negative);
+}
+.ruleChip button.plain {
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  min-height: 30px;
+  border-radius: var(--borderRadiusMedium);
+}
+.ruleChip button.ruleValue {
+  display: block;
+  min-width: 0;
+  color: var(--colorNeutralForeground1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
+  padding: 0 2px;
+}
+.ruleChip button:hover {
+  background: var(--colorSubtleBackgroundHover);
+}
+.collection > .empty {
+  min-height: 0;
+  max-height: 100%;
+  overflow: auto;
+  justify-content: safe center;
+  padding: 12px 0;
+}

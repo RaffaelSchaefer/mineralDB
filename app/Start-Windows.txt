@@ -5,15 +5,16 @@ Crystal journey für Windows 11 (x64)
    „Trotzdem ausführen“ wählen.
 2. Crystal journey über das Startmenü öffnen. Neue Versionen meldet
    die App beim Start und spielt sie auf Knopfdruck ein.
-3. Eine vorhandene Sammlung öffnet sich automatisch. Bei einer leeren
-   Sammlung „Sammlung importieren“ wählen und die Tabelle
-   „Mineraliensammlung 047 2026.ods“ an ihrem gewohnten Ort öffnen.
-   Die App verknüpft die in der Tabelle verlinkten Fotos, wenn der
-   Ordner „Fotodatenbank“ wie gewohnt neben dem Ordner der Tabelle liegt.
-   Gibt es bereits eine neuere SQLite-Sicherung, stattdessen in den
-   Einstellungen „Wiederherstellen“ wählen.
+3. Eine vorhandene Sammlung öffnet sich automatisch. Auf einem neuen
+   Rechner mit SQLite-Sicherung „Ohne Import starten“ wählen und die
+   Sicherung unter „Einstellungen → Wiederherstellen“ öffnen.
+   Für den ursprünglichen Stand „Tabelle auswählen“ und die Datei
+   „Mineraliensammlung 047 2026.ods“ öffnen. Bei einem Umzug auch den
+   Ordner auswählen, der bisher „Fotodatenbank“ hieß. Die Frage zu den
+   Fotopfaden beantworten und „Sammlung importieren“ wählen. Wer den
+   Import überspringt, kann ihn in der leeren Sammlung nachholen.
 4. Zum Ausprobieren „Menzenschwand“ suchen. Der ursprüngliche Bestand
-   enthält 89 Treffer. Eine Zeile öffnet die Stufe.
+   enthält 99 Treffer. Eine Zeile öffnet die Stufe.
 
 In den Einstellungen erstellt „Jetzt sichern“ eine Datenbanksicherung.
 Die Fotodateien bitte zusätzlich sichern. Sie bleiben im bisherigen Ordner.

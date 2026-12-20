@@ -2,23 +2,35 @@ pub mod catalog;
 pub mod files;
 pub mod import;
 pub mod index;
+pub mod suggestions;
 
 use anyhow::{ensure, Context, Result};
 use rusqlite::Connection;
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::{collections::HashSet, fs, path::PathBuf};
+use std::{
+    collections::HashSet,
+    fs,
+    path::{Path, PathBuf},
+};
 
 pub struct Store {
     db: Connection,
     folder: PathBuf,
     picked: HashSet<String>,
+    // Nur die Auswahl der laufenden Einrichtung. Bis zum Import bleibt die Sammlung unverändert.
+    table: Option<import::Table>,
+    import_folder: Option<PathBuf>,
     /// Fotos, die der letzte Lauf des Fotoindex keiner Stufe zuordnen konnte.
     unassigned: Vec<index::Unassigned>,
 }
 
 #[derive(Deserialize)]
-#[serde(tag = "action", rename_all = "camelCase")]
+#[serde(
+    tag = "action",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum Request {
     Meta,
     Find {
@@ -33,6 +45,11 @@ pub enum Request {
     Duplicate {
         code: String,
         id: Option<i64>,
+    },
+    Suggestions {
+        field: suggestions::Field,
+        id: Option<i64>,
+        context: suggestions::Context,
     },
     Save {
         id: Option<i64>,
@@ -52,7 +69,16 @@ pub enum Request {
     ChooseFolder,
     IndexPhotos,
     SaveUnassigned,
-    Import,
+    ChooseTable,
+    ChooseImportFolder,
+    PreviewImport {
+        folder: Option<PathBuf>,
+    },
+    Import {
+        folder: Option<PathBuf>,
+        link_photos: bool,
+    },
+    DismissImport,
     Backup,
     Restore,
     Export {
@@ -60,14 +86,23 @@ pub enum Request {
     },
 }
 
+const ONBOARDING: &str = "Einrichtung.offen";
+
 impl Store {
     pub fn new(folder: PathBuf) -> Result<Self> {
         std::fs::create_dir_all(&folder)?;
-        let db = catalog::open(&folder.join("Mineralien.sqlite"))?;
+        let path = folder.join("Mineralien.sqlite");
+        // Auch eine leere Datenbank aus einer früheren Version gilt als eingerichtet.
+        if !path.try_exists()? {
+            fs::write(folder.join(ONBOARDING), [])?;
+        }
+        let db = catalog::open(&path)?;
         Ok(Self {
             db,
             folder,
             picked: HashSet::new(),
+            table: None,
+            import_folder: None,
             unassigned: Vec::new(),
         })
     }
@@ -77,15 +112,49 @@ impl Store {
             .query_row("SELECT path FROM photo WHERE id=?", [id], |r| r.get(0))?;
         Ok(path.into())
     }
+    /// Übernimmt die native Dateiauswahl. Der Webview erhält nur die Zusammenfassung.
+    pub fn select_table(&mut self, path: &Path) -> Result<Value> {
+        self.table = None;
+        let table = import::read(path)?;
+        let info = json!({
+            "name": path.file_name().unwrap_or_default().to_string_lossy(),
+            "specimens": table.specimens(),
+            "links": table.links()
+        });
+        self.table = Some(table);
+        Ok(info)
+    }
+
+    pub fn select_import_folder(&mut self, path: PathBuf) -> Value {
+        self.import_folder = Some(path);
+        json!(self.import_folder)
+    }
+
     pub fn execute(&mut self, req: Request) -> Result<Value> {
         use Request::*;
         let db = &mut self.db;
         let dialog = rfd::FileDialog::new;
         // Der Fotoordner steht neben der Datenbank und stammt immer aus dem Auswahldialog.
         let setting = self.folder.join("Fotoordner.txt");
+        let pending = self.folder.join(ONBOARDING);
+        let import_source = |folder: Option<&Path>| {
+            // Nur den angezeigten Ordner verwenden, auch nach einem Neuladen der Oberfläche.
+            if let Some(path) = folder {
+                ensure!(
+                    self.import_folder.as_deref() == Some(path)
+                        || fs::read_to_string(&setting)
+                            .is_ok_and(|saved| Path::new(&saved) == path),
+                    "Bitte den Fotoordner erneut auswählen."
+                );
+            }
+            self.table
+                .as_ref()
+                .context("Bitte eine .ods Tabelle auswählen.")
+        };
         Ok(match req {
             Meta => {
                 let mut meta = catalog::meta(db)?;
+                meta["onboarding"] = json!(meta["count"] == 0 && pending.is_file());
                 meta["folder"] = json!(fs::read_to_string(&setting).ok());
                 meta["unassigned"] = json!(self.unassigned.len());
                 meta
@@ -94,6 +163,9 @@ impl Store {
             Rows { ids } => json!(catalog::rows(db, ids)?),
             Detail { id } => catalog::detail(db, id)?,
             Duplicate { code, id } => json!(catalog::duplicate(db, &code, id)?),
+            Suggestions { field, id, context } => {
+                json!(suggestions::suggestions(db, field, id, context)?)
+            }
             Save {
                 id,
                 fields,
@@ -159,11 +231,50 @@ impl Store {
                 files::unassigned(&path, &self.unassigned)?;
                 json!(path)
             }
-            Import => {
+            ChooseTable => {
                 let Some(path) = dialog().add_filter("Sammlung", &["ods"]).pick_file() else {
                     return Ok(Value::Null);
                 };
-                json!(import::import(db, &path)?)
+                self.select_table(&path)?
+            }
+            ChooseImportFolder => {
+                let Some(path) = dialog().pick_folder() else {
+                    return Ok(Value::Null);
+                };
+                self.select_import_folder(path)
+            }
+            PreviewImport { folder } => {
+                let table = import_source(folder.as_deref())?;
+                json!(table.preview(folder.as_deref())?)
+            }
+            Import {
+                folder,
+                link_photos,
+            } => {
+                let table = import_source(folder.as_deref())?;
+                let mut result = json!(table.import(db, link_photos, folder.as_deref())?);
+                // Nach dem Commit darf ein Fehler beim Speichern der Einstellung
+                // keinen zweiten Import nahelegen. Auch der Bestand beendet den Erststart.
+                let selected = self
+                    .import_folder
+                    .take()
+                    .filter(|path| Some(path) == folder.as_ref());
+                let failed = selected.is_some_and(|path| {
+                    fs::write(&setting, path.to_string_lossy().as_bytes()).is_err()
+                });
+                result["folderError"] = json!(failed);
+                self.table = None;
+                let _ = fs::remove_file(pending);
+                result
+            }
+            DismissImport => {
+                if pending.try_exists()? {
+                    fs::remove_file(pending)
+                        .context("Die Einrichtung konnte nicht abgeschlossen werden.")?;
+                }
+                self.import_folder = None;
+                self.table = None;
+                Value::Null
             }
             Backup => {
                 let Some(path) = dialog()

@@ -29,6 +29,89 @@ const HEADER: [&str; 13] = [
 ];
 type Row = [String; HEADER.len()];
 
+// ODF behandelt die Tabelle wie einen Ordner. Das erste „../“ führt in den Ordner
+// der ODS-Datei. Beim Umzug ersetzen wir stattdessen den alten Fotoordner.
+#[derive(Clone, PartialEq)]
+struct PhotoLink {
+    up: usize,
+    path: PathBuf,
+    supported: bool,
+}
+
+impl PhotoLink {
+    fn parse(href: &str) -> Option<Self> {
+        let href = href.split('#').next()?;
+        if href.starts_with('/') {
+            return None;
+        }
+        let mut path = PathBuf::new();
+        let mut up = 0;
+        for part in href.split('/') {
+            match part {
+                "" | "." => continue,
+                ".." if path.as_os_str().is_empty() => up += 1,
+                _ => {
+                    // Nur lokale, relative Pfade. Kein URL-Schema, Laufwerksbuchstabe
+                    // oder maskierter Verzeichniswechsel innerhalb eines Namens.
+                    let name = percent_decode_str(part).decode_utf8().ok()?;
+                    if name == ".." || name.contains(['/', '\\', ':', '\0']) {
+                        return None;
+                    }
+                    path.push(&*name);
+                }
+            }
+        }
+        // Auch außerhalb der Fotospalten können Bilder verlinkt sein. Verweise
+        // auf Dokumente lösen keine Fotofrage aus.
+        let supported = match path.extension()?.to_str()?.to_ascii_lowercase().as_str() {
+            "jpg" | "jpeg" | "png" | "webp" => true,
+            "tif" | "tiff" | "cpt" | "bmp" | "gif" | "heic" | "heif" | "avif" | "dng" | "raw"
+            | "cr2" | "cr3" | "nef" | "arw" | "psd" | "svg" | "jxl" => false,
+            _ => return None,
+        };
+        Some(Self {
+            up,
+            path,
+            supported,
+        })
+    }
+
+    fn find(&self, ods: &Path, folder: Option<&PhotoFolder>) -> Option<PathBuf> {
+        let file = if let Some(folder) = folder {
+            let relative = self
+                .path
+                .strip_prefix("Fotodatenbank")
+                .unwrap_or(&self.path);
+            let file = folder.path.join(relative);
+            // Auch Verknüpfungen in Unterordnern dürfen nicht aus dem gewählten
+            // Ordner führen. Gespeichert wird der Pfad wie im Fotoindex.
+            if !file.canonicalize().ok()?.starts_with(&folder.canonical) {
+                return None;
+            }
+            file
+        } else {
+            ods.ancestors().nth(self.up)?.join(&self.path)
+        };
+        file.is_file().then_some(file)
+    }
+}
+
+struct PhotoFolder {
+    path: PathBuf,
+    canonical: PathBuf,
+}
+
+impl PhotoFolder {
+    fn new(path: &Path) -> Result<Self> {
+        let message =
+            "Der Fotoordner ist nicht erreichbar. Verbinde das Laufwerk oder ändere die Auswahl.";
+        let path = std::path::absolute(path).context(message)?;
+        ensure!(path.is_dir(), message);
+        let canonical = path.canonicalize().context(message)?;
+        Ok(Self { path, canonical })
+    }
+}
+
 #[derive(Serialize)]
 struct Legacy {
     #[serde(rename = "A_Code")]
@@ -57,11 +140,11 @@ struct Legacy {
     photo2: String,
     // Ziele aller Verweise der Zeile. Fotos sind auch außerhalb der Fotospalten verlinkt.
     #[serde(skip)]
-    links: Vec<String>,
+    links: Vec<PhotoLink>,
 }
 
-impl From<(Row, Vec<String>)> for Legacy {
-    fn from((row, links): (Row, Vec<String>)) -> Self {
+impl From<(Row, Vec<PhotoLink>)> for Legacy {
+    fn from((row, links): (Row, Vec<PhotoLink>)) -> Self {
         let [code, name, companions, place, form, found, bought, traded, price, value, _, photo1, photo2] =
             row;
         Legacy {
@@ -94,12 +177,12 @@ fn repeated(element: &BytesStart, attribute: &str) -> Result<usize> {
 /// Absätze sind durch Zeilenumbrüche getrennt.
 // ponytail: erkennt Elemente an den üblichen Präfixen (table:, text:, office:), die LibreOffice,
 // Excel und Google schreiben. Bei frei gewählten Präfixen auf quick_xml::NsReader umstellen.
-fn rows(xml: impl BufRead) -> Result<Vec<(Row, Vec<String>)>> {
+fn rows(xml: impl BufRead) -> Result<Vec<(Row, Vec<PhotoLink>)>> {
     let mut reader = quick_xml::Reader::from_reader(xml);
     reader.config_mut().expand_empty_elements = true;
     let (mut buf, mut skipped, mut rows) = (Vec::new(), Vec::new(), Vec::new());
     let (mut row, mut column, mut cell) = (Row::default(), 0usize, String::new());
-    let mut links: Vec<String> = Vec::new();
+    let mut links = Vec::new();
     let (mut row_count, mut cell_count, mut paragraphs, mut in_paragraph) = (1, 1, 0, false);
     loop {
         match reader.read_event_into(&mut buf)? {
@@ -128,8 +211,10 @@ fn rows(xml: impl BufRead) -> Result<Vec<(Row, Vec<String>)>> {
                 "text:a" => {
                     if let Some(href) = e.try_get_attribute("xlink:href")? {
                         let href = href.normalized_value(XmlVersion::Implicit1_0)?;
-                        if !links.iter().any(|l| *l == href) {
-                            links.push(href.into_owned());
+                        if let Some(link) = PhotoLink::parse(&href) {
+                            if !links.contains(&link) {
+                                links.push(link);
+                            }
                         }
                     }
                 }
@@ -226,76 +311,135 @@ impl Legacy {
     }
 }
 
-/// Datei, auf die ein Verweis der Tabelle zeigt, sofern sie vorhanden ist und sich anzeigen
-/// lässt. ODF behandelt die Tabelle dabei wie einen Ordner: Das erste `../` führt in den Ordner,
-/// in dem sie liegt.
-// ponytail: nur relative Verweise, wie LibreOffice sie für Dateien auf demselben Laufwerk
-// schreibt. Absolute (file:///…) finden hier keine Datei und bleiben unverknüpft.
-fn linked(ods: &Path, href: &str) -> Option<PathBuf> {
-    let mut file = ods.to_path_buf();
-    for part in href.split('#').next()?.split('/') {
-        match part {
-            "" | "." => {}
-            ".." => {
-                file.pop();
-            }
-            _ => file.push(&*percent_decode_str(part).decode_utf8().ok()?),
-        }
-    }
-    let extension = file.extension()?.to_str()?.to_lowercase();
-    (["jpg", "jpeg", "png", "webp"].contains(&extension.as_str()) && file.is_file()).then_some(file)
+/// Die geprüften Daten bleiben bis zum Import im Speicher. Eine spätere Änderung
+/// der ODS-Datei kann den bestätigten Umfang nicht mehr verändern.
+pub struct Table {
+    path: PathBuf,
+    records: Vec<Legacy>,
+}
+
+#[derive(Serialize, Debug, Default, PartialEq)]
+pub struct PhotoStats {
+    pub photos: usize,
+    pub missing: usize,
+    pub unsupported: usize,
 }
 
 #[derive(Serialize, Debug, PartialEq)]
 pub struct Imported {
     pub specimens: usize,
-    /// Verknüpfte Fotos.
-    pub photos: usize,
-    /// Verweise auf Fotos in der Tabelle.
     pub links: usize,
+    pub photos: usize,
+    pub missing: usize,
+    pub unsupported: usize,
 }
 
-pub fn import(db: &mut Connection, path: &Path) -> Result<Imported> {
-    let path = &std::path::absolute(path)?;
-    let expected = "Erwartet wird die ODS-Tabelle der Sammlung";
-    let mut archive = zip::ZipArchive::new(std::fs::File::open(path)?).context(expected)?;
+pub fn read(path: &Path) -> Result<Table> {
+    let path = std::path::absolute(path)?;
+    let expected = "Erwartet wird die .ods Tabelle der Sammlung";
+    let file = std::fs::File::open(&path).context("Die ODS-Datei konnte nicht geöffnet werden.")?;
+    let mut archive = zip::ZipArchive::new(file).context(expected)?;
     let content = BufReader::new(archive.by_name("content.xml").context(expected)?);
     let mut table = rows(content).context(expected)?.into_iter();
     ensure!(
         table
             .next()
             .is_some_and(|(header, _)| header.iter().map(|c| c.trim()).eq(HEADER)),
-        "Die Tabelle beginnt nicht mit den Spalten der Sammlung (A Code, Name, Paragenese …)."
+        "Die Spalten dieser Tabelle passen nicht zur Sammlung. Wähle eine ODS-Datei mit den Spalten A Code, Name, Paragenese …"
     );
     let records: Vec<Legacy> = table.map(Legacy::from).collect();
     ensure!(!records.is_empty(), "Die Datei enthält keine Stufen.");
-    let tx = db.transaction()?;
-    ensure!(
-        !tx.query_row("SELECT EXISTS(SELECT 1 FROM specimen)", [], |r| r
-            .get::<_, bool>(0))?,
-        "Ein Erstimport ist nur in eine leere Sammlung möglich."
-    );
-    let mut done = Imported {
-        specimens: records.len(),
-        photos: 0,
-        links: 0,
-    };
-    for r in &records {
-        let photo = !r.photo1.trim().is_empty() || !r.photo2.trim().is_empty();
-        let id = write(
-            &tx,
-            None,
-            &r.fields(),
-            photo,
-            Some(serde_json::to_string(r)?),
-        )?;
-        done.links += r.links.len();
-        for file in r.links.iter().filter_map(|href| linked(path, href)) {
-            done.photos += tx
-                .prepare_cached("INSERT OR IGNORE INTO photo(specimen_id,path) VALUES(?,?)")?
-                .execute(params![id, file.to_string_lossy()])?;
-        }
+    Ok(Table { path, records })
+}
+
+impl Table {
+    pub fn specimens(&self) -> usize {
+        self.records.len()
     }
-    tx.commit()?;
-    Ok(done)
+
+    pub fn links(&self) -> usize {
+        self.records.iter().map(|r| r.links.len()).sum()
+    }
+
+    fn scan(
+        &self,
+        folder: Option<&Path>,
+        mut found: impl FnMut(usize, PathBuf),
+    ) -> Result<PhotoStats> {
+        let folder = folder.map(PhotoFolder::new).transpose()?;
+        let mut stats = PhotoStats::default();
+        for (row, record) in self.records.iter().enumerate() {
+            for link in &record.links {
+                if !link.supported {
+                    stats.unsupported += 1;
+                } else if let Some(path) = link.find(&self.path, folder.as_ref()) {
+                    stats.photos += 1;
+                    found(row, path);
+                } else {
+                    stats.missing += 1;
+                }
+            }
+        }
+        Ok(stats)
+    }
+
+    pub fn preview(&self, folder: Option<&Path>) -> Result<PhotoStats> {
+        self.scan(folder, |_, _| {})
+    }
+
+    pub fn import(
+        &self,
+        db: &mut Connection,
+        link_photos: bool,
+        folder: Option<&Path>,
+    ) -> Result<Imported> {
+        let links = self.links();
+        let mut files = Vec::new();
+        // Laufwerke und Bilder können seit der Vorschau verschwunden sein.
+        let stats = if link_photos && links > 0 {
+            let stats = self.scan(folder, |row, path| files.push((row, path)))?;
+            ensure!(
+                stats.photos > 0,
+                "Keine Fotos gefunden. Ändere den Fotoordner oder importiere nur die Stufen."
+            );
+            stats
+        } else {
+            PhotoStats::default()
+        };
+
+        let tx = db.transaction()?;
+        ensure!(
+            !tx.query_row("SELECT EXISTS(SELECT 1 FROM specimen)", [], |r| r
+                .get::<_, bool>(0))?,
+            "Ein Erstimport ist nur in eine leere Sammlung möglich."
+        );
+        let mut ids = Vec::with_capacity(self.specimens());
+        for r in &self.records {
+            let photo =
+                !r.links.is_empty() || !r.photo1.trim().is_empty() || !r.photo2.trim().is_empty();
+            ids.push(write(
+                &tx,
+                None,
+                &r.fields(),
+                photo,
+                Some(serde_json::to_string(r)?),
+            )?);
+        }
+        let mut photos = 0;
+        {
+            let mut insert =
+                tx.prepare("INSERT OR IGNORE INTO photo(specimen_id,path) VALUES(?,?)")?;
+            for (row, file) in files {
+                photos += insert.execute(params![ids[row], file.to_string_lossy()])?;
+            }
+        }
+        tx.commit()?;
+        Ok(Imported {
+            specimens: self.specimens(),
+            links,
+            photos,
+            missing: stats.missing,
+            unsupported: stats.unsupported,
+        })
+    }
 }

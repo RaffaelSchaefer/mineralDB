@@ -1,0 +1,90 @@
+main.standalone {
+  grid-column: 1 / -1;
+}
+.onboarding {
+  flex: 1;
+  overflow: auto;
+  padding: 28px 32px;
+}
+.setup-content {
+  width: min(720px, 100%);
+  margin: clamp(0px, (100vh - 690px) / 3, 92px) auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  overflow-wrap: anywhere;
+}
+.setup-intro,
+.setup-row,
+.setup-result {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.setup-intro {
+  gap: 14px;
+  margin-bottom: 4px;
+  text-wrap: pretty;
+}
+.setup-intro p,
+.onboarding h2 span {
+  color: var(--muted);
+  font-size: var(--fontSizeBase300);
+  font-weight: 400;
+  margin-top: 4px;
+}
+.setup-row {
+  margin-top: 8px;
+  min-height: 44px;
+}
+.setup-row > svg {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.setup-row .path {
+  flex: 1;
+  min-width: 0;
+}
+.setup-row .fui-Button,
+.setup-result .fui-Button,
+.setup-intro img {
+  flex-shrink: 0;
+}
+.setup-content small {
+  font-size: 0.94em;
+  margin-top: 2px;
+  line-height: 1.45;
+}
+.setup-choice,
+.setup-actions {
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+}
+.setup-choice .fui-RadioGroup {
+  margin: 4px 0 -6px -6px;
+}
+.setup-choice .fui-Radio strong {
+  color: var(--colorNeutralForeground1);
+}
+.setup-choice small,
+.setup-row small {
+  color: var(--colorNeutralForeground3);
+}
+.setup-result {
+  align-items: start;
+  margin: 14px 0 0 26px;
+  gap: 6px;
+}
+.setup-result > svg {
+  color: var(--colorPaletteGreenForeground1);
+  flex-shrink: 0;
+}
+.onboarding .setup-error {
+  color: var(--colorPaletteRedForeground1);
+}
+.setup-actions {
+  justify-content: flex-end;
+}
+.setup-actions .fui-Spinner {
+  margin-right: auto;
+}

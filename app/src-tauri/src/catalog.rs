@@ -2,7 +2,11 @@ use anyhow::{bail, ensure, Result};
 use rusqlite::{params, Connection, OptionalExtension, Transaction};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::{collections::HashMap, path::Path, sync::LazyLock};
+use std::{
+    collections::{BTreeMap, HashMap},
+    path::Path,
+    sync::LazyLock,
+};
 
 pub fn open(path: &Path) -> Result<Connection> {
     let db = Connection::open(path)?;
@@ -178,8 +182,15 @@ pub fn duplicate(db: &Connection, code: &str, exclude: Option<i64>) -> Result<Op
     if code.trim().is_empty() {
         return Ok(None);
     }
-    Ok(db.query_row("SELECT mineral,coalesce(name,'') FROM specimen s LEFT JOIN place p ON s.place_id=p.id WHERE code=? AND s.id IS NOT ? LIMIT 1",
-        params![code.trim(),exclude],|r|Ok([r.get::<_,String>(0)?,r.get::<_,String>(1)?].join(", "))).optional()?)
+    Ok(db
+        .query_row(
+            "SELECT coalesce(nullif(mineral,''),'Ohne Namen') || coalesce(', ' || name,'')
+             FROM specimen s LEFT JOIN place p ON s.place_id=p.id
+             WHERE code=? AND s.id IS NOT ? LIMIT 1",
+            params![code.trim(), exclude],
+            |r| r.get(0),
+        )
+        .optional()?)
 }
 
 pub fn save(
@@ -238,9 +249,31 @@ pub fn save(
     Ok(id)
 }
 
+#[derive(Clone, Copy, Deserialize, Eq, Ord, PartialEq, PartialOrd)]
+#[serde(rename_all = "camelCase")]
+pub enum FilterField {
+    Text,
+    Mineral,
+    Country,
+    Kind,
+    Place,
+}
+
+#[derive(Deserialize)]
+pub struct Rule {
+    pub field: FilterField,
+    pub value: String,
+    #[serde(default)]
+    pub exclude: bool,
+}
+
 #[derive(Deserialize, Default)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Filter {
+    /// Einzelne Wörter oder ganze Wortgruppen, die alle vorkommen müssen.
+    pub required: Vec<String>,
+    pub rules: Vec<Rule>,
+    // Einfache Abfragen aus früheren Aufrufern.
     pub q: String,
     pub mineral: String,
     pub country: String,
@@ -251,56 +284,154 @@ pub struct Filter {
     pub desc: bool,
 }
 
-pub fn find(db: &Connection, f: Filter) -> Result<Vec<i64>> {
-    let mut clauses = Vec::new();
-    let mut args: Vec<String> = Vec::new();
-    let words: Vec<String> =
-        f.q.to_lowercase()
-            .split_whitespace()
-            .take(64)
-            .map(str::to_owned)
-            .collect();
-    // Der Index kennt nur Folgen ab drei Zeichen. Kürzere Wörter sucht instr im Suchtext.
+/// Pro Feld und Wert entscheidet das letzte Vorzeichen. Nur im Volltext
+/// werden verschiedene Schreibweisen desselben Worts zusammengefasst.
+fn groups(f: &Filter) -> BTreeMap<(FilterField, bool), Vec<String>> {
+    use FilterField::*;
+    let mut signs = BTreeMap::new();
+    for (field, value) in [
+        (Mineral, &f.mineral),
+        (Country, &f.country),
+        (Kind, &f.kind),
+    ] {
+        if !value.is_empty() {
+            let value = if value == "__missing" {
+                String::new()
+            } else {
+                value.clone()
+            };
+            signs.insert((field, value), false);
+        }
+    }
+    if let Some(place) = f.place {
+        signs.insert((Place, place.to_string()), false);
+    }
+    for rule in &f.rules {
+        let value = if rule.field == Text {
+            if rule.value.trim().is_empty() {
+                continue;
+            }
+            rule.value.trim().to_lowercase()
+        } else {
+            rule.value.clone()
+        };
+        signs.insert((rule.field, value), rule.exclude);
+    }
+    let mut groups = BTreeMap::new();
+    for ((field, value), exclude) in signs {
+        groups
+            .entry((field, exclude))
+            .or_insert_with(Vec::new)
+            .push(value);
+    }
+    groups
+}
+
+#[derive(PartialEq)]
+enum TextMatch {
+    All,
+    Any,
+    None,
+}
+
+fn text_clause(words: &[String], mode: TextMatch, args: &mut Vec<String>) -> Result<String> {
+    ensure!(
+        words
+            .iter()
+            .all(|w| !w.contains('\0') && !w.contains(SEPARATOR)),
+        "Ungültiges Steuerzeichen im Suchtext."
+    );
+    let op = if mode == TextMatch::All {
+        " AND "
+    } else {
+        " OR "
+    };
+    let mut parts = Vec::new();
     let (long, short): (Vec<_>, Vec<_>) = words.iter().partition(|w| w.chars().count() >= 3);
     if !long.is_empty() {
-        clauses.push("search MATCH ?".to_owned());
+        // SQLite erlaubt MATCH weder unter NOT noch neben instr in einem OR.
+        // Die Unterabfrage liefert in diesen Fällen einmalig die passenden IDs.
+        parts.push(
+            if mode == TextMatch::None || (mode == TextMatch::Any && !short.is_empty()) {
+                "s.id IN (SELECT rowid FROM search WHERE search MATCH ?)"
+            } else {
+                "search MATCH ?"
+            },
+        );
         args.push(
             long.iter()
                 .map(|w| format!("\"{}\"", w.replace('"', "\"\"")))
                 .collect::<Vec<_>>()
-                .join(" AND "),
+                .join(op),
         );
     }
     for word in short {
-        clauses.push("instr(terms,?)>0".to_owned());
+        parts.push("instr(terms,?)>0");
         args.push(word.clone());
     }
+    let prefix = if mode == TextMatch::None { "NOT " } else { "" };
+    Ok(format!("{prefix}({})", parts.join(op)))
+}
+
+pub fn find(db: &Connection, f: Filter) -> Result<Vec<i64>> {
+    let mut clauses = Vec::new();
+    let mut args = Vec::new();
+    let mut words: Vec<String> =
+        f.q.split_whitespace()
+            .take(64)
+            .chain(f.required.iter().map(|word| word.trim()))
+            .filter(|word| !word.is_empty())
+            .map(str::to_lowercase)
+            .collect();
+    words.sort_unstable();
+    words.dedup();
+    let mut groups = groups(&f);
+    let include = groups
+        .remove(&(FilterField::Text, false))
+        .unwrap_or_default();
+    let exclude = groups
+        .remove(&(FilterField::Text, true))
+        .unwrap_or_default();
+    ensure!(
+        words.len() + include.len() + exclude.len() <= 64,
+        "Bitte höchstens 64 Volltextbegriffe verwenden."
+    );
+    if !words.is_empty() {
+        clauses.push(text_clause(&words, TextMatch::All, &mut args)?);
+    }
+    if !include.is_empty() {
+        clauses.push(text_clause(&include, TextMatch::Any, &mut args)?);
+        words.extend(include);
+        words.sort_unstable();
+        words.dedup();
+    }
+    if !exclude.is_empty() {
+        clauses.push(text_clause(&exclude, TextMatch::None, &mut args)?);
+    }
     // Die Suche steht vorn, damit SQLite den Index nur einmal befragt.
-    let from = if words.is_empty() {
-        "specimen s"
-    } else {
+    let from = if !words.is_empty() || exclude.iter().any(|w| w.chars().count() < 3) {
         "search CROSS JOIN specimen s ON s.id=search.rowid"
+    } else {
+        "specimen s"
     };
     // Nach Relevanz ordnet die Liste nur, solange keine Spalte gewählt ist.
     let ranked = f.sort == "rank" && !words.is_empty();
     let terms = if ranked { "terms" } else { "''" };
-    for (field, val) in [
-        ("mineral", f.mineral),
-        ("country", f.country),
-        ("kind", f.kind),
-    ] {
-        if !val.is_empty() {
-            clauses.push(format!("coalesce({field},'')=?"));
-            args.push(if val == "__missing" {
-                String::new()
-            } else {
-                val
-            });
-        }
-    }
-    if let Some(place) = f.place {
-        clauses.push("place_id=?".into());
-        args.push(place.to_string());
+    for ((field, exclude), values) in groups {
+        // Fehlende Zuordnungen bleiben bei Ausschlüssen erhalten, außer wenn
+        // ausdrücklich der leere Wert ("Ohne Angabe") ausgeschlossen wird.
+        let column = match field {
+            FilterField::Text => unreachable!(),
+            FilterField::Mineral => "s.mineral",
+            FilterField::Country => "coalesce(p.country,'')",
+            FilterField::Kind => "s.kind",
+            // Bei der Auswahl auf der Karte den Index by_place weiter nutzen.
+            FilterField::Place if !exclude && !values.iter().any(String::is_empty) => "s.place_id",
+            FilterField::Place => "coalesce(cast(s.place_id AS TEXT),'')",
+        };
+        let op = if exclude { "NOT IN" } else { "IN" };
+        clauses.push(format!("{column} {op} (SELECT value FROM json_each(?))"));
+        args.push(serde_json::to_string(&values)?);
     }
     if f.photos {
         clauses.push("EXISTS(SELECT 1 FROM photo WHERE specimen_id=s.id)".into());
@@ -348,10 +479,11 @@ pub fn rows(db: &Connection, ids: Vec<i64>) -> Result<Vec<Value>> {
 
 pub fn detail(db: &Connection, id: i64) -> Result<Value> {
     let mut data=db.query_row("SELECT code,mineral,coalesce(name,''),form,companions,kind,source,year,price,cents,currency,
-        coalesce(country,''),place_id,original FROM specimen s LEFT JOIN place p ON s.place_id=p.id WHERE s.id=?",[id],|r|{
+        coalesce(country,''),place_id,original,photo_ref FROM specimen s LEFT JOIN place p ON s.place_id=p.id WHERE s.id=?",[id],|r|{
         let t=|i:usize|r.get::<_,String>(i);
         Ok(json!({"id":id,"fields":Fields{code:t(0)?,mineral:t(1)?,place:t(2)?,form:t(3)?,companions:t(4)?,kind:t(5)?,source:t(6)?,year:t(7)?,price:t(8)?,cents:r.get(9)?,currency:t(10)?},
-            "country":t(11)?,"placeId":r.get::<_,Option<i64>>(12)?,"original":r.get::<_,Option<String>>(13)?}))
+            "country":t(11)?,"placeId":r.get::<_,Option<i64>>(12)?,"original":r.get::<_,Option<String>>(13)?,
+            "reference":r.get::<_,bool>(14)?}))
     })?;
     if let Some(s) = data["original"].as_str() {
         data["original"] = serde_json::from_str(s)?
@@ -367,6 +499,20 @@ pub fn detail(db: &Connection, id: i64) -> Result<Value> {
 }
 
 pub fn meta(db: &Connection) -> Result<Value> {
+    // Ab 20 positiven Werten erst beim Zehnfachen des 95. Perzentils warnen.
+    // Einzelne Ausreißer sollen die Schwelle nicht selbst bestimmen.
+    let value_limit: Option<f64> = db
+        .query_row(
+            "WITH prices AS (
+            SELECT CASE WHEN currency='DM' THEN cents/1.95583 ELSE cents END AS euro
+            FROM specimen WHERE cents>0
+        )
+        SELECT 10.0 * euro FROM prices WHERE (SELECT count(*) FROM prices) >= 20
+        ORDER BY euro DESC LIMIT 1 OFFSET (SELECT count(*)/20 FROM prices)",
+            [],
+            |r| r.get(0),
+        )
+        .optional()?;
     let mut stmt=db.prepare("SELECT p.id,name,country,lat,lon,count(*) n FROM place p JOIN specimen s ON s.place_id=p.id GROUP BY p.id ORDER BY n DESC,name")?;
     let places=stmt.query_map([],|r|Ok(json!({"id":r.get::<_,i64>(0)?,"name":r.get::<_,String>(1)?,"country":r.get::<_,String>(2)?,"lat":r.get::<_,Option<f64>>(3)?,
         "lon":r.get::<_,Option<f64>>(4)?,"count":r.get::<_,i64>(5)?})))?.collect::<rusqlite::Result<Vec<_>>>()?;
@@ -375,5 +521,7 @@ pub fn meta(db: &Connection) -> Result<Value> {
         .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     let (count,refs,photos):(i64,i64,i64)=db.query_row("SELECT count(*),coalesce(sum(photo_ref),0),(SELECT count(DISTINCT specimen_id) FROM photo) FROM specimen",[],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?)))?;
-    Ok(json!({"places":places,"minerals":minerals,"count":count,"refs":refs,"photos":photos}))
+    Ok(
+        json!({"places":places,"minerals":minerals,"count":count,"refs":refs,"photos":photos,"valueLimit":value_limit}),
+    )
 }

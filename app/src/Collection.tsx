@@ -1,5 +1,4 @@
 import {
-  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -14,8 +13,6 @@ import {
   MenuList,
   MenuPopover,
   MenuTrigger,
-  SearchBox,
-  Select,
   Spinner,
   Card,
   CardPreview,
@@ -26,7 +23,6 @@ import {
   ArrowUp16Regular,
   ArrowDown16Regular,
   Image16Regular,
-  Dismiss16Regular,
   ImageMultipleRegular,
   ArrowImport20Regular,
   MoreHorizontal16Regular,
@@ -41,6 +37,9 @@ import {
   type Notice,
 } from "./api";
 import { Acquisition, exportCsv, Photo } from "./shared";
+import { canRank, conditions, removeLast, type Search } from "./search";
+import { SearchControls } from "./SearchControls";
+
 const columns = [
   ["code", "Nummer"],
   ["mineral", "Mineral"],
@@ -82,25 +81,15 @@ export default function Collection({
     width: 1000,
     height: 800,
   });
+  const query = useMemo(() => conditions(f), [f]);
+  const ranked = canRank(query);
   const { data: ids, error } = useQuery<number[]>(
     "find",
-    { filter: f },
+    { filter: { ...query, sort: f.sort, desc: f.desc, photos: f.photos } },
     0,
     f.q ? 125 : 0,
   );
   const total = f.photos ? meta.photos : meta.count;
-  const site = f.place ? meta.places.find((p) => p.id === f.place) : undefined;
-  const countries = useMemo(
-    () =>
-      [...new Set(meta.places.map((p) => p.country).filter(Boolean))].sort(
-        (a, b) => a.localeCompare(b, "de"),
-      ),
-    [meta],
-  );
-  const minerals = useMemo(
-    () => meta.minerals.map(([name]) => <option key={name}>{name}</option>),
-    [meta],
-  );
   const update = (patch: Partial<Filter>) => {
     scrollRef.current = 0;
     if (list.current) list.current.scrollTop = 0;
@@ -108,6 +97,15 @@ export default function Collection({
     setSelection(new Set());
     change({ ...f, ...patch });
   };
+  function search(next: Search) {
+    const positive = canRank(conditions(next));
+    // Eine neue Textsuche startet nach Relevanz. Danach hat die gewählte Spalte Vorrang.
+    if (positive && !ranked) update({ ...next, sort: "rank", desc: false });
+    else if (!positive && f.sort === "rank")
+      update({ ...next, sort: "code", desc: false });
+    else update(next);
+  }
+  const reset = () => update({ ...initial, photos: f.photos });
   useLayoutEffect(() => {
     const el = list.current;
     if (!el || !ids?.length) return;
@@ -123,16 +121,6 @@ export default function Collection({
     resize.observe(el);
     return () => resize.disconnect();
   }, [ids, scrollRef]);
-  useEffect(() => {
-    function key(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "f") {
-        e.preventDefault();
-        document.querySelector<HTMLInputElement>("#search")?.select();
-      }
-    }
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, []);
   const cols = f.photos ? Math.max(1, Math.floor((view.width + 16) / 254)) : 1;
   const height = f.photos ? 260 : [40, 45, 52][size];
   const chunk = f.photos ? 2 : 24;
@@ -151,26 +139,6 @@ export default function Collection({
     update({ sort: key, desc: f.sort === key && !f.desc });
   const arrow = f.desc ? <ArrowDown16Regular /> : <ArrowUp16Regular />;
   const full = ids?.length && ids.length === selection.size;
-  const search = (
-    <SearchBox
-      id="search"
-      className="search"
-      aria-label="Sammlung durchsuchen"
-      placeholder="Nummer, Mineral, Fundort …"
-      value={f.q}
-      onChange={(_, d) => {
-        const empty = !d.value.trim();
-        // Eine neue Suche ordnet nach Relevanz, bis eine Spalte gewählt wird.
-        const sort =
-          !empty && !f.q.trim()
-            ? { sort: "rank", desc: false }
-            : empty && f.sort === "rank"
-              ? { sort: "code" }
-              : {};
-        update({ q: d.value, ...sort });
-      }}
-    />
-  );
   const count = (
     <span className="count" aria-live="polite">
       {selection.size > 0 ? number(selection.size) + " ausgewählt · " : ""}
@@ -183,44 +151,6 @@ export default function Collection({
         : "Suche …"}
     </span>
   );
-  const filters = (
-    <div className="tools filters">
-      <Select
-        aria-label="Mineral"
-        value={f.mineral}
-        onChange={(e) => update({ mineral: e.target.value })}
-      >
-        <option value="">Alle Mineralien</option>
-        {minerals}
-        <option value="__missing">Ohne Mineral</option>
-      </Select>
-      <Select
-        aria-label="Land"
-        value={f.country}
-        onChange={(e) => update({ country: e.target.value })}
-      >
-        <option value="">Alle Länder</option>
-        {countries.map((c) => (
-          <option key={c}>{c}</option>
-        ))}
-        <option value="__missing">Ohne Zuordnung</option>
-      </Select>
-      {!f.photos && (
-        <Select
-          aria-label="Erwerb"
-          value={f.kind}
-          onChange={(e) => update({ kind: e.target.value })}
-        >
-          <option value="">Alle Erwerbsarten</option>
-          <option>Eigenfund</option>
-          <option>Kauf</option>
-          <option>Tausch</option>
-          <option value="__missing">Ohne Angabe</option>
-        </Select>
-      )}
-      {f.photos ? search : count}
-    </div>
-  );
   const toggle = (id: number) =>
     setSelection((old) => {
       const next = new Set(old);
@@ -229,47 +159,37 @@ export default function Collection({
     });
   return (
     <section className="collection">
-      <h1>{f.photos ? "Fotos" : "Sammlung"}</h1>
-      {!f.photos && (
-        <div className="tools actions">
-          <Button appearance="primary" icon={<Add20Regular />} onClick={add}>
-            Neue Stufe
-          </Button>
-          {!meta.count && (
+      <div className="tools collectionTitle">
+        <h1>{f.photos ? "Fotos" : "Sammlung"}</h1>
+        {!f.photos && (
+          <div className="tools actions">
+            <Button appearance="primary" icon={<Add20Regular />} onClick={add}>
+              Neue Stufe
+            </Button>
+            {!meta.count && (
+              <Button
+                appearance="subtle"
+                icon={<ArrowImport20Regular />}
+                onClick={startImport}
+              >
+                Importieren
+              </Button>
+            )}
             <Button
               appearance="subtle"
-              icon={<ArrowImport20Regular />}
-              onClick={startImport}
+              disabled={!ids?.length}
+              icon={<ArrowExportLtr20Regular />}
+              onClick={() =>
+                exportCsv(selection.size ? [...selection] : (ids ?? []), notify)
+              }
             >
-              Importieren
+              Exportieren
             </Button>
-          )}
-          <Button
-            appearance="subtle"
-            disabled={!ids?.length}
-            icon={<ArrowExportLtr20Regular />}
-            onClick={() =>
-              exportCsv(selection.size ? [...selection] : (ids ?? []), notify)
-            }
-          >
-            Exportieren
-          </Button>
-          {search}
-        </div>
-      )}
-      {filters}
-      {f.photos && <div className="galleryCount">{count}</div>}
-      {site && (
-        <div>
-          <Button
-            size="small"
-            icon={<Dismiss16Regular />}
-            onClick={() => update({ place: null })}
-          >
-            {site.name}
-          </Button>
-        </div>
-      )}
+          </div>
+        )}
+        {count}
+      </div>
+      <SearchControls search={f} meta={meta} change={search} reset={reset} />
       {error || rowError ? (
         <div role="alert">{error || rowError}</div>
       ) : !ids ? (
@@ -281,10 +201,18 @@ export default function Collection({
               <ImageMultipleRegular />
               <h2>Noch keine Fotos verknüpft</h2>
               <p>
-                {number(meta.refs)} Stufen verweisen auf Fotos, die beim Import
-                nicht gefunden wurden.
-                <br />
-                Öffne eine Stufe und wähle „Foto hinzufügen“.
+                {meta.refs > 0 && (
+                  <>
+                    {number(meta.refs)}{" "}
+                    {meta.refs === 1
+                      ? "Stufe hat einen Fotoverweis"
+                      : "Stufen haben Fotoverweise"}{" "}
+                    aus der Tabelle.
+                    <br />
+                  </>
+                )}
+                Öffne eine Stufe und wähle „Foto hinzufügen“ oder ordne einen
+                Fotoordner in den Einstellungen zu.
               </p>
               <Button appearance="primary" onClick={collection}>
                 Zur Sammlung
@@ -294,7 +222,7 @@ export default function Collection({
             <>
               <h2>Deine Sammlung ist leer</h2>
               <p>
-                Importiere die vorhandene ODS-Tabelle oder lege die erste Stufe
+                Importiere die vorhandene .ods Tabelle oder lege die erste Stufe
                 an.
               </p>
               <Button appearance="primary" onClick={startImport}>
@@ -304,9 +232,12 @@ export default function Collection({
           ) : (
             <>
               <h2>Keine Treffer</h2>
-              <Button onClick={() => update({ ...initial, photos: f.photos })}>
-                Suche und Filter zurücksetzen
-              </Button>
+              {query.rules.length > 0 && (
+                <Button onClick={() => search(removeLast(f))}>
+                  Letzten Filter entfernen
+                </Button>
+              )}
+              <Button onClick={reset}>Suche und Filter zurücksetzen</Button>
             </>
           )}
         </div>
@@ -361,7 +292,7 @@ export default function Collection({
                         {"Nach " + label + " sortieren"}
                       </MenuItem>
                     ))}
-                    {f.q.trim() && f.sort !== "rank" && (
+                    {ranked && f.sort !== "rank" && (
                       <MenuItem
                         onClick={() => update({ sort: "rank", desc: false })}
                       >
@@ -427,7 +358,7 @@ export default function Collection({
                           row.photo
                             ? "Foto verknüpft"
                             : row.reference
-                              ? "Alter Fotoverweis ohne Dateipfad"
+                              ? "Fotoverweis aus der Tabelle, keine Datei verknüpft"
                               : ""
                         }
                       >

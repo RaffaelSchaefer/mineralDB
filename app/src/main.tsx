@@ -43,6 +43,7 @@ import Collection from "./Collection";
 import { Specimen, Editor } from "./Specimen";
 import { Confirm } from "./shared";
 import Settings from "./Settings";
+import Onboarding from "./Onboarding";
 import "./style.css";
 
 const MapPage = lazy(() => import("./MapPage"));
@@ -117,9 +118,14 @@ function App() {
   const [focus, locate] = useState<number | null>(null);
   const [filter, change] = useState<Filter>(initial);
   const [busy, working] = useState("");
+  const [manualImport, setManualImport] = useState(false);
   const scroll = useRef(0);
-  const [note, message] = useState<{ text: string; error: boolean }>();
-  const notify = (text: string, error = false) => message({ text, error });
+  const [note, message] = useState<{
+    text: string;
+    intent: "success" | "warning" | "error";
+  }>();
+  const notify = (text: string, error = false) =>
+    message({ text, intent: error ? "error" : "success" });
   const [update, offer] = useState<string | null>(null);
   const [updating, setUpdating] = useState(false);
   const meta = useQuery<Meta>("meta", {}, version);
@@ -189,7 +195,10 @@ function App() {
         change({
           ...initial,
           photos: to === "Fotos",
-          place: to === "Sammlung" && site ? site.id : null,
+          rules:
+            to === "Sammlung" && site
+              ? [{ field: "place", value: String(site.id), exclude: false }]
+              : [],
         });
         scroll.current = 0;
       }
@@ -219,28 +228,13 @@ function App() {
       working("");
     }
   }
-  async function startImport() {
-    working("Import wird vorbereitet …");
-    try {
-      const n = await request<{
-        specimens: number;
-        photos: number;
-        links: number;
-      } | null>("import");
-      if (n) {
-        navigate("Sammlung");
-        refresh();
-        notify(
-          `${number(n.specimens)} Stufen importiert, ${number(n.photos)} von ${number(n.links)} Fotos verknüpft.`,
-        );
-      }
-    } catch (e) {
-      notify(String(e), true);
-    } finally {
-      working("");
-    }
+  function startImport() {
+    message(undefined);
+    setManualImport(true);
   }
   const m = meta.data;
+  const setup = m?.count === 0 && (m.onboarding || manualImport);
+  const standalone = setup || (!m && version === 0);
   const d = id ? detail.data : undefined;
   const place = d ? m?.places.find((p) => p.id === d.placeId) : undefined;
   const error = meta.error || (id ? detail.error : undefined);
@@ -254,6 +248,26 @@ function App() {
       );
     if (busy || !m || (id && !d))
       return <Spinner label={busy || "Sammlung wird geladen …"} />;
+    if (setup)
+      return (
+        <Onboarding
+          firstRun={m.onboarding}
+          savedFolder={m.folder}
+          finish={(summary, warning) => {
+            setManualImport(false);
+            if (summary) {
+              navigate("Sammlung");
+              change(initial);
+              scroll.current = 0;
+              message({
+                text: summary,
+                intent: warning ? "warning" : "success",
+              });
+            }
+            if (summary || m.onboarding) refresh();
+          }}
+        />
+      );
     if (editing)
       return (
         <Editor
@@ -353,30 +367,32 @@ function App() {
       }
     >
       <TitleBar notify={notify} />
-      <nav aria-label="Hauptnavigation">
-        <button
-          className="plain hamburger"
-          aria-label="Navigation umschalten"
-          onClick={() => toggle(!collapsed)}
-        >
-          <Navigation20Regular />
-        </button>
-        {pages.map(([name, Regular, Filled]) => (
+      {!standalone && (
+        <nav aria-label="Hauptnavigation">
           <button
-            key={name}
-            title={name}
-            aria-label={name}
-            aria-current={page === name ? "page" : undefined}
-            className="plain nav"
-            onClick={() => navigate(name)}
+            className="plain hamburger"
+            aria-label="Navigation umschalten"
+            onClick={() => toggle(!collapsed)}
           >
-            {page === name ? <Filled /> : <Regular />}
-            <span>{name}</span>
+            <Navigation20Regular />
           </button>
-        ))}
-      </nav>
-      <main>
-        {update && (
+          {pages.map(([name, Regular, Filled]) => (
+            <button
+              key={name}
+              title={name}
+              aria-label={name}
+              aria-current={page === name ? "page" : undefined}
+              className="plain nav"
+              onClick={() => navigate(name)}
+            >
+              {page === name ? <Filled /> : <Regular />}
+              <span>{name}</span>
+            </button>
+          ))}
+        </nav>
+      )}
+      <main className={standalone ? "standalone" : undefined}>
+        {!standalone && update && (
           <MessageBar intent="info">
             <MessageBarBody>
               Version {update} ist verfügbar. Beim Aktualisieren startet die App
@@ -400,7 +416,7 @@ function App() {
           </MessageBar>
         )}
         {note && (
-          <MessageBar intent={note.error ? "error" : "success"}>
+          <MessageBar intent={note.intent}>
             <MessageBarBody>{note.text}</MessageBarBody>
             <MessageBarActions
               containerAction={

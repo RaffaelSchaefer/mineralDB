@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useState, useEffect } from "react";
+import type { Rule } from "./search";
 
 export interface Place {
   id: number;
@@ -11,6 +12,9 @@ export interface Place {
 }
 export interface Meta {
   count: number;
+  onboarding: boolean;
+  /** Warnschwelle für außergewöhnlich hohe Werte in Eurocent. */
+  valueLimit: number | null;
   refs: number;
   photos: number;
   /** Fotoordner für „Fotos zuordnen“. */
@@ -44,6 +48,7 @@ export interface Row extends Omit<
 }
 export interface Detail {
   id: number;
+  reference: boolean;
   fields: Fields;
   country: string;
   placeId: number | null;
@@ -52,20 +57,14 @@ export interface Detail {
 }
 export type Filter = {
   q: string;
-  mineral: string;
-  country: string;
-  kind: string;
-  place: number | null;
+  rules: Rule[];
   sort: string;
   desc: boolean;
   photos: boolean;
 };
 export const initial: Filter = {
   q: "",
-  mineral: "",
-  country: "",
-  kind: "",
-  place: null,
+  rules: [],
   sort: "code",
   desc: false,
   photos: false,

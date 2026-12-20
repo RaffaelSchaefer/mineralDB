@@ -188,20 +188,6 @@ main > .fui-MessageBar {
 .tools.actions {
   gap: 4px;
 }
-.tools .search {
-  margin-left: auto;
-  max-width: 320px;
-  width: 32%;
-  min-width: 200px;
-}
-.filters > .fui-Select {
-  width: min(200px, 23%);
-  min-width: 135px;
-}
-.filters select {
-  width: 100%;
-  text-overflow: ellipsis;
-}
 .count {
   color: var(--muted);
   margin-left: auto;
@@ -322,9 +308,6 @@ button.place.selected {
 .empty p {
   max-width: 420px;
   line-height: 1.55;
-}
-.galleryCount {
-  margin-bottom: -6px;
 }
 .gallery {
   padding: 3px;
@@ -692,9 +675,6 @@ button.areaRow strong {
     padding-left: 18px;
     padding-right: 18px;
   }
-  .tools .search {
-    width: 27%;
-  }
 }
 @media (max-width: 1120px) {
   .app:not(.collapsed) {
@@ -708,9 +688,6 @@ button.areaRow strong {
   }
   .collapsed nav button.nav span {
     display: inline;
-  }
-  .tools .search {
-    width: 28%;
   }
   .columns.details {
     gap: 16px;
@@ -730,13 +707,6 @@ button.areaRow strong {
   .rowData > span,
   .grid.head > button.plain {
     padding-inline: 4px;
-  }
-  .tools .search {
-    flex: 1;
-  }
-  .filters > .fui-Select {
-    width: 20%;
-    min-width: 110px;
   }
   .columns.details {
     grid-template-columns: 1fr 1fr;
@@ -774,18 +744,6 @@ button.areaRow strong {
   justify-content: flex-end;
 }
 
-@media (max-width: 1120px) {
-  .size2 .filters > .fui-Select {
-    width: 182px;
-  }
-  .size2 .filters > .fui-Select:nth-child(2) {
-    width: 145px;
-  }
-  .size2 .filters > .fui-Select:nth-child(3) {
-    width: 205px;
-  }
-}
-
 .map.maplibregl-map .maplibregl-ctrl-attrib {
   font: 11px var(--fontFamilyBase);
   color: var(--muted);
@@ -793,4 +751,30 @@ button.areaRow strong {
 }
 .map .maplibregl-ctrl-attrib a {
   color: inherit;
+}
+
+.form .fui-Field {
+  grid-template-columns: minmax(0, 1fr);
+}
+.form .fui-Combobox,
+.form .fui-Combobox input {
+  min-width: 0;
+}
+.form .fui-Field__hint,
+.suggestions .fui-Option {
+  overflow-wrap: anywhere;
+}
+.suggestions.fui-Listbox {
+  max-height: min(280px, 42vh);
+  overscroll-behavior: contain;
+}
+.caution {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  color: var(--colorNeutralForeground2);
+}
+.caution svg {
+  color: var(--colorStatusWarningForeground1);
+  flex-shrink: 0;
 }

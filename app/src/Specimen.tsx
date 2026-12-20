@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Button,
   Field,
@@ -18,6 +18,7 @@ import {
   ImageRegular,
   Dismiss16Regular,
   LinkDismiss20Regular,
+  Warning16Regular,
 } from "@fluentui/react-icons";
 import {
   number,
@@ -32,6 +33,8 @@ import {
   type Place,
 } from "./api";
 import { Acquisition, Confirm, Crumb, Facts, Photo } from "./shared";
+import { SuggestedInput } from "./SuggestionField";
+import { measurementWarning } from "./measurements";
 type DetailProps = {
   data: Detail;
   parent: string;
@@ -125,9 +128,9 @@ export function Specimen({
               <div className="empty">
                 <ImageRegular />
                 <h2>Kein Foto verknüpft</h2>
-                {!!(original?.Fotolink1 || original?.Fotolink2) && (
+                {data.reference && (
                   <p>
-                    Das Foto aus der Tabelle wurde beim Import nicht gefunden.
+                    Zu dieser Stufe gibt es einen Fotoverweis aus der Tabelle.
                     <br />
                     Wähle die passende Datei auf deinem Rechner aus.
                   </p>
@@ -216,6 +219,15 @@ export function Specimen({
   );
 }
 
+function Caution({ children }: { children: string }) {
+  return (
+    <output className="caution">
+      <Warning16Regular />
+      {children}
+    </output>
+  );
+}
+
 const empty: Fields = {
   code: "",
   mineral: "",
@@ -244,16 +256,23 @@ export function Editor({ data, meta, back, saved, dirty }: Props) {
   const [paths, attach] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [confirm, setConfirm] = useState(false);
+  const [measured, setMeasured] = useState(f.form);
+  useEffect(() => {
+    const timer = setTimeout(() => setMeasured(f.form), 350);
+    return () => clearTimeout(timer);
+  }, [f.form]);
+  const sizeHint = measured === f.form && measurementWarning(measured);
   const changed =
     !data || data.fields.code.toLowerCase() !== f.code.trim().toLowerCase();
   const check = useQuery<string | null>(
     "duplicate",
-    { code: changed ? f.code : "", id: data?.id },
+    f.code.trim() ? { code: f.code.trim(), id: data?.id } : null,
     0,
     160,
   );
-  const duplicate = changed && check.data;
+  const duplicate = check.data;
+  const needsConfirmation = changed && !!duplicate;
+  const checking = !!f.code.trim() && duplicate === undefined;
   const minerals = useMemo(() => new Map(meta.minerals), [meta]);
   const places = useMemo(
     () => new Map(meta.places.map((p) => [p.name, p.count])),
@@ -263,20 +282,31 @@ export function Editor({ data, meta, back, saved, dirty }: Props) {
     set((v) => ({ ...v, [k]: val }));
     dirty();
   };
+  const suggest = {
+    fields: f,
+    defaults: data ? undefined : empty,
+    original: data,
+  };
   const title = data ? "Stufe bearbeiten" : "Neue Stufe";
   const value = price.trim().replace(",", ".");
   const invalid = !!value && !/^\d{1,12}(\.\d{1,2})?$/.test(value);
   const invalidYear = f.year !== "" && !/^\d{4}$/.test(f.year);
-  const blocked = saving || !f.mineral.trim() || invalid || invalidYear;
+  const future = !invalidYear && Number(f.year) > Number(empty.year);
+  const cents = value && !invalid ? Math.round(Number(value) * 100) : null;
+  const highValue =
+    cents !== null &&
+    meta.valueLimit != null &&
+    cents > meta.valueLimit * (f.currency === "DM" ? 1.95583 : 1);
+  const blocked =
+    saving || checking || !f.mineral.trim() || invalid || invalidYear;
   async function save(confirmed: boolean) {
     if (blocked) return;
     setSaving(true);
     setError("");
-    setConfirm(false);
     try {
       const id = await request<number>("save", {
         id: data?.id,
-        fields: { ...f, cents: value ? Math.round(Number(value) * 100) : null },
+        fields: { ...f, cents },
         confirmed,
         paths,
       });
@@ -297,25 +327,6 @@ export function Editor({ data, meta, back, saved, dirty }: Props) {
       setError(String(e));
     }
   }
-  function hints(items: Map<string, number>, text: string, listId: string) {
-    const q = text.trim().toLowerCase();
-    const matches = [];
-    for (const [name] of items) {
-      if (name.toLowerCase().includes(q)) matches.push(name);
-      if (matches.length === 25) break;
-    }
-    return (
-      <datalist id={listId}>
-        {matches.map((name) => (
-          <option key={name}>{name}</option>
-        ))}
-      </datalist>
-    );
-  }
-  function known(items: Map<string, number>, text: string) {
-    const n = items.get(text.trim());
-    return n ? number(n) + (n === 1 ? " Stufe" : " Stufen") : undefined;
-  }
   return (
     <section className="sheet">
       <Crumb
@@ -327,18 +338,18 @@ export function Editor({ data, meta, back, saved, dirty }: Props) {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (duplicate) setConfirm(true);
-          else void save(false);
+          if (!needsConfirmation) void save(false);
         }}
       >
         <div className="columns">
           <article className="form">
             <h2>Stufe</h2>
             <Field
-              label="Nummer"
-              validationState={duplicate ? "warning" : "none"}
-              validationMessage={
-                duplicate ? "Schon vergeben an " + duplicate : undefined
+              label="Nummer (A-Code)"
+              hint={
+                duplicate ? (
+                  <Caution>{`Bereits für „${duplicate}“ vergeben. Beide Stufen bleiben getrennt.`}</Caution>
+                ) : undefined
               }
             >
               <Input
@@ -348,36 +359,38 @@ export function Editor({ data, meta, back, saved, dirty }: Props) {
                 onChange={(_, d) => field("code")(d.value)}
               />
             </Field>
-            <Field required label="Mineral" hint={known(minerals, f.mineral)}>
-              <Input
-                list="minerals"
-                value={f.mineral}
-                onChange={(_, d) => field("mineral")(d.value)}
-              />
-            </Field>
-            {hints(minerals, f.mineral, "minerals")}
-            <Field label="Fundort" hint={known(places, f.place)}>
-              <Input
-                list="sites"
-                value={f.place}
-                onChange={(_, d) => field("place")(d.value)}
-              />
-            </Field>
-            {hints(places, f.place, "sites")}
-            <Field label="Ausbildung">
+            <SuggestedInput
+              {...suggest}
+              field="mineral"
+              label="Mineral"
+              known={minerals}
+              change={field("mineral")}
+            />
+            <SuggestedInput
+              {...suggest}
+              field="place"
+              label="Fundort"
+              known={places}
+              change={field("place")}
+            />
+            <Field
+              label="Ausbildung"
+              hint={sizeHint ? <Caution>{sizeHint}</Caution> : undefined}
+            >
               <Textarea
                 resize="vertical"
                 rows={2}
+                placeholder="z. B. Zwilling, 51 mm × 22 mm"
                 value={f.form}
                 onChange={(_, d) => field("form")(d.value)}
               />
             </Field>
-            <Field label="Paragenese">
-              <Input
-                value={f.companions}
-                onChange={(_, d) => field("companions")(d.value)}
-              />
-            </Field>
+            <SuggestedInput
+              {...suggest}
+              label="Paragenese"
+              field="companions"
+              change={field("companions")}
+            />
           </article>
           <div className="stack">
             <article className="form">
@@ -395,6 +408,11 @@ export function Editor({ data, meta, back, saved, dirty }: Props) {
               </Field>
               <Field
                 label="Jahr"
+                hint={
+                  future ? (
+                    <Caution>Das Jahr liegt in der Zukunft.</Caution>
+                  ) : undefined
+                }
                 validationMessage={
                   invalidYear ? "Bitte vier Ziffern eingeben." : undefined
                 }
@@ -410,12 +428,12 @@ export function Editor({ data, meta, back, saved, dirty }: Props) {
                 f.source ||
                 f.price) && (
                 <>
-                  <Field label="Quelle">
-                    <Input
-                      value={f.source}
-                      onChange={(_, d) => field("source")(d.value)}
-                    />
-                  </Field>
+                  <SuggestedInput
+                    {...suggest}
+                    label="Quelle"
+                    field="source"
+                    change={field("source")}
+                  />
                   <Field label="Kauf- oder Tauschpreis mit Währung">
                     <Input
                       value={f.price}
@@ -431,7 +449,16 @@ export function Editor({ data, meta, back, saved, dirty }: Props) {
                     ? "Bitte einen Betrag mit höchstens zwei Nachkommastellen eingeben."
                     : undefined
                 }
-                hint="Alte Werte bleiben in D-Mark."
+                hint={
+                  highValue ? (
+                    <Caution>
+                      Ungewöhnlich hoher Wert für diese Sammlung. Stimmt das
+                      Komma?
+                    </Caution>
+                  ) : f.currency === "DM" ? (
+                    "Alte Werte bleiben in D-Mark."
+                  ) : undefined
+                }
               >
                 <Input
                   inputMode="decimal"
@@ -472,32 +499,18 @@ export function Editor({ data, meta, back, saved, dirty }: Props) {
         )}
         <div className="tools buttons">
           <Button
-            type="submit"
+            type={needsConfirmation ? "button" : "submit"}
             appearance="primary"
-            disabled={blocked || check.data === undefined}
+            disabled={blocked}
+            onClick={needsConfirmation ? () => void save(true) : undefined}
           >
-            Speichern
+            {needsConfirmation ? "Trotzdem speichern" : "Speichern"}
           </Button>
           <Button type="button" disabled={saving} onClick={back}>
             Abbrechen
           </Button>
         </div>
       </form>
-      {confirm && (
-        <Confirm
-          title="Nummer bereits vergeben"
-          text={
-            "Die Nummer " +
-            f.code +
-            " gehört bereits zu „" +
-            duplicate +
-            "“. Möchtest du sie trotzdem verwenden? Beide Stufen bleiben getrennt."
-          }
-          action="Trotzdem speichern"
-          accept={() => save(true)}
-          cancel={() => setConfirm(false)}
-        />
-      )}
     </section>
   );
 }
