@@ -1,0 +1,219 @@
+.mapHeading,
+.locationLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.mapHeading p,
+.mapHeading output,
+.previewCoords,
+.reviewFooter p,
+.reviewColumn {
+  color: var(--muted);
+}
+.mapHeading p,
+.mapHeading output {
+  display: block;
+  margin-top: 3px;
+}
+.mapHeading > .tools:empty {
+  display: none;
+}
+.savedPosition > div {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.locationSource.fui-Link {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 4px;
+  font-size: var(--fontSizeBase200);
+  line-height: var(--lineHeightBase200);
+}
+.locationAbout {
+  max-width: min(380px, 80vw);
+}
+.locationAbout p,
+.locationAbout small {
+  margin-top: 10px;
+}
+.mapLayout.reviewing {
+  grid-template-columns: minmax(0, 1fr) clamp(315px, 36%, 480px);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  row-gap: 14px;
+}
+.reviewing > .mapHeading {
+  grid-area: 1/1/2/-1;
+}
+.reviewing > .map {
+  grid-area: 2/1/3/2;
+}
+.reviewOffline {
+  grid-area: 2/1/3/2;
+  z-index: 1;
+  pointer-events: none;
+  align-self: start;
+  justify-self: center;
+  margin: 12px 48px;
+  background: var(--base);
+  box-shadow: var(--shadow4);
+  padding: 4px 10px;
+  border-radius: var(--borderRadiusMedium);
+  font-size: 0.92em;
+}
+.reviewList,
+.scanProgress {
+  grid-area: 2/2/4/3;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 10px;
+  padding: 2px;
+}
+.scanProgress {
+  justify-content: center;
+  text-align: center;
+}
+.reviewList .fui-SearchBox {
+  max-width: none;
+}
+.reviewList .fui-Select {
+  min-width: 0;
+}
+.reviewColumn {
+  padding: 0 10px;
+  min-height: 32px;
+  font-size: 0.93em;
+  font-weight: 600;
+}
+.reviewColumn .fui-Checkbox {
+  margin-left: -8px;
+}
+.reviewColumn .fui-Label {
+  font-weight: 600;
+}
+.reviewRows {
+  margin-top: -10px;
+  border-block: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.reviewRows > p {
+  padding: 16px 8px;
+}
+.reviewRow,
+.locationAlias {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+  padding: 0 10px 0 2px;
+  font-variant-numeric: tabular-nums;
+}
+.reviewRow .plain {
+  display: flex;
+  gap: 12px;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 10px 0;
+}
+.reviewRow .plain:first-child {
+  padding-left: 8px;
+}
+.reviewRow .plain > span {
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.reviewRow small {
+  margin-top: 2px;
+}
+.reviewRow strong,
+.locationAlias > span:last-child {
+  flex: none;
+  white-space: nowrap;
+}
+.reviewRow .plain svg {
+  vertical-align: middle;
+  margin-right: 4px;
+}
+.reviewRow:hover {
+  background: var(--colorNeutralBackground1Hover);
+}
+.reviewRow.current {
+  background: var(--chosen);
+  box-shadow: inset 3px 0 var(--colorBrandBackground);
+}
+.reviewFooter {
+  display: grid;
+  gap: 8px;
+}
+.reviewFooter p {
+  font-size: 0.93em;
+}
+.locationPreview {
+  grid-area: 3/1/4/2;
+  max-height: min(32vh, 310px);
+  padding: 0 2px 2px;
+  min-width: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+.locationPreview p,
+.locationPreview > .fui-Button,
+.locationAliases,
+.locationPreview .tools {
+  margin-top: 8px;
+}
+.locationPreview small {
+  margin-top: 2px;
+}
+.locationPreview .locationHint {
+  color: var(--muted);
+  font-size: 0.93em;
+}
+.previewCoords {
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
+}
+.locationAliases summary {
+  cursor: pointer;
+  color: var(--accent);
+  padding-block: 3px;
+}
+.locationAlias {
+  justify-content: space-between;
+}
+.locationAlias .fui-Label {
+  overflow-wrap: anywhere;
+}
+@media (max-height: 680px) {
+  .mapLayout.reviewing {
+    row-gap: 8px;
+  }
+  .locationPreview {
+    max-height: 38vh;
+  }
+  .reviewList {
+    gap: 6px;
+  }
+  .reviewRows {
+    margin-top: -6px;
+  }
+}
+@media (max-width: 960px) {
+  .mapHeading h1 {
+    font-size: 21px;
+  }
+  .mapLayout.reviewing {
+    grid-template-columns: minmax(0, 1fr) min(48%, 328px);
+  }
+}

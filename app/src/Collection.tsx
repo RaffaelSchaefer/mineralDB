@@ -40,7 +40,7 @@ import {
   type Notice,
 } from "./api";
 import { PhotoActions, PhotoViewer } from "./PhotoTools";
-import { Acquisition, exportCsv, Photo } from "./shared";
+import { Acquisition, exportXlsx, Photo } from "./shared";
 import { canRank, conditions, removeLast, type Search } from "./search";
 import { SearchControls } from "./SearchControls";
 import { createHighlights } from "./Highlight";
@@ -57,7 +57,12 @@ const hidden = [
   ["kind", "Erwerb"],
   ["value", "Wert"],
 ];
-export function useResults(f: Filter, version: number, enabled: boolean) {
+export function useResults(
+  f: Filter,
+  version: number,
+  enabled: boolean,
+  revision: number,
+) {
   const query = useMemo(() => conditions(f), [f]);
   return useQuery<number[]>(
     "find",
@@ -68,12 +73,12 @@ export function useResults(f: Filter, version: number, enabled: boolean) {
             sort: f.sort,
             desc: f.desc,
             photos: f.photos,
-            hasPhoto: f.hasPhoto,
           },
         }
       : null,
     version,
     f.q ? 125 : 0,
+    revision,
   );
 }
 
@@ -108,6 +113,7 @@ export default function Collection({
   scrollRef,
 }: Props) {
   const [selection, setSelection] = useState(new Set<number>());
+  const [exporting, setExporting] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState<Row>();
   const viewer = useQuery<Detail>("detail", zoom ? { id: zoom.id } : null);
@@ -124,7 +130,8 @@ export default function Collection({
     scrollRef.current = 0;
     if (list.current) list.current.scrollTop = 0;
     setView((v) => ({ ...v, top: 0 }));
-    setSelection(new Set());
+    // Eine reine Umsortierung ändert die ausgewählten Stufen nicht.
+    if (patch.q !== undefined || patch.rules) setSelection(new Set());
     change({ ...f, ...patch });
   };
   function search(next: Search) {
@@ -183,6 +190,20 @@ export default function Collection({
       : "Stufen mit Foto zuerst anzeigen";
   const arrow = f.desc ? <ArrowDown16Regular /> : <ArrowUp16Regular />;
   const full = ids?.length && ids.length === selection.size;
+  const exportCount = selection.size || ids?.length || 0;
+  async function exportRows() {
+    if (!ids?.length || exporting) return;
+    setExporting(true);
+    try {
+      // Auch bei manueller Auswahl gilt die Reihenfolge der Tabelle.
+      const selected = selection.size
+        ? ids.filter((id) => selection.has(id))
+        : ids;
+      await exportXlsx(selected, notify);
+    } finally {
+      setExporting(false);
+    }
+  }
   const count = (
     <span className="count" aria-live="polite">
       {selection.size > 0 ? number(selection.size) + " ausgewählt · " : ""}
@@ -236,25 +257,33 @@ export default function Collection({
             )}
             <Button
               appearance="subtle"
-              disabled={!ids?.length}
-              icon={<ArrowExportLtr20Regular />}
-              onClick={() =>
-                exportCsv(selection.size ? [...selection] : (ids ?? []), notify)
+              disabled={!ids?.length || exporting}
+              icon={
+                exporting ? (
+                  <Spinner size="tiny" />
+                ) : (
+                  <ArrowExportLtr20Regular />
+                )
               }
+              title={
+                number(exportCount) +
+                (selection.size ? " ausgewählte " : " ") +
+                (exportCount === 1 ? "Stufe" : "Stufen") +
+                " als Excel-Datei (.xlsx) exportieren"
+              }
+              onClick={exportRows}
             >
-              Exportieren
+              {exporting
+                ? "Export läuft …"
+                : selection.size
+                  ? "Auswahl als Excel …"
+                  : "Treffer als Excel …"}
             </Button>
           </div>
         )}
         {count}
       </div>
-      <SearchControls
-        search={f}
-        meta={meta}
-        change={search}
-        setHasPhoto={(hasPhoto) => update({ hasPhoto })}
-        reset={reset}
-      />
+      <SearchControls search={f} meta={meta} change={search} reset={reset} />
       {error || rowError ? (
         <div role="alert">{error || rowError}</div>
       ) : !ids ? (
@@ -406,7 +435,6 @@ export default function Collection({
                         />
                       </button>
                       <PhotoActions
-                        compact
                         photo={{
                           id: row.photo!,
                           favorite: row.favorite,

@@ -8,8 +8,6 @@ import {
 } from "react";
 import {
   Button,
-  Field,
-  Input,
   SearchBox,
   Tab,
   TabList,
@@ -20,7 +18,6 @@ import {
 import {
   Map as MapLibre,
   NavigationControl,
-  Marker,
   AttributionControl,
   LngLatBounds,
   setWorkerUrl,
@@ -28,14 +25,28 @@ import {
 import "maplibre-gl/dist/maplibre-gl.css";
 import worker from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { number, request, type Meta, type Notice, type Place } from "./api";
-import { ArrowLeft16Regular } from "@fluentui/react-icons";
+import {
+  ArrowLeft16Regular,
+  ArrowUndo20Regular,
+  GlobeSearch20Regular,
+} from "@fluentui/react-icons";
+import { Confirm } from "./shared";
+import { LocationReview } from "./LocationReview";
+import { unlocated } from "./locationSelection";
+import "./locations.css";
 import { mapPoints, type MapPoint } from "./mapPoints";
 import type { Country } from "./countries";
 import { showMarkers } from "./mapMarkers";
-import { Confirm } from "./shared";
+import { PlaceResults } from "./PlaceResults";
+import { PlacePosition } from "./PlacePosition";
+import { PlaceAtlas } from "./Atlas";
 setWorkerUrl(new URL(worker, document.baseURI).href);
 type Props = {
   meta: Meta;
+  atlas: boolean;
+  locationSuggestions: boolean;
+  mark: (dirty: boolean) => void;
+  guard: (action: () => void) => void;
   focus: number | null;
   dark: boolean;
   notify: Notice;
@@ -44,11 +55,12 @@ type Props = {
   countryQuery?: string;
   related: (target: Place | string, countryQuery?: string) => void;
 };
-function parse(s: string) {
-  return s.trim() ? Number(s.replace(",", ".")) : NaN;
-}
 export default function MapPage({
   meta,
+  atlas,
+  locationSuggestions,
+  mark,
+  guard,
   focus,
   dark,
   notify,
@@ -69,27 +81,28 @@ export default function MapPage({
   const [byCountry, setByCountry] = useState(countryQuery !== undefined);
   const [q, setQ] = useState(countryQuery ?? "");
   const [offline, setOffline] = useState(false);
-  const [confirm, setConfirm] = useState(false);
   const selected = meta.places.find((p) => p.id === picked);
-  const [lat, setLat] = useState(String(selected?.lat ?? ""));
-  const [lon, setLon] = useState(String(selected?.lon ?? ""));
-  const valid = Math.abs(parse(lat)) <= 90 && Math.abs(parse(lon)) <= 180;
-  const root = useRef<HTMLDivElement>(null);
-  const map = useRef<MapLibre | null>(null);
+  const [map, setMap] = useState<MapLibre | null>(null);
+  const [review, setReview] = useState<Place[]>();
+  const [editing, setEditing] = useState(false);
+  const [undo, setUndo] = useState<"confirm" | "running">();
+  const previous = useRef<{ center: [number, number]; zoom: number } | null>(
+    null,
+  );
+  const canScan = meta.places.some((p) => p.lat == null && p.lon == null);
+  const list = useRef<HTMLDivElement>(null);
   const fitted = useRef(false);
   const exactCount = exact.reduce((sum, p) => sum + p.count, 0);
   const approxCount = areas.reduce((sum, p) => sum + p.count, 0);
   const overview = group === null && areas.length > 0;
   const query = q.trim().toLowerCase();
-  const subset = useMemo(
-    () =>
-      group?.length
-        ? group
-            .flatMap((point) => point.places)
-            .sort((a, b) => b.count - a.count)
-        : meta.places,
-    [group, meta.places],
-  );
+  const subset = useMemo(() => {
+    if (!group?.length) return meta.places;
+    const ids = new Set(
+      group.flatMap((point) => point.places.map((p) => p.id)),
+    );
+    return meta.places.filter((p) => ids.has(p.id));
+  }, [group, meta.places]);
   const countryName =
     selected?.country ??
     (group?.length && subset.every((p) => p.country === subset[0]?.country)
@@ -132,14 +145,45 @@ export default function MapPage({
 
   function pick(p: Place) {
     setPicked(p.id);
-    setLat(String(p.lat ?? ""));
-    setLon(String(p.lon ?? ""));
+    list.current?.scrollTo(0, 0);
     const point = points.find((pt) => pt.places.includes(p));
     if (point)
-      map.current?.flyTo({
+      map?.flyTo({
         center: point.position,
         zoom: point.zoom,
       });
+  }
+  function startReview() {
+    previous.current = map
+      ? { center: map.getCenter().toArray(), zoom: map.getZoom() }
+      : null;
+    setReview(unlocated(meta.places));
+  }
+  function closeReview(place?: Place) {
+    setReview(undefined);
+    if (place) {
+      showPlaces([]);
+      setPicked(place.id);
+      // Für die manuelle Platzierung den zuletzt geprüften Ausschnitt behalten.
+    } else if (previous.current) {
+      map?.jumpTo(previous.current);
+    }
+    previous.current = null;
+  }
+  async function undoLast() {
+    setUndo("running");
+    try {
+      const count = await request<number>("undoLocations");
+      notify(
+        number(count) +
+          (count === 1 ? " Position entfernt." : " Positionen entfernt."),
+      );
+      refresh();
+    } catch (e) {
+      notify(String(e), true);
+    } finally {
+      setUndo(undefined);
+    }
   }
   function showPlaces(next: MapPoint[] | null) {
     setByCountry(false);
@@ -147,7 +191,7 @@ export default function MapPage({
     setPicked(null);
     setQ("");
     more(60);
-    if (next === null && map.current) fitOverview(map.current);
+    if (next === null && map) fitOverview(map);
   }
   function openPin(members: MapPoint[]) {
     const first = members[0];
@@ -157,357 +201,368 @@ export default function MapPage({
       return;
     }
     showPlaces(members);
-    const m = map.current;
-    if (m)
-      m.flyTo({
+    if (map)
+      map.flyTo({
         center: first.position,
         zoom:
           members.length > 1
-            ? Math.min(m.getZoom() + 2, m.getMaxZoom())
+            ? Math.min(map.getZoom() + 2, map.getMaxZoom())
             : first.zoom,
       });
   }
   const onMarkerClick = useEffectEvent(openPin);
-  const onMapError = useEffectEvent(() => {
-    if (!map.current?.isStyleLoaded()) setOffline(true);
-  });
-  useEffect(() => {
-    if (!root.current) return;
-    let m: MapLibre;
-    try {
-      m = new MapLibre({
-        container: root.current,
-        center: [0, 20],
-        zoom: 0,
-        trackResize: false,
-        style:
-          "https://tiles.openfreemap.org/styles/" +
-          (dark ? "dark" : "positron"),
-        attributionControl: false,
-      });
-    } catch {
-      onMapError();
-      return;
-    }
-    map.current = m;
-    m.addControl(new NavigationControl({ showCompass: false }), "top-right");
-    m.addControl(
-      new AttributionControl({
-        compact: false,
-        customAttribution: "OpenFreeMap",
-      }),
-    );
-    m.on("error", () => onMapError());
-    m.on("load", () => setOffline(false));
-    m.on("style.load", () => {
-      for (const layer of m.getStyle().layers) {
-        if (
-          layer.type !== "symbol" ||
-          !layer.layout?.["text-field"] ||
-          !["place", "water_name"].includes(layer["source-layer"] ?? "")
-        )
-          continue;
-        m.setLayoutProperty(layer.id, "text-field", [
-          "coalesce",
-          ["get", "name:de"],
-          ["get", "name"],
-        ]);
-        if (dark) m.setPaintProperty(layer.id, "text-color", "#c2c2c2");
-      }
-    });
-    m.on("click", (e) => {
-      setLat(e.lngLat.lat.toFixed(6));
-      setLon(e.lngLat.wrap().lng.toFixed(6));
-    });
-    m.on("movestart", () => {
-      fitted.current = false;
-    });
-    const current = points.find((pt) => pt.places.some((p) => p.id === focus));
+  const initialView = useEffectEvent((m: MapLibre) => {
+    const current = points.find((pt) => pt.places.some((p) => p.id === picked));
     if (current) m.jumpTo({ center: current.position, zoom: current.zoom });
     else fitOverview(m);
-    const removeMarkers = showMarkers(m, points, (members) =>
-      onMarkerClick(members),
-    );
+  });
+  const refitOverview = useEffectEvent(fitOverview);
+  const mountMap = useCallback(
+    (root: HTMLDivElement | null) => {
+      if (!root) return;
+      let m: MapLibre;
+      try {
+        m = new MapLibre({
+          container: root,
+          center: [0, 20],
+          zoom: 0,
+          trackResize: false,
+          style:
+            "https://tiles.openfreemap.org/styles/" +
+            (dark ? "dark" : "positron"),
+          attributionControl: false,
+        });
+      } catch {
+        setOffline(true);
+        setMap(null);
+        return;
+      }
+      setMap(m);
+      m.addControl(new NavigationControl({ showCompass: false }), "top-right");
+      m.addControl(
+        new AttributionControl({
+          compact: false,
+          customAttribution: "OpenFreeMap",
+        }),
+      );
+      m.on("error", () => {
+        if (!m.isStyleLoaded()) setOffline(true);
+      });
+      m.on("load", () => setOffline(false));
+      m.on("style.load", () => {
+        for (const layer of m.getStyle().layers) {
+          if (
+            layer.type !== "symbol" ||
+            !layer.layout?.["text-field"] ||
+            !["place", "water_name"].includes(layer["source-layer"] ?? "")
+          )
+            continue;
+          m.setLayoutProperty(layer.id, "text-field", [
+            "coalesce",
+            ["get", "name:de"],
+            ["get", "name"],
+          ]);
+          if (dark) m.setPaintProperty(layer.id, "text-color", "#c2c2c2");
+        }
+      });
+      m.on("movestart", () => {
+        fitted.current = false;
+      });
+      return () => {
+        m.remove();
+      };
+    },
+    [dark],
+  );
+  useEffect(() => {
+    if (!map) return;
+    initialView(map);
     const observer = new ResizeObserver(() => {
       // Keep the overview in frame, but preserve a manually chosen view.
       const refit = fitted.current;
-      m.resize();
-      if (refit) fitOverview(m);
+      map.resize();
+      if (refit) refitOverview(map);
     });
-    observer.observe(root.current);
-    return () => {
-      observer.disconnect();
-      removeMarkers();
-      m.remove();
-      map.current = null;
-    };
-  }, [dark, points, focus, fitOverview]);
+    observer.observe(map.getContainer());
+    return () => observer.disconnect();
+  }, [map]);
   useEffect(() => {
-    if (!map.current || !selected || !valid) return;
-    if (selected.lat === parse(lat) && selected.lon === parse(lon)) return;
-    const marker = new Marker({ color: "#c14900" })
-      .setLngLat([parse(lon), parse(lat)])
-      .addTo(map.current);
-    return () => {
-      marker.remove();
-    };
-  }, [lon, lat, valid, selected, dark]);
-  async function save(clear = false) {
-    if (!selected) return;
-    setConfirm(false);
-    try {
-      await request("locate", {
-        id: selected.id,
-        lat: clear ? null : parse(lat),
-        lon: clear ? null : parse(lon),
-      });
-      notify(
-        clear
-          ? "Position entfernt."
-          : "Position für " + number(selected.count) + " Stufen gespeichert.",
-      );
-      refresh();
-    } catch (e) {
-      notify(String(e), true);
-    }
-  }
+    if (map && !review)
+      return showMarkers(map, points, (members) => onMarkerClick(members));
+  }, [map, points, review]);
   return (
     <section className="mapPage">
-      <h1>Fundstellenkarte</h1>
-      <p>
-        {number(exactCount + approxCount)} von {number(meta.count)} Stufen auf
-        der Karte
-        {areas.length > 0 && (
-          <>
-            {" "}
-            · {number(areas.length)}{" "}
-            {areas.length === 1 ? "Fundgebiet" : "Fundgebiete"}
-          </>
-        )}
-        {exactCount > 0 && <> · {number(exactCount)} genau verortet</>}
-      </p>
-      <MessageBar intent={offline ? "warning" : "info"}>
-        <MessageBarBody>
-          {offline
-            ? "Kartenhintergrund nicht verfügbar. Koordinaten lassen sich weiterhin von Hand eintragen."
-            : selected
-              ? "Klicke auf die Karte oder trage die Koordinaten für den ausgewählten Fundort ein."
+      {!review && (
+        <>
+          <div className="mapHeading">
+            <div>
+              <h1>Fundstellenkarte</h1>
+              <p>
+                {number(exactCount + approxCount)} von {number(meta.count)}{" "}
+                Stufen auf der Karte
+                {areas.length > 0 && (
+                  <>
+                    {" "}
+                    · {number(areas.length)}{" "}
+                    {areas.length === 1 ? "Fundgebiet" : "Fundgebiete"}
+                  </>
+                )}
+                {exactCount > 0 && (
+                  <> · {number(exactCount)} mit gespeicherter Position</>
+                )}
+              </p>
+            </div>
+            <div className="tools">
+              {meta.undoLocations > 0 && (
+                <Button
+                  appearance="subtle"
+                  disabled={editing || !!undo}
+                  icon={<ArrowUndo20Regular />}
+                  onClick={() => setUndo("confirm")}
+                >
+                  Letzte Übernahme rückgängig
+                </Button>
+              )}
+              {locationSuggestions && canScan && (
+                <Button
+                  icon={<GlobeSearch20Regular />}
+                  disabled={editing || !!undo}
+                  onClick={startReview}
+                >
+                  Fundorte automatisch erkennen
+                </Button>
+              )}
+            </div>
+          </div>
+          {undo === "confirm" && (
+            <Confirm
+              title="Letzte Übernahme rückgängig machen?"
+              text={
+                "Entfernt " +
+                number(meta.undoLocations) +
+                (meta.undoLocations === 1
+                  ? " übernommene Position."
+                  : " übernommene Positionen.") +
+                " Von Hand bearbeitete Positionen bleiben erhalten."
+              }
+              action="Rückgängig machen"
+              accept={undoLast}
+              cancel={() => setUndo(undefined)}
+            />
+          )}
+        </>
+      )}
+      {!review && (offline || !selected) && (
+        <MessageBar intent={offline ? "warning" : "info"}>
+          <MessageBarBody>
+            {offline
+              ? "Kartenhintergrund nicht verfügbar. Koordinaten lassen sich weiterhin von Hand eintragen."
               : approxCount
                 ? "Die Zahlen zeigen die Anzahl der Stufen. Blau markiert ungefähre Gebiete oder Länder, Grün gespeicherte Fundorte."
                 : exactCount
                   ? "Wähle einen Punkt, um die zugehörigen Fundorte zu sehen."
                   : "Wähle rechts einen Fundort, um seine Position einzutragen."}
-        </MessageBarBody>
-        {overview && (
-          <MessageBarActions>
-            <Button size="small" onClick={() => showPlaces([])}>
-              Fundorte verorten
-            </Button>
-          </MessageBarActions>
-        )}
-      </MessageBar>
-      <div className="mapLayout">
-        <div className="map" ref={root} />
-        <div className="mapList">
-          {group === null && countries.size > 0 && (
-            <TabList
-              aria-label="Ansicht"
-              selectedValue={byCountry ? "countries" : "areas"}
-              onTabSelect={(_, data) => {
-                setByCountry(data.value === "countries");
-                setQ("");
-                more(60);
-              }}
-            >
-              <Tab value="areas">
-                {areas.length ? "Fundgebiete" : "Fundorte"}
-              </Tab>
-              <Tab value="countries">Länder</Tab>
-            </TabList>
-          )}
-          {group !== null &&
-            (areas.length > 0 || countries.size > 0 || !!group.length) && (
-              <div>
-                <Button
-                  size="small"
-                  appearance="subtle"
-                  icon={<ArrowLeft16Regular />}
-                  onClick={() => showPlaces(null)}
-                >
-                  {areas.length ? "Alle Fundgebiete" : "Alle Fundorte"}
-                </Button>
-              </div>
-            )}
-          {selected && (
-            <article className="position">
-              <strong>{selected.name}</strong>
-              <div className="coord">
-                <Field label="Breitengrad">
-                  <Input
-                    value={lat}
-                    onChange={(_, d) => setLat(d.value)}
-                    placeholder="−90 … 90"
-                  />
-                </Field>
-                <Field label="Längengrad">
-                  <Input
-                    value={lon}
-                    onChange={(_, d) => setLon(d.value)}
-                    placeholder="−180 … 180"
-                  />
-                </Field>
-              </div>
-              <div className="tools">
-                <Button
-                  size="small"
-                  appearance="primary"
-                  disabled={!valid}
-                  onClick={() => save()}
-                >
-                  Position speichern
-                </Button>
-                {selected.lat != null && (
-                  <Button size="small" onClick={() => setConfirm(true)}>
-                    Entfernen
-                  </Button>
-                )}
-              </div>
-              <Button size="small" onClick={() => related(selected)}>
-                Fundort · {number(selected.count)}{" "}
-                {selected.count === 1 ? "Stufe" : "Stufen"} anzeigen
+          </MessageBarBody>
+          {overview && (
+            <MessageBarActions>
+              <Button size="small" onClick={() => showPlaces([])}>
+                Fundorte verorten
               </Button>
-            </article>
+            </MessageBarActions>
           )}
-          {country && (
-            <Button
-              className="countryAction"
-              onClick={() => related(country.name)}
-            >
-              {country.name} · {number(country.count)}{" "}
-              {country.count === 1 ? "Stufe" : "Stufen"} anzeigen
-            </Button>
-          )}
-          {byCountry ? (
-            <>
-              <SearchBox
-                aria-label="Länder durchsuchen"
-                placeholder="Land suchen"
-                value={q}
-                onChange={(_, d) => setQ(d.value)}
-              />
-              <div className="places scroll" key={q}>
-                <div className="areaRow areaHead">
-                  <span>Land</span>
-                  <span>Fundorte</span>
-                  <span>Stufen</span>
-                </div>
-                {countryRows.map((row) => (
-                  <button
-                    key={row.name}
-                    className="plain areaRow"
-                    onClick={() => related(row.name, q)}
-                    aria-label={
-                      row.name +
-                      " · " +
-                      number(row.count) +
-                      (row.count === 1 ? " Stufe anzeigen" : " Stufen anzeigen")
-                    }
-                  >
-                    <span>{row.name}</span>
-                    <span>{number(row.places)}</span>
-                    <strong>{number(row.count)}</strong>
-                  </button>
-                ))}
-                {!countryRows.length && <p>Kein Land gefunden.</p>}
-              </div>
-            </>
-          ) : (
-            <>
-              {(group !== null || query || !countries.size) && (
-                <h2>
-                  {overview && !query
-                    ? "Fundgebiete"
-                    : group?.length === 1
-                      ? group[0].name
-                      : "Fundorte"}
-                </h2>
-              )}
-              {group?.length ? (
-                <div className="areaSummary">
-                  {number(subset.length)}{" "}
-                  {subset.length === 1 ? "Fundort" : "Fundorte"} ·{" "}
-                  {number(group.reduce((sum, p) => sum + p.count, 0))} Stufen
-                </div>
-              ) : null}
-              <SearchBox
-                aria-label="Fundorte durchsuchen"
-                placeholder="Fundort suchen"
-                value={q}
-                onChange={(_, d) => {
-                  setQ(d.value);
+        </MessageBar>
+      )}
+      <div className={review ? "mapLayout reviewing" : "mapLayout"}>
+        <div
+          className="map"
+          data-placing={!!selected && !review}
+          ref={mountMap}
+        />
+        {review ? (
+          <LocationReview
+            places={review}
+            map={map}
+            offline={offline}
+            notify={notify}
+            close={closeReview}
+            mark={mark}
+            guard={guard}
+            refresh={refresh}
+            hasUndo={meta.undoLocations > 0}
+          />
+        ) : (
+          <div className="mapList" ref={list}>
+            {group === null && countries.size > 0 && (
+              <TabList
+                aria-label="Ansicht"
+                selectedValue={byCountry ? "countries" : "areas"}
+                onTabSelect={(_, data) => {
+                  setByCountry(data.value === "countries");
+                  setQ("");
                   more(60);
                 }}
-              />
-              {overview && !query ? (
-                <div className="places scroll">
+              >
+                <Tab value="areas">
+                  {areas.length ? "Fundgebiete" : "Fundorte"}
+                </Tab>
+                <Tab value="countries">Länder</Tab>
+              </TabList>
+            )}
+            {group !== null &&
+              (areas.length > 0 || countries.size > 0 || !!group.length) && (
+                <div>
+                  <Button
+                    size="small"
+                    appearance="subtle"
+                    icon={<ArrowLeft16Regular />}
+                    onClick={() => showPlaces(null)}
+                  >
+                    {areas.length ? "Alle Fundgebiete" : "Alle Fundorte"}
+                  </Button>
+                </div>
+              )}
+            {selected ? (
+              <article className="position" key={selected.id}>
+                <strong>{selected.name}</strong>
+                {atlas && <PlaceAtlas place={selected} notify={notify} />}
+                <PlacePosition
+                  place={selected}
+                  onEditing={setEditing}
+                  map={map}
+                  notify={notify}
+                  refresh={refresh}
+                />
+                <PlaceResults
+                  place={selected}
+                  country={country}
+                  related={related}
+                />
+              </article>
+            ) : (
+              country && (
+                <div>
+                  <PlaceResults country={country} related={related} />
+                </div>
+              )
+            )}
+            {byCountry ? (
+              <>
+                <SearchBox
+                  aria-label="Länder durchsuchen"
+                  placeholder="Land suchen"
+                  value={q}
+                  onChange={(_, d) => setQ(d.value)}
+                />
+                <div className="places scroll" key={q}>
                   <div className="areaRow areaHead">
-                    <span>Gebiet</span>
+                    <span>Land</span>
                     <span>Fundorte</span>
                     <span>Stufen</span>
                   </div>
-                  {areas.map((area) => (
+                  {countryRows.map((row) => (
                     <button
-                      key={area.name}
+                      key={row.name}
                       className="plain areaRow"
-                      onClick={() => openPin([area])}
-                    >
-                      <span>{area.name}</span>
-                      <span>{number(area.places.length)}</span>
-                      <strong>{number(area.count)}</strong>
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <div className="places scroll" key={q + ":" + group?.[0]?.name}>
-                  {matching.slice(0, limit).map((p) => (
-                    <button
-                      key={p.id}
-                      className={
-                        "plain place" + (p.id === picked ? " selected" : "")
+                      onClick={() => related(row.name, q)}
+                      aria-label={
+                        row.name +
+                        " · " +
+                        number(row.count) +
+                        (row.count === 1
+                          ? " Stufe anzeigen"
+                          : " Stufen anzeigen")
                       }
-                      onClick={() => {
-                        if (group === null) setGroup([]);
-                        pick(p);
-                      }}
                     >
-                      <span>
-                        {p.name}
-                        {p.lat !== null && <small>Verortet</small>}
-                      </span>
-                      <strong>{number(p.count)}</strong>
+                      <span>{row.name}</span>
+                      <span>{number(row.places)}</span>
+                      <strong>{number(row.count)}</strong>
                     </button>
                   ))}
-                  {!matching.length && <p>Kein Fundort gefunden.</p>}
-                  {matching.length > limit && (
-                    <Button onClick={() => more(limit + 100)}>
-                      Weitere anzeigen
-                    </Button>
-                  )}
+                  {!countryRows.length && <p>Kein Land gefunden.</p>}
                 </div>
-              )}
-            </>
-          )}
-        </div>
+              </>
+            ) : (
+              <>
+                {(group !== null || query || !countries.size) && (
+                  <h2>
+                    {overview && !query
+                      ? "Fundgebiete"
+                      : group?.length === 1
+                        ? group[0].name
+                        : "Fundorte"}
+                  </h2>
+                )}
+                {group?.length ? (
+                  <div className="areaSummary">
+                    {number(subset.length)}{" "}
+                    {subset.length === 1 ? "Fundort" : "Fundorte"} ·{" "}
+                    {number(group.reduce((sum, p) => sum + p.count, 0))} Stufen
+                  </div>
+                ) : null}
+                <SearchBox
+                  aria-label="Fundorte durchsuchen"
+                  placeholder="Fundort suchen"
+                  value={q}
+                  onChange={(_, d) => {
+                    setQ(d.value);
+                    more(60);
+                  }}
+                />
+                {overview && !query ? (
+                  <div className="places scroll">
+                    <div className="areaRow areaHead">
+                      <span>Gebiet</span>
+                      <span>Fundorte</span>
+                      <span>Stufen</span>
+                    </div>
+                    {areas.map((area) => (
+                      <button
+                        key={area.name}
+                        className="plain areaRow"
+                        onClick={() => openPin([area])}
+                      >
+                        <span>{area.name}</span>
+                        <span>{number(area.places.length)}</span>
+                        <strong>{number(area.count)}</strong>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div
+                    className="places scroll"
+                    key={q + ":" + group?.[0]?.name}
+                  >
+                    {matching.slice(0, limit).map((p) => (
+                      <button
+                        key={p.id}
+                        className={
+                          "plain place" + (p.id === picked ? " selected" : "")
+                        }
+                        onClick={() => {
+                          if (group === null) setGroup([]);
+                          pick(p);
+                        }}
+                      >
+                        <span>
+                          {p.name}
+                          {p.lat !== null && <small>Verortet</small>}
+                        </span>
+                        <strong>{number(p.count)}</strong>
+                      </button>
+                    ))}
+                    {!matching.length && <p>Kein Fundort gefunden.</p>}
+                    {matching.length > limit && (
+                      <Button onClick={() => more(limit + 100)}>
+                        Weitere anzeigen
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
       </div>
-      {confirm && (
-        <Confirm
-          title="Position entfernen?"
-          text="Die Fundortangabe bleibt für alle zugehörigen Stufen erhalten."
-          action="Position entfernen"
-          accept={() => save(true)}
-          cancel={() => setConfirm(false)}
-        />
-      )}
     </section>
   );
 }

@@ -1,5 +1,11 @@
 import { useState } from "react";
-import { Button, RadioGroup, Radio, Switch } from "@fluentui/react-components";
+import {
+  Button,
+  RadioGroup,
+  Radio,
+  Spinner,
+  Switch,
+} from "@fluentui/react-components";
 import {
   Save20Regular,
   History20Regular,
@@ -10,7 +16,7 @@ import {
   BookOpen20Regular,
 } from "@fluentui/react-icons";
 import { type Meta, type Prefs, type Notice, number, request } from "./api";
-import { Confirm, exportCsv } from "./shared";
+import { Confirm, exportXlsx } from "./shared";
 type Props = {
   meta: Meta;
   prefs: Prefs;
@@ -32,26 +38,27 @@ export default function Settings({
   indexPhotos,
 }: Props) {
   const [confirm, set] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<string>();
+  const busy = !!pending;
   async function showHidden(show: boolean) {
-    setBusy(true);
+    setPending("showHidden");
     try {
       await request("showHidden", { show });
       refresh(false);
     } catch (e) {
       notify(String(e), true);
     } finally {
-      setBusy(false);
+      setPending(undefined);
     }
   }
   async function run(
     action: "backup" | "restore" | "export" | "chooseFolder" | "saveUnassigned",
   ) {
     set(false);
-    setBusy(true);
+    setPending(action);
     try {
       if (action === "export") {
-        await exportCsv(
+        await exportXlsx(
           await request<number[]>("find", { filter: {} }),
           notify,
         );
@@ -66,13 +73,13 @@ export default function Settings({
           {
             backup: "Sicherung gespeichert in ",
             restore: "Wiederhergestellt. Vorherige Sammlung gesichert in ",
-            saveUnassigned: "Liste gespeichert in ",
+            saveUnassigned: "Excel-Liste gespeichert in ",
           }[action] + path,
         );
     } catch (e) {
       notify(String(e), true);
     } finally {
-      setBusy(false);
+      setPending(undefined);
     }
   }
   return (
@@ -107,6 +114,49 @@ export default function Settings({
               ))}
             </RadioGroup>
             <p>Strg und Plus oder Minus ändern die Schriftgröße jederzeit.</p>
+          </article>
+          <article>
+            <h2>Nachschlagen</h2>
+            <div className="referenceSetting">
+              <Switch
+                label="Kenndaten anzeigen"
+                aria-describedby="facts-hint"
+                checked={prefs.mineralFacts}
+                onChange={(_, d) =>
+                  setPrefs({ ...prefs, mineralFacts: d.checked })
+                }
+              />
+              <p id="facts-hint">
+                Formel, Kristallsystem und Mohs-Härte aus Wikidata stehen in den
+                Stufendetails offline zur Verfügung.
+              </p>
+            </div>
+            <div className="referenceSetting">
+              <Switch
+                label="Links zum Mineralienatlas anzeigen"
+                aria-describedby="atlas-hint"
+                checked={prefs.atlas}
+                onChange={(_, d) => setPrefs({ ...prefs, atlas: d.checked })}
+              />
+              <p id="atlas-hint">
+                Erst beim Öffnen im Standardbrowser erhält mineralienatlas.de
+                den Mineralnamen oder den gespeicherten Fundort-Link.
+              </p>
+            </div>
+            <div className="referenceSetting">
+              <Switch
+                label="Fundorterkennung auf der Karte anbieten"
+                aria-describedby="locations-hint"
+                checked={prefs.locationSuggestions}
+                onChange={(_, d) =>
+                  setPrefs({ ...prefs, locationSuggestions: d.checked })
+                }
+              />
+              <p id="locations-hint">
+                Der Abgleich mit Wikidata, GeoNames und OpenStreetMap läuft
+                lokal auf Wunsch. Gespeicherte Positionen bleiben erhalten.
+              </p>
+            </div>
           </article>
           <article>
             <h2>Währung</h2>
@@ -171,8 +221,18 @@ export default function Settings({
                 Fotos zuordnen
               </Button>
               {meta.unassigned > 0 && (
-                <Button disabled={busy} onClick={() => run("saveUnassigned")}>
-                  Liste der {number(meta.unassigned)} offenen Fotos speichern …
+                <Button
+                  disabled={busy}
+                  icon={
+                    pending === "saveUnassigned" ? (
+                      <Spinner size="tiny" />
+                    ) : (
+                      <ArrowExportLtr20Regular />
+                    )
+                  }
+                  onClick={() => run("saveUnassigned")}
+                >
+                  Offene Fotos als Excel-Liste … ({number(meta.unassigned)})
                 </Button>
               )}
             </div>
@@ -214,10 +274,18 @@ export default function Settings({
             ) : (
               <Button
                 disabled={busy}
-                icon={<ArrowExportLtr20Regular />}
+                icon={
+                  pending === "export" ? (
+                    <Spinner size="tiny" />
+                  ) : (
+                    <ArrowExportLtr20Regular />
+                  )
+                }
                 onClick={() => run("export")}
               >
-                Alles als CSV exportieren …
+                {pending === "export"
+                  ? "Excel-Datei wird erstellt …"
+                  : "Sammlung als Excel-Datei (.xlsx) exportieren …"}
               </Button>
             )}
           </article>

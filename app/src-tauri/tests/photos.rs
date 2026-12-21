@@ -1,4 +1,5 @@
 use anyhow::Result;
+use calamine::{open_workbook, Data, Reader, Xlsx};
 use crystal_journey::{catalog::*, files, index, trash, Request, Store};
 use rusqlite::Connection;
 use serde_json::json;
@@ -69,16 +70,18 @@ fn favorites_are_first_and_hidden_images_follow_the_device_setting() -> Result<(
         find(
             &db,
             Filter {
-                has_photo: Some(false),
+                sort: "photo".into(),
                 ..Default::default()
             }
         )?,
-        vec![b]
+        vec![b, a]
     );
-    let csv = dir.path().join("list.csv");
-    files::export(&db, &csv, &[a, b])?;
-    let text = fs::read_to_string(csv)?;
-    assert!(text.contains("A.jpg") && !text.contains("B.jpg") && !text.contains("B second.jpg"));
+    let list = dir.path().join("list.xlsx");
+    files::export(&db, &list, &[a, b])?;
+    let mut book: Xlsx<_> = open_workbook(list)?;
+    let cells = book.worksheet_range("Mineralien")?;
+    assert_eq!(cells[(1, 12)], paths[0].as_str());
+    assert_eq!(cells[(2, 12)], Data::Empty);
     assert_eq!(index::index(&mut db, dir.path())?.0.kept, 3);
     store.execute(Request::ShowHidden { show: true })?;
     drop(store);

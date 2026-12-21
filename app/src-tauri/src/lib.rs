@@ -1,8 +1,10 @@
+mod atlas;
 pub mod catalog;
 mod countries;
 pub mod files;
 pub mod import;
 pub mod index;
+mod locations;
 pub mod suggestions;
 pub mod trash;
 
@@ -76,6 +78,23 @@ pub enum Request {
         lat: Option<f64>,
         lon: Option<f64>,
     },
+    ApplyLocations {
+        locations: Vec<locations::Location>,
+    },
+    UndoLocations,
+    OpenLocationSource {
+        url: String,
+    },
+    AtlasUrl {
+        id: i64,
+    },
+    SetAtlasUrl {
+        id: i64,
+        url: Option<String>,
+    },
+    OpenAtlas {
+        url: String,
+    },
     Unlink {
         id: i64,
     },
@@ -112,6 +131,21 @@ pub enum Request {
 
 const SHOW_HIDDEN: &str = "AusgeblendeteFotos.anzeigen";
 const ONBOARDING: &str = "Einrichtung.offen";
+
+fn choose_workbook(name: &str) -> Option<PathBuf> {
+    let path = rfd::FileDialog::new()
+        .add_filter("Excel-Arbeitsmappe", &["xlsx"])
+        .set_file_name(format!("{name}.xlsx"))
+        .save_file()?;
+    if path
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("xlsx"))
+    {
+        Some(path)
+    } else {
+        Some(path.with_added_extension("xlsx"))
+    }
+}
 
 impl Store {
     pub fn new(folder: PathBuf) -> Result<Self> {
@@ -235,6 +269,32 @@ impl Store {
                 );
                 Value::Null
             }
+            ApplyLocations { locations } => locations::apply(db, &locations)?,
+            UndoLocations => json!(locations::undo(db)?),
+            OpenLocationSource { url } => {
+                locations::open(&url)?;
+                Value::Null
+            }
+            AtlasUrl { id } => json!(db.query_row(
+                "SELECT atlas_url FROM place WHERE id=?",
+                [id],
+                |row| row.get::<_, Option<String>>(0),
+            )?),
+            SetAtlasUrl { id, url } => {
+                let url = url.as_deref().map(atlas::checked).transpose()?;
+                ensure!(
+                    db.execute(
+                        "UPDATE place SET atlas_url=? WHERE id=?",
+                        rusqlite::params![url, id]
+                    )? == 1,
+                    "Fundort nicht gefunden."
+                );
+                json!(url)
+            }
+            OpenAtlas { url } => {
+                atlas::open(&url)?;
+                Value::Null
+            }
             Unlink { id } => {
                 db.execute(
                     "DELETE FROM photo WHERE id=? AND specimen_id NOT IN (SELECT specimen_id FROM trash)",
@@ -294,11 +354,7 @@ impl Store {
                 json!(done)
             }
             SaveUnassigned => {
-                let Some(path) = dialog()
-                    .add_filter("CSV", &["csv"])
-                    .set_file_name("Fotos ohne Zuordnung.csv")
-                    .save_file()
-                else {
+                let Some(path) = choose_workbook("Fotos ohne Zuordnung") else {
                     return Ok(Value::Null);
                 };
                 files::unassigned(&path, &self.unassigned)?;
@@ -385,11 +441,7 @@ impl Store {
                 json!(safety)
             }
             Export { ids } => {
-                let Some(path) = dialog()
-                    .add_filter("CSV", &["csv"])
-                    .set_file_name("Mineralien.csv")
-                    .save_file()
-                else {
+                let Some(path) = choose_workbook("Mineralien") else {
                     return Ok(Value::Null);
                 };
                 files::export(db, &path, &ids)?;

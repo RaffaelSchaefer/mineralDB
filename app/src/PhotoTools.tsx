@@ -19,12 +19,10 @@ export function PhotoActions({
   photo,
   notify,
   refresh,
-  compact = false,
 }: {
   photo: Pick<Picture, "id" | "favorite" | "hidden">;
   notify: Notice;
   refresh: () => void;
-  compact?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   async function change(field: "favorite" | "hidden") {
@@ -50,7 +48,7 @@ export function PhotoActions({
     : "Als Favorit markieren";
   const visibilityLabel = photo.hidden ? "Foto einblenden" : "Foto ausblenden";
   return (
-    <div className={compact ? "photoActions compact" : "photoActions"}>
+    <div className="photoActions">
       <Button
         appearance="subtle"
         disabled={busy}
@@ -65,9 +63,7 @@ export function PhotoActions({
           )
         }
         onClick={() => change("favorite")}
-      >
-        {!compact && "Favorit"}
-      </Button>
+      />
       <Button
         appearance="subtle"
         disabled={busy}
@@ -75,9 +71,7 @@ export function PhotoActions({
         aria-label={visibilityLabel}
         icon={photo.hidden ? <Eye20Regular /> : <EyeOff20Regular />}
         onClick={() => change("hidden")}
-      >
-        {!compact && (photo.hidden ? "Einblenden" : "Ausblenden")}
-      </Button>
+      />
     </div>
   );
 }

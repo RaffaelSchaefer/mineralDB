@@ -12,7 +12,7 @@ import {
   Filter20Regular,
   Subtract16Regular,
 } from "@fluentui/react-icons";
-import { useQuery, type Filter, type Meta } from "./api";
+import { useQuery, type Meta } from "./api";
 import { highlight } from "./Highlight";
 import { matchTerms } from "./matches";
 import {
@@ -40,10 +40,9 @@ const missing = "Ohne Angabe";
 type Choice = { field: SearchField; value: string; name: string };
 type Editor = { field: SearchField; term: string; original?: Rule };
 type Props = {
-  search: Filter;
+  search: Search;
   meta: Meta;
   change: (next: Search) => void;
-  setHasPhoto: (hasPhoto: boolean | null) => void;
   reset: () => void;
 };
 
@@ -91,20 +90,14 @@ function matches(values: Choice[], term: string, limit: number) {
   return [...exact, ...prefix, ...rest].slice(0, limit);
 }
 
-export function SearchControls({
-  search,
-  meta,
-  change,
-  setHasPhoto,
-  reset,
-}: Props) {
+export function SearchControls({ search, meta, change, reset }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const editInput = useRef<HTMLInputElement>(null);
   const [suggest, setSuggest] = useState(false);
   const [editor, setEditor] = useState<Editor>();
   const open = !!editor || suggest;
-  const { q, rules, hasPhoto } = search;
+  const { q, rules } = search;
   const parsed = useMemo(() => parseSearch(q), [q]);
   const { values, places } = useMemo(() => options(meta), [meta]);
   const term = editor ? editor.term.trim() : parsed.value;
@@ -283,22 +276,6 @@ export function SearchControls({
             change({ q: d.value, rules });
           }}
         />
-        {!search.photos && (
-          <Select
-            aria-label="Hat Foto"
-            title="Nach verknüpften Fotos filtern"
-            value={hasPhoto === null ? "" : String(hasPhoto)}
-            onFocus={close}
-            onChange={(e) => {
-              const value = e.target.value;
-              setHasPhoto(value === "" ? null : value === "true");
-            }}
-          >
-            <option value="">Mit und ohne Foto</option>
-            <option value="true">Mit Foto</option>
-            <option value="false">Ohne Foto</option>
-          </Select>
-        )}
         <Button
           icon={<Filter20Regular />}
           aria-expanded={editing}
@@ -306,7 +283,7 @@ export function SearchControls({
         >
           Filter hinzufügen
         </Button>
-        {(rules.length > 0 || q.trim() || hasPhoto !== null) && (
+        {(rules.length > 0 || q.trim()) && (
           <Button
             appearance="subtle"
             onClick={() => {

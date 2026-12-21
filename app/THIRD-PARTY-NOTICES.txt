@@ -1,3 +1,57 @@
+Offline locality directories, extracted on 2026-12-21
+The directories contain selected public names, aliases, identifiers, coordinates
+and feature codes. Some names were transliterated and some regions assigned by
+point-in-polygon lookup. See scripts/gazetteer.md for the selection and format.
+
+Wikidata contributors, CC0 1.0 Public Domain Dedication
+https://www.wikidata.org/wiki/Wikidata:Licensing
+https://creativecommons.org/publicdomain/zero/1.0/
+
+GeoNames, Creative Commons Attribution 4.0
+https://www.geonames.org/export/
+https://creativecommons.org/licenses/by/4.0/
+
+© OpenStreetMap contributors. The regional quarry data in osm.json.gz
+is available under the Open Database License (ODbL) 1.0.
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+
+Natural Earth, public domain administrative boundaries
+https://www.naturalearthdata.com/
+
+Mineral names, aliases, formulae, crystal systems and Mohs hardness
+Wikidata contributors, CC0 1.0 Public Domain Dedication
+https://www.wikidata.org/wiki/Wikidata:Licensing
+https://creativecommons.org/publicdomain/zero/1.0/
+The bundled snapshot includes its retrieval date. See scripts/minerals.mjs
+for the queries, transformations and exclusions. The standard Mohs values for
+calcite and apatite follow the U.S. National Park Service reference scale.
+https://www.nps.gov/articles/mohs-hardness-scale.htm
+
+rust_xlsxwriter
+https://github.com/jmcnamara/rust_xlsxwriter
+MIT License
+
+Copyright 2022-2026 John McNamara <jmcnamara@cpan.org>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
 Fluent UI System Icons
 Copyright (c) 2020 Microsoft Corporation
 https://github.com/microsoft/fluentui-system-icons
@@ -88,6 +142,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 app/node_modules/@tauri-apps/api/LICENSE-MIT
+tauri-plugin-opener/LICENSE_MIT
 
 MIT License
 

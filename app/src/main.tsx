@@ -77,7 +77,14 @@ const pages = [
   ["Einstellungen", Settings20Regular, Settings20Filled],
 ] as const;
 const appearance = window.matchMedia("(prefers-color-scheme: dark)");
-const defaultPrefs: Prefs = { theme: "light", size: 1, convert: true };
+const defaultPrefs: Prefs = {
+  theme: "light",
+  size: 1,
+  convert: true,
+  atlas: false,
+  mineralFacts: true,
+  locationSuggestions: true,
+};
 function getPrefs(): Prefs {
   try {
     return {
@@ -137,6 +144,8 @@ function App() {
   const { page, filter, focus, id, anchor } = history.current;
   const [version, revise] = useState(0);
   const refresh = () => revise((n) => n + 1);
+  const [revision, revalidate] = useState(0);
+  const refreshInPlace = () => revalidate((n) => n + 1);
   const [editing, edit] = useState(false);
   const [dirty, mark] = useState(false);
   const [pending, setPending] = useState<() => void>();
@@ -152,8 +161,14 @@ function App() {
     message({ text, intent: error ? "error" : "success" });
   const [update, offer] = useState<string | null>(null);
   const [updating, setUpdating] = useState(false);
-  const meta = useQuery<Meta>("meta", {}, version);
-  const detail = useQuery<Detail>("detail", id ? { id } : null, version);
+  const meta = useQuery<Meta>("meta", {}, version, 0, revision);
+  const detail = useQuery<Detail>(
+    "detail",
+    id ? { id } : null,
+    version,
+    0,
+    revision,
+  );
   useEffect(() => {
     localStorage.setItem("prefs", JSON.stringify(prefs));
     document.documentElement.style.colorScheme = dark ? "dark" : "light";
@@ -337,6 +352,7 @@ function App() {
     filter,
     version,
     !!m && !setup && (page === "Sammlung" || page === "Fotos"),
+    revision,
   );
   const ids = results.data;
   const position = id && ids ? ids.indexOf(id) : -1;
@@ -489,11 +505,12 @@ function App() {
     if (d)
       return (
         <Specimen
+          key={d.id}
           data={d}
           search={filter}
           parent={page}
           place={place}
-          convert={prefs.convert}
+          prefs={prefs}
           back={() => go(-1)}
           position={position}
           total={ids?.length ?? 0}
@@ -507,7 +524,7 @@ function App() {
           countryTotal={countries.get(d.country)}
           related={related}
           notify={notify}
-          refresh={refresh}
+          refresh={refreshInPlace}
         />
       );
     if (page === "Papierkorb")
@@ -536,11 +553,15 @@ function App() {
         <Suspense fallback={<Spinner label="Karte wird geladen …" />}>
           <MapPage
             meta={m}
+            atlas={prefs.atlas}
+            locationSuggestions={prefs.locationSuggestions}
+            mark={mark}
+            guard={guard}
             focus={focus}
             countries={countries}
             countryQuery={history.current.countryQuery}
             dark={dark}
-            refresh={refresh}
+            refresh={refreshInPlace}
             notify={notify}
             related={related}
           />
@@ -655,8 +676,16 @@ function App() {
       </main>
       {pending && (
         <Confirm
-          title="Änderungen verwerfen?"
-          text="Deine Eingaben wurden noch nicht gespeichert."
+          title={
+            page === "Fundstellenkarte"
+              ? "Auswahl verwerfen?"
+              : "Änderungen verwerfen?"
+          }
+          text={
+            page === "Fundstellenkarte"
+              ? "Die ausgewählten Positionen wurden noch nicht gespeichert."
+              : "Deine Eingaben wurden noch nicht gespeichert."
+          }
           action="Verwerfen"
           cancel={() => setPending(undefined)}
           accept={() => {
