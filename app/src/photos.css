@@ -2,7 +2,7 @@
   display: flex;
   gap: 4px;
 }
-.photoCard .photoActions.compact {
+.photoCard .fui-CardPreview .photoActions {
   position: absolute;
   width: auto;
   height: auto;
@@ -25,13 +25,13 @@
 }
 .thumb .photoMarks {
   position: absolute;
-  bottom: 0;
-  right: 0;
+  bottom: 2px;
+  right: 2px;
   display: flex;
   background: #111b;
   color: white;
   padding: 2px;
-  border-radius: 4px 0 0;
+  border-radius: 4px 0 3px;
 }
 button.plain.enlarge {
   display: grid;
@@ -159,5 +159,78 @@ button.plain.viewerBackdrop {
   flex-shrink: 0;
 }
 .photoBar {
-  margin-bottom: 10px;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-top: 12px;
+}
+.specimenPhotos {
+  min-width: 0;
+  container-type: inline-size;
+}
+.photoCaption {
+  flex: 1;
+  min-width: 0;
+}
+.photoCaption > span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+.photoCaption small {
+  font-variant-numeric: tabular-nums;
+}
+.photoCommands {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.photoCommands .photoActions {
+  gap: 2px;
+}
+.photoInfo {
+  width: min(390px, 85vw);
+}
+.photoInfo p {
+  margin: 6px 0 14px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.hero .enlarge {
+  position: relative;
+}
+.zoomHint {
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  background: var(--base);
+  color: var(--colorNeutralForeground1);
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--borderRadiusMedium);
+  box-shadow: var(--shadow4);
+  opacity: 0;
+}
+.enlarge:is(:hover, :focus-visible) .zoomHint {
+  opacity: 1;
+}
+@container (max-width: 29em) {
+  .photoBar {
+    gap: 6px;
+  }
+  .photoBar .addPhoto {
+    padding-inline: 5px;
+    min-width: 32px;
+  }
+  .photoBar .addPhoto .fui-Button__icon {
+    margin: 0;
+  }
+  .photoBar .addPhoto > span:not(.fui-Button__icon) {
+    display: none;
+  }
 }

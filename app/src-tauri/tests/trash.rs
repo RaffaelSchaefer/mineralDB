@@ -1,4 +1,5 @@
 use anyhow::Result;
+use calamine::{open_workbook, Reader, Xlsx};
 use crystal_journey::{catalog::*, files, index, suggestions, trash, Request, Store};
 use rusqlite::Connection;
 use serde_json::json;
@@ -71,9 +72,10 @@ fn trash_is_hidden_and_recovery_is_lossless() -> Result<()> {
         suggestions::suggestions(&db, suggestions::Field::Source, None, Default::default())?
             .is_empty()
     );
-    let csv = dir.path().join("export.csv");
-    files::export(&db, &csv, &[id])?;
-    assert!(!fs::read_to_string(csv)?.contains("Amethyst"));
+    let path = dir.path().join("export.xlsx");
+    files::export(&db, &path, &[id])?;
+    let mut book: Xlsx<_> = open_workbook(path)?;
+    assert_eq!(book.worksheet_range("Mineralien")?.height(), 1);
     let backup = dir.path().join("backup.sqlite");
     files::backup(&db, &backup)?;
     trash::recover(&db, id)?;

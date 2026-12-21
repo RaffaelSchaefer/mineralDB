@@ -460,8 +460,13 @@ details > summary {
   font-weight: 600;
 }
 details dl,
-.details .fui-Link {
+.placeResults {
   margin-top: 12px;
+}
+.placeChoices .fui-MenuItem__secondaryContent {
+  margin-inline-start: 20px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .hero,
 .thumb {
@@ -483,19 +488,32 @@ details dl,
   min-width: 0;
 }
 .thumbs {
-  margin: 16px 0 10px;
-  gap: 12px;
+  display: flex;
+  min-inline-size: 0;
+  border: 0;
+  padding: 0;
+  gap: 8px;
+  margin: 10px 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
 }
 button.plain.thumb {
-  width: 64px;
-  height: 64px;
-  border-radius: 4px;
+  flex: none;
+  width: 60px;
+  height: 60px;
+  padding: 2px;
+  border-radius: 7px;
   border: 2px solid transparent;
 }
-button.plain.thumb.active {
+button.plain.thumb:hover {
+  border-color: var(--colorNeutralStroke1Hover);
+}
+button.plain.thumb[aria-pressed="true"] {
   border-color: var(--accent);
 }
 .thumb img {
+  border-radius: 3px;
   object-fit: cover;
 }
 .thumb .empty {
@@ -550,10 +568,6 @@ button.plain.thumb.active {
 .mapPage {
   padding-bottom: 24px;
 }
-.mapPage > p {
-  color: var(--muted);
-  margin-top: -12px;
-}
 .mapLayout {
   flex: 1;
   min-height: 0;
@@ -593,29 +607,57 @@ button.plain.thumb.active {
 .position {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   background: var(--panel);
   align-items: flex-start;
+  flex: none;
+  padding: 14px;
 }
-.coord {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  width: 100%;
-  gap: 8px;
-}
-.coord > *,
-.coord .fui-Input,
-.coord input {
-  min-width: 0;
-  width: 100%;
-  max-width: 100%;
-}
-.coord .fui-Field {
-  grid-template-columns: minmax(0, 1fr);
-}
-.position strong {
+.position > strong {
   overflow-wrap: anywhere;
   max-width: 100%;
+  font-size: 1.07em;
+}
+.positionForm,
+.savedPosition {
+  width: 100%;
+  border-block: 1px solid var(--line);
+  padding-block: 12px;
+}
+.positionForm .fui-Field {
+  grid-template-columns: minmax(0, 1fr);
+}
+.positionForm .fui-Input,
+.positionForm input {
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.positionForm .tools {
+  margin-top: 10px;
+  gap: 4px;
+}
+.positionForm .removePosition {
+  margin-left: auto;
+  color: var(--colorStatusDangerForeground3);
+}
+.savedPosition {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.savedPosition > svg {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.savedPosition .fui-Button {
+  margin-left: auto;
+}
+.map[data-placing="true"]
+  .maplibregl-canvas-container:not(:active)
+  .maplibregl-canvas {
+  cursor: crosshair;
 }
 .pin {
   font: 650 12px var(--fontFamilyBase);
@@ -861,13 +903,4 @@ button.areaRow strong {
 .detailNav .tools {
   font-variant-numeric: tabular-nums;
   color: var(--muted);
-}
-
-.relatedLinks {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-}
-.mapList .countryAction {
-  flex-shrink: 0;
 }

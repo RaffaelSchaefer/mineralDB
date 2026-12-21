@@ -11,7 +11,7 @@ import {
 
 const list = {
   page: "Sammlung",
-  filter: { q: "quarz", sort: "photo", desc: true, hasPhoto: false },
+  filter: { q: "quarz", rules: [], sort: "photo", desc: true, photos: false },
   scroll: 900,
   focus: null,
 };

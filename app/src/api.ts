@@ -9,8 +9,11 @@ export interface Place {
   count: number;
   lat: number | null;
   lon: number | null;
+  locationSource?: string;
+  locationKind?: "mine" | "locality" | "review";
 }
 export interface Meta {
+  undoLocations: number;
   showHidden: boolean;
   count: number;
   onboarding: boolean;
@@ -62,7 +65,6 @@ export type Filter = {
   sort: string;
   desc: boolean;
   photos: boolean;
-  hasPhoto: boolean | null;
 };
 export const initial: Filter = {
   q: "",
@@ -70,7 +72,6 @@ export const initial: Filter = {
   sort: "code",
   desc: false,
   photos: false,
-  hasPhoto: null,
 };
 export type Page =
   | "Sammlung"
@@ -82,6 +83,9 @@ export type Prefs = {
   theme: "light" | "dark" | "system";
   size: number;
   convert: boolean;
+  atlas: boolean;
+  mineralFacts: boolean;
+  locationSuggestions: boolean;
 };
 export type Notice = (text: string, error?: boolean) => void;
 
@@ -113,6 +117,8 @@ export function useQuery<T>(
   params: object | null,
   version = 0,
   delay = 0,
+  // Nach Änderungen am offenen Foto oder Fundort die Ansicht beim Nachladen behalten.
+  revalidate = 0,
 ) {
   const key = JSON.stringify(params);
   const [result, set] = useState<{
@@ -139,7 +145,7 @@ export function useQuery<T>(
       live = false;
       clearTimeout(timer);
     };
-  }, [key, action, version, delay]);
+  }, [key, action, version, delay, revalidate]);
   return result?.key === key && result.version === version
     ? result
     : { data: undefined, error: undefined };

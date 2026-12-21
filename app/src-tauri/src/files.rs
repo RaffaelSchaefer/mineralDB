@@ -1,6 +1,7 @@
-use anyhow::{bail, ensure, Context, Result};
+use anyhow::{anyhow, bail, ensure, Context, Result};
 use rusqlite::{Connection, OpenFlags};
-use std::io::{Cursor, Write};
+use rust_xlsxwriter::{Format, FormatAlign, IgnoreError, Workbook, Worksheet, XlsxError};
+use std::io::Cursor;
 use std::path::{Path, PathBuf};
 use tempfile::NamedTempFile;
 
@@ -26,7 +27,7 @@ pub fn restore(db: &mut Connection, path: &Path, folder: &Path) -> Result<PathBu
     source.execute_batch("PRAGMA trusted_schema=OFF;BEGIN")?;
     let version: i64 = source.query_row("PRAGMA user_version", [], |row| row.get(0))?;
     ensure!(
-        (1..=4).contains(&version)
+        (1..=crate::catalog::SCHEMA_VERSION).contains(&version)
             && source.query_row("PRAGMA integrity_check", [], |r| r.get::<_, String>(0))? == "ok",
         "Keine gültige Sicherung für Crystal journey."
     );
@@ -40,6 +41,12 @@ pub fn restore(db: &mut Connection, path: &Path, folder: &Path) -> Result<PathBu
     }
     if version >= 4 {
         expected.execute_batch(include_str!("photo_settings.sql"))?;
+    }
+    if version >= 5 {
+        expected.execute_batch(include_str!("atlas.sql"))?;
+    }
+    if version >= 6 {
+        expected.execute_batch(include_str!("locations.sql"))?;
     }
     let mut current = expected
         .prepare("SELECT name,sql FROM sqlite_schema WHERE sql IS NOT NULL ORDER BY name")?;
@@ -71,67 +78,134 @@ pub fn stamp() -> u128 {
         .as_millis()
 }
 
-/// Tabellenprogramme rechnen Felder aus, die wie eine Formel beginnen.
-fn plain(mut field: String) -> String {
-    if field.trim_start().starts_with(['=', '+', '-', '@']) {
-        field.insert(0, '\'');
+/// Schreibt die Arbeitsmappe zeilenweise. Auch bei einer ganzen Sammlung
+/// bleibt der Speicherbedarf gering und erst die fertige Datei wird sichtbar.
+fn workbook(
+    path: &Path,
+    name: &str,
+    columns: &[(&str, u16)],
+    write_rows: impl FnOnce(&mut Worksheet, &[Format; 2]) -> Result<u32>,
+) -> Result<()> {
+    let mut file = new_file(path)?;
+    let mut book = Workbook::new();
+    let sheet = book.add_worksheet_with_constant_memory()?;
+    sheet
+        .set_name(name)?
+        .set_tab_color(0x0F6CBD)
+        .set_row_height(0, 25)?
+        .set_landscape()
+        .set_print_fit_to_pages(1, 0)
+        .set_repeat_rows(0, 0)?;
+    let header = Format::new()
+        .set_bold()
+        .set_font_color(0xFFFFFF)
+        .set_background_color(0x115EA3)
+        .set_align(FormatAlign::VerticalCenter);
+    for (col, &(label, width)) in columns.iter().enumerate() {
+        sheet
+            .set_column_width(col as u16, width)?
+            .write_string_with_format(0, col as u16, label, &header)?;
     }
-    field
+    let body = Format::new().set_align(FormatAlign::Top).set_text_wrap();
+    let formats = [body.clone().set_background_color(0xEFF6FC), body];
+    let last = write_rows(sheet, &formats).map_err(|error| match error.downcast_ref() {
+        Some(XlsxError::MaxStringLengthExceeded) => {
+            anyhow!("Ein Feld ist zu lang für Excel. Eine Zelle darf höchstens 32.767 Zeichen enthalten.")
+        }
+        Some(XlsxError::RowColumnLimitError) => {
+            anyhow!("Zu viele Zeilen für Excel. Bitte höchstens 1.048.575 Einträge auswählen.")
+        }
+        _ => error,
+    })?;
+    sheet.autofilter(0, 0, last, columns.len() as u16 - 1)?;
+    book.save_to_writer(&mut file)?;
+    file.persist_noclobber(path)?;
+    Ok(())
 }
 
 /// Liste der Fotos, die der Fotoindex keiner Stufe zuordnen konnte.
 pub fn unassigned(path: &Path, rows: &[crate::index::Unassigned]) -> Result<()> {
-    let mut file = new_file(path)?;
-    file.write_all(&[0xef, 0xbb, 0xbf])?;
-    let mut writer = csv::WriterBuilder::new()
-        .delimiter(b';')
-        .from_writer(&mut file);
-    writer.write_record(["Datei", "Grund", "Mögliche Stufen"])?;
-    for row in rows {
-        writer.write_record(row.clone().map(plain))?;
-    }
-    writer.flush()?;
-    drop(writer);
-    file.persist_noclobber(path)?;
-    Ok(())
+    let columns = [("Datei", 65), ("Grund", 30), ("Mögliche Stufen", 60)];
+    workbook(path, "Fotos ohne Zuordnung", &columns, |sheet, formats| {
+        sheet.set_freeze_panes(1, 0)?;
+        for (i, fields) in rows.iter().enumerate() {
+            let n = i as u32 + 1;
+            sheet.write_row_with_format(n, 0, fields, &formats[n as usize % 2])?;
+        }
+        Ok(rows.len() as u32)
+    })
 }
 
 pub fn export(db: &Connection, path: &Path, ids: &[i64]) -> Result<()> {
-    let mut file = new_file(path)?;
-    file.write_all(&[0xef, 0xbb, 0xbf])?;
-    let mut writer = csv::WriterBuilder::new()
-        .delimiter(b';')
-        .from_writer(&mut file);
-    writer.write_record([
-        "Nummer",
-        "Mineral",
-        "Fundort",
-        "Land",
-        "Ausbildung",
-        "Paragenese",
-        "Erwerb",
-        "Quelle",
-        "Jahr",
-        "Kauf-/Tauschpreis",
-        "Wert",
-        "Währung",
-        "Fotopfade",
-    ])?;
-    let mut stmt=db.prepare("SELECT code,mineral,coalesce(name,''),coalesce(country,''),form,companions,kind,source,year,price,
-        CASE WHEN cents IS NULL THEN '' ELSE replace(printf('%.2f',cents/100.0),'.',',') END,currency,
-        coalesce((SELECT group_concat(path,char(10)) FROM visible_photo WHERE specimen_id=s.id),'')
-        FROM json_each(?) j JOIN active_specimen s ON j.value=s.id LEFT JOIN resolved_place p ON s.place_id=p.id ORDER BY j.key")?;
-    let mut rows = stmt.query([serde_json::to_string(ids)?])?;
-    while let Some(row) = rows.next()? {
-        let fields = (0..13)
-            .map(|i| row.get(i).map(plain))
-            .collect::<rusqlite::Result<Vec<_>>>()?;
-        writer.write_record(fields)?;
-    }
-    writer.flush()?;
-    drop(writer);
-    file.persist_noclobber(path)?;
-    Ok(())
+    let columns = [
+        ("Nummer", 22),
+        ("Mineral", 23),
+        ("Fundort", 48),
+        ("Land", 20),
+        ("Ausbildung", 38),
+        ("Paragenese", 38),
+        ("Erwerb", 15),
+        ("Quelle", 30),
+        ("Jahr", 10),
+        ("Kauf-/Tauschpreis", 24),
+        ("Wert", 21),
+        ("Währung", 13),
+        ("Fotopfade", 65),
+    ];
+    workbook(path, "Mineralien", &columns, |sheet, formats| {
+        // Die Nummer bleibt auch rechts bei den Werten und Fotopfaden sichtbar.
+        sheet.set_freeze_panes(1, 1)?;
+        let years = formats.clone().map(|f| f.set_align(FormatAlign::Center));
+        let amounts = formats.clone().map(|f| {
+            f.set_num_format("#,##0.00")
+                .set_align(FormatAlign::Right)
+                .set_indent(1)
+        });
+        let mut stmt = db.prepare(
+            "SELECT code,mineral,coalesce(name,''),coalesce(country,''),form,companions,
+                    kind,source,year,price,cents,currency,
+                    coalesce((SELECT group_concat(path,char(10) ORDER BY favorite DESC,id)
+                              FROM visible_photo WHERE specimen_id=s.id),'')
+             FROM json_each(?) j JOIN active_specimen s ON j.value=s.id
+             LEFT JOIN resolved_place p ON s.place_id=p.id ORDER BY j.key",
+        )?;
+        let mut rows = stmt.query([serde_json::to_string(ids)?])?;
+        let mut n = 0;
+        while let Some(row) = rows.next()? {
+            n += 1;
+            let stripe = n as usize % 2;
+            let format = &formats[stripe];
+            let text = |col| row.get::<_, String>(col);
+            // Alle Freitexte, auch Nummern mit führenden Nullen und Eingaben
+            // wie „=1+2“, bleiben unverändert als Text in der Arbeitsmappe.
+            for col in (0..columns.len()).filter(|&i| i != 8 && i != 10) {
+                sheet.write_string_with_format(n, col as u16, text(col)?, format)?;
+            }
+            let year = text(8)?;
+            if let Ok(year @ 1000..=9999) = year.parse::<u16>() {
+                sheet.write_number_with_format(n, 8, year, &years[stripe])?;
+            } else {
+                sheet.write_string_with_format(n, 8, year, format)?;
+            }
+            match row.get::<_, Option<i64>>(10)? {
+                None => sheet.write_blank(n, 10, format)?,
+                // Excel speichert höchstens 15 signifikante Stellen als Zahl.
+                Some(cents) if cents >= 1_000_000_000_000_000 => sheet.write_string_with_format(
+                    n,
+                    10,
+                    format!("{},{:02}", cents / 100, cents % 100),
+                    format,
+                )?,
+                Some(cents) => {
+                    sheet.write_number_with_format(n, 10, cents as f64 / 100.0, &amounts[stripe])?
+                }
+            };
+        }
+        if n > 0 {
+            sheet.ignore_error_range(1, 0, n, 0, IgnoreError::NumberStoredAsText)?;
+        }
+        Ok(n)
+    })
 }
 
 pub fn image(path: &Path, thumb: bool) -> Result<Vec<u8>> {

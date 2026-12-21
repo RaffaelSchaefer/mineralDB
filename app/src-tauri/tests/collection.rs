@@ -1,4 +1,5 @@
 use anyhow::Result;
+use calamine::{open_workbook, Data, Reader, Xlsx};
 use crystal_journey::{catalog::*, files, import, Request, Store};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -172,10 +173,10 @@ fn old_search_index_is_rebuilt() -> Result<()> {
         |db: &rusqlite::Connection| db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0));
     let mut db = open(&live)?;
     assert_eq!(baryt(&db)?, [id]);
-    assert_eq!(version(&db)?, 4);
+    assert_eq!(version(&db)?, 6);
     files::restore(&mut db, &old, dir.path())?;
     assert_eq!(baryt(&db)?, [id]);
-    assert_eq!(version(&db)?, 4);
+    assert_eq!(version(&db)?, 6);
     Ok(())
 }
 
@@ -195,9 +196,70 @@ fn backup_export_and_restore() -> Result<()> {
     let safety = files::restore(&mut db, &backup, dir.path())?;
     assert_eq!(meta(&open(&safety)?)?["count"], 2);
     assert_eq!(meta(&db)?["count"], 1);
-    let csv = dir.path().join("export.csv");
-    files::export(&db, &csv, &[a])?;
-    assert!(std::fs::read_to_string(csv)?.contains("3,57;EUR"));
+    let path = dir.path().join("export.xlsx");
+    files::export(&db, &path, &[a])?;
+    assert!(files::export(&db, &path, &[]).is_err());
+    let mut book: Xlsx<_> = open_workbook(path)?;
+    let cells = book.worksheet_range("Mineralien")?;
+    assert_eq!(cells[(1, 10)], 3.57);
+    assert_eq!(cells[(1, 11)], "EUR");
+    Ok(())
+}
+
+#[test]
+fn xlsx_preserves_selection_order_and_literal_text() -> Result<()> {
+    let dir = tempdir()?;
+    let mut db = open(Path::new(":memory:"))?;
+    let mut large = specimen("A1");
+    large.cents = Some(9_007_199_254_740_991);
+    let a = save(&mut db, None, large, false, &[])?;
+    save(&mut db, None, specimen("A2"), false, &[])?;
+    let b = save(
+        &mut db,
+        None,
+        Fields {
+            mineral: "Hämatit".into(),
+            form: "Doppelspat & Quarz\n<5 mm".into(),
+            companions: "+Calcit".into(),
+            source: "=1+2".into(),
+            year: "2025".into(),
+            price: "4,20 €".into(),
+            cents: None,
+            ..specimen("0003")
+        },
+        false,
+        &[],
+    )?;
+    let path = dir.path().join("Auswahl.xlsx");
+    files::export(&db, &path, &[b, a])?;
+    let mut book: Xlsx<_> = open_workbook(path)?;
+    let cells = book.worksheet_range("Mineralien")?;
+    assert_eq!(cells.get_size(), (3, 13));
+    assert_eq!(cells[(0, 0)], "Nummer");
+    assert_eq!(cells[(0, 12)], "Fotopfade");
+    assert_eq!(cells[(1, 0)], "0003");
+    assert_eq!(cells[(1, 1)], "Hämatit");
+    assert_eq!(cells[(1, 3)], "Deutschland");
+    assert_eq!(cells[(1, 4)], "Doppelspat & Quarz\n<5 mm");
+    assert_eq!(cells[(1, 5)], "+Calcit");
+    assert_eq!(cells[(1, 7)], "=1+2");
+    assert_eq!(cells[(1, 8)], 2025.0);
+    assert_eq!(cells[(1, 9)], "4,20 €");
+    assert_eq!(cells[(1, 10)], Data::Empty);
+    assert_eq!(cells[(2, 0)], "A1");
+    assert_eq!(cells[(2, 10)], "90071992547409,91");
+    assert!(book.worksheet_formula("Mineralien")?.is_empty());
+    Ok(())
+}
+
+#[test]
+fn xlsx_exits_without_a_partial_file_if_excel_cannot_store_a_cell() -> Result<()> {
+    let dir = tempdir()?;
+    let path = dir.path().join("Liste.xlsx");
+    let long = ["a.jpg".into(), "Mehrdeutig".into(), "a".repeat(32_768)];
+    let error = files::unassigned(&path, &[long]).unwrap_err();
+    assert!(error.to_string().contains("32.767"));
+    assert_eq!(std::fs::read_dir(dir.path())?.count(), 0);
     Ok(())
 }
 
@@ -800,9 +862,17 @@ fn photo_index() -> Result<()> {
         open[2][2],
         "Fluorit, Grube Clara, Wolfach | Fluorit, Menzenschwand"
     );
-    let list = dir.path().join("offen.csv");
+    let list = dir.path().join("offen.xlsx");
     files::unassigned(&list, &open)?;
-    assert!(std::fs::read_to_string(list)?.contains("Mz-7 2021.jpg;Nummer mehrfach vergeben;"));
+    let mut book: Xlsx<_> = open_workbook(list)?;
+    let cells = book.worksheet_range("Fotos ohne Zuordnung")?;
+    assert_eq!(cells.get_size(), (4, 3));
+    assert_eq!(cells[(0, 2)], "Mögliche Stufen");
+    for (i, row) in open.iter().enumerate() {
+        for (j, field) in row.iter().enumerate() {
+            assert_eq!(cells[(i + 1, j)].to_string(), *field);
+        }
+    }
 
     // Ein zweiter Lauf lässt verknüpfte Fotos in Ruhe und entfernt nur, was es nicht mehr gibt.
     std::fs::remove_file(folder.join("Mz-1 2020 (C).JPG"))?;

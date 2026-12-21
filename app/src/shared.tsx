@@ -12,7 +12,7 @@ import {
   MoreHorizontal20Regular,
 } from "@fluentui/react-icons";
 import { invoke } from "@tauri-apps/api/core";
-import { amount, request, type Fields, type Notice } from "./api";
+import { amount, number, request, type Fields, type Notice } from "./api";
 import { highlight, type Highlights } from "./Highlight";
 
 export function Crumb({
@@ -174,10 +174,23 @@ export function Photo({
     let active = true,
       url = "";
     loadPhoto(id, thumb, () => active)
-      .then((bytes) => {
+      .then(async (bytes) => {
         if (!active) return;
-        url = URL.createObjectURL(new Blob([bytes], { type: "image/jpeg" }));
-        set(url);
+        // Beim schnellen Blättern kann die Stufe schon geschlossen sein,
+        // während WebKit die Bilddaten noch liest.
+        const image = new Image();
+        image.src = URL.createObjectURL(
+          new Blob([bytes], { type: "image/jpeg" }),
+        );
+        try {
+          await image.decode();
+          if (active) {
+            url = image.src;
+            set(url);
+          }
+        } finally {
+          if (!url) URL.revokeObjectURL(image.src);
+        }
       })
       .catch(() => {
         if (active) set("");
@@ -198,10 +211,16 @@ export function Photo({
     </div>
   );
 }
-export async function exportCsv(ids: number[], notify: Notice) {
+export async function exportXlsx(ids: number[], notify: Notice) {
   try {
     const file = await request<string | null>("export", { ids });
-    if (file) notify("CSV gespeichert in " + file);
+    if (file)
+      notify(
+        number(ids.length) +
+          (ids.length === 1 ? " Stufe" : " Stufen") +
+          " als Excel-Datei gespeichert in " +
+          file,
+      );
   } catch (e) {
     notify(String(e), true);
   }

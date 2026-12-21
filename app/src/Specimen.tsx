@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import {
   Button,
   Field,
@@ -7,7 +7,6 @@ import {
   Radio,
   Textarea,
   Badge,
-  Link,
   MessageBar,
   MessageBarBody,
 } from "@fluentui/react-components";
@@ -18,11 +17,7 @@ import {
   ChevronLeft20Regular,
   ChevronRight20Regular,
   Location20Regular,
-  ImageRegular,
-  Star16Filled,
-  EyeOff16Regular,
   Dismiss16Regular,
-  LinkDismiss20Regular,
   Warning16Regular,
 } from "@fluentui/react-icons";
 import {
@@ -36,21 +31,29 @@ import {
   type Meta,
   type Notice,
   type Place,
+  type Prefs,
 } from "./api";
-import { Acquisition, Confirm, Crumb, Facts, Photo } from "./shared";
-import { PhotoActions, PhotoViewer } from "./PhotoTools";
+import { Acquisition, Confirm, Crumb, Facts } from "./shared";
+import { AtlasLink, PlaceAtlas } from "./Atlas";
+import { mineralAtlasUrl } from "./minerals";
+import { SpecimenPhotos } from "./SpecimenPhotos";
+import { PlaceResults } from "./PlaceResults";
+import { coordinateLabel } from "./coordinates";
 import { SuggestedInput } from "./SuggestionField";
 import { measurementWarning } from "./measurements";
 import { conditions, type Search } from "./search";
 import { createHighlights } from "./Highlight";
 import type { Country } from "./countries";
+import "./reference.css";
+
+const MineralFacts = lazy(() => import("./MineralFacts"));
 
 type DetailProps = {
   data: Detail;
   search: Search;
   parent: string;
   place?: Place;
-  convert: boolean;
+  prefs: Prefs;
   back: () => void;
   position: number;
   total: number;
@@ -69,7 +72,7 @@ export function Specimen({
   parent,
   back,
   place,
-  convert,
+  prefs,
   position,
   total,
   step,
@@ -81,42 +84,29 @@ export function Specimen({
   notify,
   refresh,
 }: DetailProps) {
-  const [selected, select] = useState(0);
-  const [zoom, setZoom] = useState(false);
-  const [remove, setRemove] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const { fields: f, photos, original, id } = data;
-  const active = photos[selected] ?? photos[0];
+  const { fields: f, original } = data;
   const title = f.mineral || "Ohne Namen";
   const highlights = useMemo(
     () => createHighlights(conditions(search)),
     [search],
   );
   const mineral = highlights.field("mineral", f.mineral) || title;
+  const atlasUrl = prefs.atlas && mineralAtlasUrl(f.mineral);
   const code = highlights.field("code", f.code);
   const site = highlights.field("place", f.place, data.placeId);
   const country = highlights.field("country", data.country);
-  async function add() {
-    try {
-      const paths = await pickPhotos();
-      if (!paths.length) return;
-      await request("save", { id, fields: f, paths, confirmed: false });
-      select(photos.length);
-      refresh();
-    } catch (e) {
-      notify(String(e), true);
-    }
-  }
-  async function unlink() {
-    setRemove(false);
-    try {
-      await request("unlink", { id: active.id });
-      select(0);
-      refresh();
-    } catch (e) {
-      notify(String(e), true);
-    }
-  }
+  const lastComma = f.place.lastIndexOf(",");
+  const includesCountry =
+    !!data.country && f.place.slice(lastComma + 1).trim() === data.country;
+  const locality =
+    includesCountry && lastComma > 0
+      ? highlights.field(
+          "place",
+          f.place.slice(0, lastComma).trimEnd(),
+          data.placeId,
+        )
+      : site;
   return (
     <section className="sheet">
       <div className="detailNav">
@@ -160,8 +150,8 @@ export function Specimen({
       </div>
       <div className="sub">
         {site}
-        {site && country && " · "}
-        {country}
+        {site && country && !includesCountry && " · "}
+        {!includesCountry && country}
       </div>
       <div className="tools detailActions">
         <Button icon={<Edit20Regular />} onClick={edit}>
@@ -176,7 +166,11 @@ export function Specimen({
             {place.lat === null ? "Fundort verorten" : "Auf Karte zeigen"}
           </Button>
         )}
-        <Acquisition fields={f} highlights={highlights} convert={convert} />
+        <Acquisition
+          fields={f}
+          highlights={highlights}
+          convert={prefs.convert}
+        />
         <Button
           appearance="subtle"
           className="delete"
@@ -187,82 +181,20 @@ export function Specimen({
         </Button>
       </div>
       <div className="columns details">
-        <div>
-          <div className="hero">
-            {active ? (
-              <button
-                className="plain enlarge"
-                aria-label="Foto vergrößern"
-                title="Foto vergrößern"
-                onClick={() => setZoom(true)}
-              >
-                <Photo key={active.id} id={active.id} alt={title} />
-              </button>
-            ) : (
-              <div className="empty">
-                <ImageRegular />
-                <h2>Kein Foto sichtbar</h2>
-                {data.reference && (
-                  <p>
-                    Zu dieser Stufe gibt es einen Fotoverweis aus der Tabelle.
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
-          <div className="tools thumbs">
-            {photos.map((p, i) => (
-              <button
-                key={p.id}
-                title={p.path}
-                className={
-                  "plain thumb" + (p.id === active.id ? " active" : "")
-                }
-                aria-pressed={p.id === active.id}
-                onClick={() => {
-                  select(i);
-                  setZoom(true);
-                }}
-              >
-                <Photo id={p.id} thumb alt={safeName(p.path) ?? title} />
-                {(p.favorite || p.hidden) && (
-                  <span className="photoMarks">
-                    {p.favorite && (
-                      <Star16Filled className="starred" aria-label="Favorit" />
-                    )}
-                    {p.hidden && <EyeOff16Regular aria-label="Ausgeblendet" />}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
-          <div className="tools photoBar">
-            {active && (
-              <PhotoActions
-                key={active.id}
-                photo={active}
-                refresh={refresh}
-                notify={notify}
-              />
-            )}
-            <Button icon={<Add20Regular />} onClick={add}>
-              Foto hinzufügen
-            </Button>
-            {active && (
-              <Button
-                appearance="subtle"
-                title="Verknüpfung entfernen"
-                aria-label="Verknüpfung entfernen"
-                icon={<LinkDismiss20Regular />}
-                onClick={() => setRemove(true)}
-              />
-            )}
-          </div>
-          {active && <small className="path">{active.path}</small>}
-        </div>
+        <SpecimenPhotos
+          data={data}
+          title={title}
+          notify={notify}
+          refresh={refresh}
+        />
         <div className="stack">
           <article>
-            <h2>Beschreibung</h2>
+            <div className="detailHeading">
+              <h2>Beschreibung</h2>
+              {atlasUrl && (
+                <AtlasLink url={atlasUrl} subject={f.mineral} notify={notify} />
+              )}
+            </div>
             <Facts
               entries={{
                 Mineral: mineral,
@@ -272,31 +204,37 @@ export function Specimen({
               }}
             />
           </article>
+          {prefs.mineralFacts && (
+            <Suspense fallback={null}>
+              <MineralFacts name={f.mineral} />
+            </Suspense>
+          )}
           <article>
-            <h2>Fundort</h2>
+            <div className="detailHeading">
+              <h2>Fundort</h2>
+              {prefs.atlas && place && (
+                <PlaceAtlas place={place} notify={notify} />
+              )}
+            </div>
             <Facts
               entries={{
-                Fundstelle: site || "Unbekannt",
-                Land: country,
+                Fundstelle: locality || "Unbekannt",
+                Land: includesCountry && lastComma < 0 ? undefined : country,
                 Koordinaten:
-                  place?.lat != null
-                    ? place.lat.toFixed(5) + ", " + place.lon?.toFixed(5)
+                  place?.lat != null && place.lon != null
+                    ? coordinateLabel(place.lat, place.lon)
                     : undefined,
               }}
             />
-            <div className="relatedLinks">
-              {place && place.count > 1 && (
-                <Link onClick={() => related(place)}>
-                  Alle {number(place.count)} Stufen dieser Fundstelle
-                </Link>
-              )}
-              {countryTotal && (
-                <Link onClick={() => related(countryTotal.name)}>
-                  {countryTotal.name} · {number(countryTotal.count)}{" "}
-                  {countryTotal.count === 1 ? "Stufe" : "Stufen"} anzeigen
-                </Link>
-              )}
-            </div>
+            {place && (place.count > 1 || (countryTotal?.count ?? 0) > 1) && (
+              <div className="placeResults">
+                <PlaceResults
+                  place={place.count > 1 ? place : undefined}
+                  country={countryTotal}
+                  related={related}
+                />
+              </div>
+            )}
           </article>
           {original && (
             <article>
@@ -308,17 +246,6 @@ export function Specimen({
           )}
         </div>
       </div>
-      {zoom && active && (
-        <PhotoViewer
-          photos={photos}
-          initialId={active.id}
-          title={title}
-          close={(index) => {
-            select(index);
-            setZoom(false);
-          }}
-        />
-      )}
       {deleting && (
         <Confirm
           title="Stufe löschen?"
@@ -326,15 +253,6 @@ export function Specimen({
           action="In den Papierkorb"
           cancel={() => setDeleting(false)}
           accept={moveToTrash}
-        />
-      )}
-      {remove && (
-        <Confirm
-          title="Verknüpfung entfernen?"
-          text="Das Foto bleibt auf dem Rechner erhalten."
-          action="Verknüpfung entfernen"
-          cancel={() => setRemove(false)}
-          accept={unlink}
         />
       )}
     </section>
