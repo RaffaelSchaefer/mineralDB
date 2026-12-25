@@ -151,8 +151,22 @@ nav button[aria-current]::before {
   border-radius: 4px;
   background: var(--accent);
 }
-nav button:last-child {
+nav .feedbackLinks {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
   margin-top: auto;
+}
+nav .feedbackLinks button.plain {
+  height: auto;
+  min-height: 40px;
+  padding-right: 8px;
+}
+nav .feedbackLinks span svg {
+  position: absolute;
+  right: 10px;
+  top: 12px;
+  color: var(--colorNeutralForeground3);
 }
 .app.collapsed {
   --side: 60px;
@@ -747,6 +761,9 @@ button.areaRow strong {
 @media (max-width: 1300px) {
   .app:not(.collapsed) {
     --side: 210px;
+  }
+  .size2 nav .feedbackLinks span svg {
+    display: none;
   }
   .collection,
   .mapPage,

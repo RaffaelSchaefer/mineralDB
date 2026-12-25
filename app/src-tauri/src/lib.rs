@@ -1,6 +1,7 @@
 mod atlas;
 pub mod catalog;
 mod countries;
+mod feedback;
 pub mod files;
 pub mod import;
 pub mod index;
@@ -126,6 +127,9 @@ pub enum Request {
     },
     OpenAtlas {
         url: String,
+    },
+    OpenFeedback {
+        kind: feedback::Kind,
     },
     Unlink {
         id: i64,
@@ -329,6 +333,10 @@ impl Store {
             }
             OpenAtlas { url } => {
                 atlas::open(&url)?;
+                Value::Null
+            }
+            OpenFeedback { kind } => {
+                feedback::open(kind, lang)?;
                 Value::Null
             }
             Unlink { id } => {

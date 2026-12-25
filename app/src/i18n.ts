@@ -45,6 +45,10 @@ export function localizeError(message: string) {
 
 const nativeErrors = new Map([
   ["Datenbank nicht verfügbar.", "Database unavailable."],
+  [
+    "GitHub konnte nicht im Standardbrowser geöffnet werden.",
+    "Could not open GitHub in your default browser.",
+  ],
   ["Das Update hat nicht geklappt", "The update failed"],
   [
     "Der Dateiname ist schon vergeben. Bitte einen neuen Namen wählen.",

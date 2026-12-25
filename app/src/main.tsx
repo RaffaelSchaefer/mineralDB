@@ -31,9 +31,13 @@ import {
   Delete20Filled,
   Tag20Regular,
   Tag20Filled,
+  Bug20Regular,
+  Lightbulb20Regular,
+  Open16Regular,
   Settings20Regular,
   Settings20Filled,
   Dismiss16Regular,
+  type FluentIcon,
 } from "@fluentui/react-icons";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -76,14 +80,13 @@ import "./style.css";
 
 const LabelStudio = lazy(() => import("./labels/LabelStudio"));
 const MapPage = lazy(() => import("./MapPage"));
-const pages = [
+const pages: [Page, FluentIcon, FluentIcon][] = [
   ["Sammlung", Library20Regular, Library20Filled],
   ["Fotos", ImageMultiple20Regular, ImageMultiple20Filled],
   ["Fundstellenkarte", Map20Regular, Map20Filled],
   ["Etiketten", Tag20Regular, Tag20Filled],
   ["Papierkorb", Delete20Regular, Delete20Filled],
-  ["Einstellungen", Settings20Regular, Settings20Filled],
-] as const;
+];
 const appearance = window.matchMedia("(prefers-color-scheme: dark)");
 const initialPrefs = getPrefs();
 setLanguage(initialPrefs.language);
@@ -654,6 +657,52 @@ function App() {
       </>
     );
   }
+  function pageButton(name: Page, Regular: FluentIcon, Filled: FluentIcon) {
+    const label = pageTitle(name);
+    return (
+      <button
+        key={name}
+        data-tutorial={name}
+        title={label}
+        aria-label={label}
+        aria-current={page === name ? "page" : undefined}
+        className="plain nav"
+        onClick={() => navigate(name)}
+      >
+        {page === name ? <Filled /> : <Regular />}
+        <span>{label}</span>
+      </button>
+    );
+  }
+  const feedbackHint = t(
+    "Öffnet GitHub im Browser",
+    "Opens GitHub in your browser",
+  );
+  function feedbackButton(
+    kind: "bug" | "feature",
+    label: string,
+    Icon: FluentIcon,
+  ) {
+    return (
+      <button
+        className="plain nav"
+        title={label + " · " + feedbackHint}
+        aria-label={label}
+        aria-describedby="feedback-hint"
+        onClick={() =>
+          request("openFeedback", { kind }).catch((e) =>
+            notify(String(e), true),
+          )
+        }
+      >
+        <Icon />
+        <span>
+          {label}
+          <Open16Regular aria-hidden="true" />
+        </span>
+      </button>
+    );
+  }
   const theme = {
     ...(dark ? webDarkTheme : webLightTheme),
     fontFamilyBase: '"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif',
@@ -682,20 +731,23 @@ function App() {
           </button>
           {pages
             .filter(([name]) => pageEnabled(name, prefs))
-            .map(([name, Regular, Filled]) => (
-              <button
-                key={name}
-                data-tutorial={name}
-                title={pageTitle(name)}
-                aria-label={pageTitle(name)}
-                aria-current={page === name ? "page" : undefined}
-                className="plain nav"
-                onClick={() => navigate(name)}
-              >
-                {page === name ? <Filled /> : <Regular />}
-                <span>{pageTitle(name)}</span>
-              </button>
-            ))}
+            .map((item) => pageButton(...item))}
+          <div className="feedbackLinks">
+            <span id="feedback-hint" hidden>
+              {feedbackHint}
+            </span>
+            {feedbackButton(
+              "bug",
+              t("Fehler melden", "Report a bug"),
+              Bug20Regular,
+            )}
+            {feedbackButton(
+              "feature",
+              t("Funktionswunsch", "Request a feature"),
+              Lightbulb20Regular,
+            )}
+          </div>
+          {pageButton("Einstellungen", Settings20Regular, Settings20Filled)}
         </nav>
       )}
       <main className={standalone ? "standalone" : undefined}>
