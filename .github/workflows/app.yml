@@ -135,7 +135,7 @@ jobs:
       - name: Smoke test the signed AppImage
         if: runner.os == 'Linux'
         run: |
-          timeout 60s dbus-run-session -- xvfb-run -a bash scripts/test-appimage.sh \
+          timeout 60s xvfb-run -a dbus-run-session -- bash scripts/test-appimage.sh \
             src-tauri/target/${{ matrix.target }}/release/bundle/appimage/*.AppImage
 
       - uses: actions/upload-artifact@v4
