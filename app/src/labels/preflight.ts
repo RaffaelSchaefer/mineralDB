@@ -2,7 +2,6 @@ import { t, locale } from "../i18n.ts";
 import {
   arrange,
   drawLabel,
-  qrIssue,
   pt,
   type Box,
   type Mark,
@@ -75,7 +74,6 @@ export function smallMarks(labels: Drawing[]) {
 export function inspectLabel(
   label: Drawing,
   row: Pick<Specimen, "code" | "mineral">,
-  qr: boolean,
   metrics: Metrics,
   index: number,
   page: number,
@@ -88,8 +86,7 @@ export function inspectLabel(
         "Empty label. Show another field.",
       ),
     );
-  const problem = qr && qrIssue(row.code);
-  if (problem) reasons.push(problem);
+  if (label.qrProblem) reasons.push(label.qrProblem);
   const missing = new Set<string>();
   for (const mark of label.marks) {
     if (mark.kind !== "text") continue;
@@ -123,7 +120,6 @@ export async function inspectJob(
   progress: (n: number) => void,
 ): Promise<Prepared> {
   const layoutFor = labelLayouts(template);
-  const qr = template.design.items.some((i) => i.visible && i.field === "qr");
   function render(index: number, slot: Slot) {
     signal.throwIfAborted();
     const { template: sized, boxes } = layoutFor(slot);
@@ -141,7 +137,6 @@ export async function inspectJob(
       const issue = inspectLabel(
         render(index, slot),
         rows[index],
-        qr,
         metrics,
         index,
         page,

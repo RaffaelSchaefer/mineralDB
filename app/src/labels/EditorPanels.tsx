@@ -8,6 +8,7 @@ import {
   Delete20Regular,
   EyeOff20Regular,
   Image20Regular,
+  ChevronRight20Regular,
   QrCode20Regular,
   LineHorizontal120Regular,
   TextT20Regular,
@@ -31,11 +32,20 @@ import {
   type Specimen,
 } from "./design";
 import type { Sheet } from "./sheet";
+import {
+  GraphicControls,
+  QrControls,
+  type ImageInput,
+} from "./GraphicControls";
 
 function fieldName(field: Field) {
   return field === "companions"
     ? t("Paragenese separat", "Separate associated minerals")
     : fields[field]();
+}
+
+function fieldPriority(field: Field) {
+  return field === "logo" || field === "qr" ? 0 : 1;
 }
 
 function FieldIcon({ field }: { field: Field }) {
@@ -48,13 +58,18 @@ function FieldIcon({ field }: { field: Field }) {
 
 export function FieldList({
   entry,
+  showLabel,
   design,
   selection,
   select,
   patch,
   update,
-}: EditProps & { entry?: Specimen }) {
+}: EditProps & { entry?: Specimen; showLabel: () => void }) {
   const { items } = design;
+  const available = items
+    .map(({ field, visible, text }, i) => ({ field, visible, text, i }))
+    .filter(({ visible }) => !visible)
+    .sort((a, b) => fieldPriority(a.field) - fieldPriority(b.field));
   const active = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     active.current?.scrollIntoView({ block: "nearest" });
@@ -83,9 +98,13 @@ export function FieldList({
           const title = fieldName(field);
           const value = entry && fieldText(item, design, entry);
           const subtitle =
-            field === "rule" || field === "logo"
-              ? undefined
-              : value || t("Keine Angabe", "No value");
+            field === "logo"
+              ? design.logo
+                ? t("Eigenes Bild", "Custom image")
+                : t("Kristall", "Crystal")
+              : field === "rule"
+                ? undefined
+                : value || t("Keine Angabe", "No value");
           const hide = t(`${title} ausblenden`, `Hide ${title}`);
           return (
             <div
@@ -123,9 +142,13 @@ export function FieldList({
         })}
         <div className="moreFields">
           <h2>{t("Feld hinzufügen", "Add field")}</h2>
-          {items.map(({ visible, field, text }, i) => {
-            if (visible) return null;
-            const title = field === "text" && text ? text : fieldName(field);
+          {available.map(({ field, text, i }) => {
+            const title =
+              field === "logo"
+                ? t("Logo oder Bild", "Logo or image")
+                : field === "text" && text
+                  ? text
+                  : fieldName(field);
             return (
               <div className="layerItem" key={i}>
                 <button
@@ -157,6 +180,20 @@ export function FieldList({
           })}
         </div>
       </div>
+      <button
+        type="button"
+        className="plain labelAppearance"
+        aria-pressed={selection < 0}
+        onClick={showLabel}
+      >
+        {design.background ? (
+          <img src={design.background.image} alt="" />
+        ) : (
+          <Image20Regular />
+        )}
+        <span>{t("Hintergrund & Rahmen", "Background & border")}</span>
+        <ChevronRight20Regular />
+      </button>
     </aside>
   );
 }
@@ -164,15 +201,19 @@ export function FieldList({
 export function Inspector({
   box,
   sheet,
-  report,
+  entry,
+  loadImage,
+  loadingImage,
   ...edit
-}: EditProps & {
-  sheet: Sheet;
-  box?: Box;
-  report: (message: string) => void;
-}) {
+}: EditProps &
+  ImageInput & {
+    sheet: Sheet;
+    box?: Box;
+    entry?: Specimen;
+  }) {
   const { selection, design, select, update, patch } = edit;
   const item = design.items[selection];
+  const image = { design, patch, loadImage, loadingImage };
   const title = item ? fields[item.field]() : t("Etikett", "Label");
   const dismiss = t("Feldauswahl aufheben", "Deselect field");
   return (
@@ -197,7 +238,14 @@ export function Inspector({
         {item && box ? (
           <>
             <div className="labelGroup">
-              <FieldTools {...edit} sheet={sheet} report={report} />
+              {item.field === "logo" && (
+                <GraphicControls {...image} kind="logo" />
+              )}
+              {item.field === "qr" ? (
+                <QrControls {...edit} code={entry?.code} />
+              ) : (
+                <FieldTools {...edit} sheet={sheet} />
+              )}
             </div>
             <div className="labelGroup">
               <Position
@@ -268,6 +316,9 @@ export function Inspector({
         ) : (
           <>
             <DesignControls {...edit} />
+            <div className="labelGroup">
+              <GraphicControls {...image} kind="background" />
+            </div>
             {design.preset === "Sammlungsdose" && <BoxControls {...edit} />}
             <div className="labelGroup inspectorHint">
               <p>

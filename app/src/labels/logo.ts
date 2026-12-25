@@ -1,4 +1,10 @@
 import { t } from "../i18n.ts";
+
+export const imageAccept =
+  ".svg,.png,.jpg,.jpeg,.webp,.gif,image/svg+xml,image/png,image/jpeg,image/webp,image/gif";
+// Maximale Länge der eingebetteten PNG-Daten inklusive Base64 und Präfix.
+export const imageLimits = { logo: 512 * 1024, background: 1024 * 1024 };
+
 async function svgBlob(file: File) {
   if (file.size > 1024 * 1024)
     throw new Error(
@@ -19,8 +25,8 @@ async function svgBlob(file: File) {
   if (/<!ENTITY|<\?xml-stylesheet|@import/i.test(text))
     throw new Error(
       t(
-        "Exportiere das Logo als eigenständige SVG-Datei.",
-        "Export the logo as a standalone SVG file.",
+        "Exportiere die Grafik als eigenständige SVG-Datei.",
+        "Export the graphic as a standalone SVG file.",
       ),
     );
   const svg = new DOMParser().parseFromString(
@@ -35,7 +41,7 @@ async function svgBlob(file: File) {
       ),
     );
   if (
-    svg.querySelector("script, foreignObject, image") ||
+    svg.querySelector("script, foreignObject, image, feImage") ||
     Array.from(svg.querySelectorAll("use")).some(
       (use) => !use.href.baseVal.startsWith("#"),
     )
@@ -67,8 +73,8 @@ async function svgBlob(file: File) {
   if (!w || !h)
     throw new Error(
       t(
-        "Das SVG ist zu schmal oder zu flach für ein Logo.",
-        "The SVG is too narrow or too short to use as a logo.",
+        "Das SVG ist zu schmal oder zu flach.",
+        "The SVG is too narrow or too short.",
       ),
     );
   svg.setAttribute("width", String(w));
@@ -80,34 +86,41 @@ async function svgBlob(file: File) {
 }
 
 async function rasterBlob(file: File) {
-  if (file.size > 8 * 1024 * 1024)
+  if (file.size > 15 * 1024 * 1024)
     throw new Error(
       t(
-        "Das Bild darf höchstens 8 MB groß sein.",
-        "The image must be no larger than 8 MB.",
+        "Das Bild darf höchstens 15 MB groß sein.",
+        "The image must be no larger than 15 MB.",
       ),
     );
-  const bytes = new Uint8Array(await file.slice(0, 8).arrayBuffer());
-  const png =
-    /\.png$/iu.test(file.name) &&
-    [137, 80, 78, 71, 13, 10, 26, 10].every((n, i) => bytes[i] === n);
-  const jpg =
-    /\.jpe?g$/iu.test(file.name) &&
-    bytes[0] === 255 &&
-    bytes[1] === 216 &&
-    bytes[2] === 255;
-  if (!png && !jpg)
-    throw new Error(
-      t(
-        "Wähle ein Logo als SVG, PNG oder JPEG.",
-        "Choose an SVG, PNG or JPEG logo.",
-      ),
-    );
-  return new Blob([file], { type: png ? "image/png" : "image/jpeg" });
+  // Dateiname und Signatur prüfen, bevor der Browser das Bild lädt.
+  const bytes = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  const header = String.fromCharCode(...bytes);
+  if (/\.png$/iu.test(file.name) && header.startsWith("\x89PNG\r\n\x1a\n"))
+    return new Blob([file], { type: "image/png" });
+  if (/\.jpe?g$/iu.test(file.name) && header.startsWith("\xff\xd8\xff"))
+    return new Blob([file], { type: "image/jpeg" });
+  if (
+    /\.webp$/iu.test(file.name) &&
+    header.startsWith("RIFF") &&
+    /^WEBPVP8[ LX]/u.test(header.slice(8))
+  )
+    return new Blob([file], { type: "image/webp" });
+  if (/\.gif$/iu.test(file.name) && /^GIF8[79]a/u.test(header))
+    return new Blob([file], { type: "image/gif" });
+  throw new Error(
+    t(
+      "Wähle eine Bilddatei im Format SVG, PNG, JPEG, WebP oder GIF.",
+      "Choose an SVG, PNG, JPEG, WebP or GIF image.",
+    ),
+  );
 }
 
-// Nur das gerasterte Logo landet in der Vorlage, der Vorschau und im PDF.
-export async function readLogo(file: File): Promise<string> {
+// Nur das gerasterte Standbild landet in der Vorlage, der Vorschau und im PDF.
+export async function readLogo(
+  file: File,
+  kind: keyof typeof imageLimits = "logo",
+): Promise<string> {
   const blob = await (/\.svg$/iu.test(file.name)
     ? svgBlob(file)
     : rasterBlob(file));
@@ -122,16 +135,30 @@ export async function readLogo(file: File): Promise<string> {
       ),
     );
   const image = new Image();
-  image.src = URL.createObjectURL(blob);
+  const url = URL.createObjectURL(blob);
   try {
-    await image.decode().catch(() => {
+    // Abmessungen vor dem Zeichnen prüfen. Auch kleine Dateien können sehr
+    // große Pixelflächen enthalten.
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () =>
+        reject(
+          new Error(
+            t(
+              "Das Bild konnte nicht geladen werden.",
+              "The image could not be loaded.",
+            ),
+          ),
+        );
+      image.src = url;
+    });
+    if (image.naturalWidth * image.naturalHeight > 50_000_000)
       throw new Error(
         t(
-          "Das Logo konnte nicht als Bild geladen werden.",
-          "The logo could not be loaded as an image.",
+          "Verkleinere das Bild auf höchstens 50 Megapixel.",
+          "Resize the image to 50 megapixels or less.",
         ),
       );
-    });
     const scale = Math.min(
       1,
       1200 / Math.max(image.naturalWidth, image.naturalHeight),
@@ -139,30 +166,32 @@ export async function readLogo(file: File): Promise<string> {
     const w = image.naturalWidth * scale,
       h = image.naturalHeight * scale;
     // Bei großen Verläufen das Original in kleinerer Auflösung neu zeichnen.
-    for (const factor of [1, 0.75, 0.5, 0.375, 0.25]) {
+    for (const factor of [1, 0.75, 0.625, 0.5, 0.375, 0.25]) {
       canvas.width = Math.round(w * factor);
       canvas.height = Math.round(h * factor);
       if (!canvas.width || !canvas.height) break;
+      context.imageSmoothingQuality = "high";
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
       const png = canvas.toDataURL("image/png");
-      if (png.length > 512 * 1024) continue;
+      if (png.length > imageLimits[kind] || png === "data:,") continue;
       const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
       if (!pixels.data.some((value, i) => i % 4 === 3 && value > 0))
         throw new Error(
           t(
-            "Das Bild enthält kein sichtbares Logo.",
-            "The image does not contain a visible logo.",
+            "Das Bild ist vollständig transparent.",
+            "The image is fully transparent.",
           ),
         );
       return png;
     }
   } finally {
-    URL.revokeObjectURL(image.src);
+    URL.revokeObjectURL(url);
+    canvas.width = canvas.height = 0;
   }
   throw new Error(
     t(
-      "Das Logo braucht zu viel Speicherplatz. Verkleinere das Bild.",
-      "The logo takes up too much storage space. Reduce the image size.",
+      "Das Bild braucht zu viel Speicherplatz. Verkleinere das Bild.",
+      "The image takes up too much storage space. Reduce the image size.",
     ),
   );
 }

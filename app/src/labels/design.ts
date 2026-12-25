@@ -114,6 +114,9 @@ export type Design = {
   ink: string;
   paper: string;
   logo?: string;
+  logoOpacity?: number;
+  background?: { image: string; opacity: number; fit: "cover" | "contain" };
+  qrLink?: string;
 };
 export type Template = {
   design: Design;
@@ -545,6 +548,7 @@ function crystal(box: Box, color: string): Mark {
   };
 }
 
+export const maxQrBytes = 512;
 const encoder = new TextEncoder();
 export function qrIssue(code: string) {
   if (!code.trim())
@@ -552,19 +556,85 @@ export function qrIssue(code: string) {
       "QR-Code fehlt, weil die Stufe keine Nummer hat.",
       "No QR code because the specimen has no number.",
     );
-  if (encoder.encode(code).length > 512)
+  if (encoder.encode(code).length > maxQrBytes)
     return t(
       "Die Nummer ist zu lang. Der QR-Code entfällt.",
       "The number is too long. The QR code will be omitted.",
     );
 }
 
-function qrCode(box: Box, code: string): Mark[] {
-  const { size, data } = encode(code, { border: 4, ecc: "M" });
-  const side = Math.min(box.w, box.h);
-  const x = box.x + (box.w - side) / 2,
-    y = box.y + (box.h - side) / 2;
-  const scaleFactor = side / size;
+const qrNumber = /\{\s*(?:Nummer|Number)\s*\}/giu;
+const linkTooLong = () =>
+  t(
+    "Der Link ist zu lang für den QR-Code. Kürze die Adresse.",
+    "The link is too long for the QR code. Shorten the URL.",
+  );
+
+// Nur Pfad, Suchparameter und Fragment dürfen sich je Stufe ändern.
+export function qrLinkIssue(link: string) {
+  const template = link.trim();
+  if (!template)
+    return t("Gib einen Link für den QR-Code ein.", "Enter a QR code link.");
+  if (template.length > maxQrBytes) return linkTooLong();
+  const sample = template.replace(qrNumber, "1");
+  if (/[{}]/u.test(sample))
+    return t(
+      "Im Link ist nur der Platzhalter {Nummer} möglich.",
+      "Only the {Number} placeholder is supported in a link.",
+    );
+  const invalid = t(
+    "Gib eine gültige Adresse mit https:// oder http:// ein.",
+    "Enter a valid address starting with https:// or http://.",
+  );
+  if (
+    !/^https?:\/\/[^/?#@{}]+(?:[/?#]|$)/iu.test(template) ||
+    /[\s\\\p{Cc}\p{Cs}]/u.test(sample)
+  )
+    return invalid;
+  try {
+    new URL(sample);
+  } catch {
+    return invalid;
+  }
+  if (encoder.encode(sample).length > maxQrBytes) return linkTooLong();
+}
+
+export function qrContent(
+  code: string,
+  link?: string,
+): { value: string; issue?: string } {
+  if (link === undefined) {
+    const issue = qrIssue(code);
+    return issue ? { value: "", issue } : { value: code };
+  }
+  const issue = qrLinkIssue(link);
+  if (issue) return { value: "", issue };
+  if (!link.includes("{")) return { value: link.trim() };
+  if (!code.trim())
+    return {
+      value: "",
+      issue: t(
+        "QR-Code fehlt. Der Link benötigt eine Stufennummer.",
+        "No QR code. The link needs a specimen number.",
+      ),
+    };
+  if (code.length > maxQrBytes) return { value: "", issue: linkTooLong() };
+  const value = link.trim().replace(qrNumber, encodeURIComponent(code));
+  if (encoder.encode(value).length > maxQrBytes)
+    return { value: "", issue: linkTooLong() };
+  return { value };
+}
+
+// Bei einem festen Link teilen alle Etiketten den QR-Pfad, auch bei
+// unterschiedlichen Größen. Pro Design bleibt nur das letzte Muster erhalten.
+const patterns = new WeakMap<
+  Design,
+  { value: string; size: number; d: string }
+>();
+function qrPattern(design: Design, value: string) {
+  const cached = patterns.get(design);
+  if (cached?.value === value) return cached;
+  const { size, data } = encode(value, { border: 4, ecc: "M" });
   let d = "";
   data.forEach((row, j) => {
     for (let i = 0; i < size; i++) {
@@ -575,6 +645,17 @@ function qrCode(box: Box, code: string): Mark[] {
       d += `M${start} ${j}h${length}v1h-${length}Z`;
     }
   });
+  const pattern = { value, size, d };
+  patterns.set(design, pattern);
+  return pattern;
+}
+
+function qrCode(design: Design, box: Box, value: string): Mark[] {
+  const { size, d } = qrPattern(design, value);
+  const side = Math.min(box.w, box.h);
+  const x = box.x + (box.w - side) / 2,
+    y = box.y + (box.h - side) / 2;
+  const scaleFactor = side / size;
   return [
     {
       kind: "path",
@@ -592,7 +673,7 @@ function qrCode(box: Box, code: string): Mark[] {
 export function fieldText(item: Item, design: Design, row: Specimen) {
   const { field } = item;
   if (field === "logo" || field === "rule") return "";
-  if (field === "qr") return row.code;
+  if (field === "qr") return qrContent(row.code, design.qrLink).value;
   let value: string;
   if (field === "text") value = expandText(item.text, row);
   else if (field === "caption") value = item.text;
@@ -655,11 +736,13 @@ export function drawLabel(
   if (design.frame !== "none") frame(isBox ? 0.65 : 0.8, isBox ? 0.38 : 0.28);
   if (design.frame === "double") frame(isBox ? 1.2 : 1.35, 0.1);
   let decorationCount = marks.length;
+  let qrProblem: string | undefined;
   design.items.forEach((item, index) => {
     if (!item.visible) return;
     const box = physical(boxes[index], sheet);
     const { field, color } = item;
     if (field === "logo") {
+      if (design.logo && design.logoOpacity === 0) return;
       marks.push(design.logo ? { kind: "logo", box } : crystal(box, color));
     } else if (field === "rule") {
       decorationCount++;
@@ -673,7 +756,9 @@ export function drawLabel(
         stroke: Math.min(0.18 * factor, box.h),
       });
     } else if (field === "qr") {
-      if (!qrIssue(row.code)) marks.push(...qrCode(box, row.code));
+      const { value, issue } = qrContent(row.code, design.qrLink);
+      qrProblem = issue;
+      if (value) marks.push(...qrCode(design, box, value));
     } else {
       const value = fieldText(item, design, row);
       if (value)
@@ -689,7 +774,11 @@ export function drawLabel(
         );
     }
   });
-  return { marks, empty: marks.length === decorationCount };
+  const graphicOnly =
+    (design.background?.opacity ?? 0) > 0 &&
+    !design.items.some((item) => item.visible);
+  const empty = marks.length === decorationCount && !graphicOnly;
+  return { marks, empty, ...(qrProblem && { qrProblem }) };
 }
 
 // Schnittmarken reichen nie in das Nachbaretikett. Bei bündigen Etiketten

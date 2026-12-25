@@ -7,8 +7,10 @@ import {
   presets,
   presetName,
   isPresetName,
+  qrLinkIssue,
   type Template,
 } from "./design.ts";
+import { imageLimits } from "./logo.ts";
 import { orderSheet, validSheet } from "./order.ts";
 
 export type Draft = Template & { name?: string };
@@ -23,20 +25,25 @@ export type Library = {
 
 const color = (value: string) =>
   typeof value === "string" && /^#[a-f0-9]{6}$/iu.test(value);
-function validLogo(value: string) {
+const validOpacity = (alpha: number) =>
+  Number.isFinite(alpha) && alpha >= 0 && alpha <= 1;
+function validImage(value: string, limit: number) {
   if (
     typeof value !== "string" ||
-    value.length > 512 * 1024 ||
+    value.length > limit ||
     !/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]+=*$/u.test(value)
   )
     return false;
   try {
-    const bytes = Uint8Array.from(atob(value.slice(22)), (c) =>
+    // Nur den PNG-Kopf lesen. Große Bildbibliotheken nicht bei jedem Öffnen dekodieren.
+    const bytes = Uint8Array.from(atob(value.slice(22, 54)), (c) =>
       c.charCodeAt(0),
     );
     const data = new DataView(bytes.buffer);
-    return [data.getUint32(16), data.getUint32(20)].every(
-      (n) => n > 0 && n <= 1200,
+    return (
+      data.getUint32(8) === 13 &&
+      data.getUint32(12) === 0x49484452 &&
+      [data.getUint32(16), data.getUint32(20)].every((n) => n > 0 && n <= 1200)
     );
   } catch {
     return false;
@@ -56,7 +63,15 @@ function valid(value: unknown): value is Draft {
     ["none", "single", "double"].includes(design.frame) &&
     color(design.ink) &&
     color(design.paper) &&
-    (design.logo === undefined || validLogo(design.logo)) &&
+    (design.logo === undefined || validImage(design.logo, imageLimits.logo)) &&
+    (design.logoOpacity === undefined || validOpacity(design.logoOpacity)) &&
+    (design.background === undefined ||
+      (!!design.background &&
+        validImage(design.background.image, imageLimits.background) &&
+        validOpacity(design.background.opacity) &&
+        ["cover", "contain"].includes(design.background.fit))) &&
+    (design.qrLink === undefined ||
+      (typeof design.qrLink === "string" && !qrLinkIssue(design.qrLink))) &&
     Array.isArray(design.items) &&
     design.items.length > 0 &&
     design.items.length <= maxDesignItems &&

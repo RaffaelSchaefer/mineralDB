@@ -31,7 +31,6 @@ import {
 } from "./design";
 import { paperFormats, type Sheet } from "./sheet";
 import { formats, sameSize, type PaperSettings, type Size } from "./order";
-import { readLogo } from "./logo";
 
 export const mm = (n: number) =>
   Number.isFinite(n)
@@ -284,7 +283,7 @@ function Color({
 
 export type EditProps = {
   design: Design;
-  patch: (patch: Partial<Design>) => void;
+  patch: (patch: Partial<Design>, gesture?: symbol) => void;
   update: (index: number, patch: Partial<Item>) => void;
   selection: number;
   select: (index: number) => void;
@@ -469,10 +468,8 @@ export function FieldTools({
   selection,
   update,
   sheet,
-  report,
 }: EditProps & {
   sheet: Sheet;
-  report: (message: string) => void;
 }) {
   const aligns = [
     ["left", t("Linksbündig", "Align left"), TextAlignLeft20Regular],
@@ -620,46 +617,6 @@ export function FieldTools({
             />
           </div>
         </>
-      )}
-      {field === "logo" && (
-        <>
-          <label className="labelUpload">
-            {t("Logo laden …", "Load logo …")}
-            <input
-              type="file"
-              accept=".svg,.png,.jpg,.jpeg,image/svg+xml,image/png,image/jpeg"
-              aria-label={t(
-                "Logo als SVG, PNG oder JPEG laden",
-                "Load an SVG, PNG or JPEG logo",
-              )}
-              onChange={async (e) => {
-                const file = e.target.files?.[0];
-                e.target.value = "";
-                if (!file) return;
-                try {
-                  patch({ logo: await readLogo(file) });
-                } catch (error) {
-                  report(
-                    error instanceof Error ? error.message : String(error),
-                  );
-                }
-              }}
-            />
-          </label>
-          {design.logo && (
-            <Button
-              appearance="subtle"
-              onClick={() => patch({ logo: undefined })}
-            >
-              {t("Kristall verwenden", "Use crystal")}
-            </Button>
-          )}
-        </>
-      )}
-      {field === "qr" && (
-        <span className="labelHint">
-          {t("Enthält die Stufennummer.", "Contains the specimen number.")}
-        </span>
       )}
       {(field === "rule" || (field === "logo" && !design.logo)) && (
         <Color

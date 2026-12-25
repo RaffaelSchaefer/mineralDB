@@ -2,7 +2,13 @@ import { t } from "../i18n.ts";
 import { number } from "../api";
 import { mm } from "./Controls";
 import { cutMarks, rulerMarks } from "./cuts";
-import { useRef, useState, type PointerEvent } from "react";
+import {
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+  type PointerEvent,
+} from "react";
 import {
   alignField,
   corners,
@@ -16,6 +22,7 @@ import {
   drawLabel,
   fields,
   type Box,
+  type Design,
   type Mark,
   type Measure,
   type Specimen,
@@ -23,43 +30,127 @@ import {
 } from "./design";
 import type { SheetLayout } from "./sheet";
 
-export function Artwork({ marks, logo }: { marks: Mark[]; logo?: string }) {
-  return marks.map((mark, i) => {
-    if (mark.kind === "text")
-      return (
-        <text
-          key={i}
-          x={mark.x}
-          y={mark.y}
-          fill={mark.color}
-          fontFamily={"Label" + mark.face}
-          fontSize={mark.size}
-        >
-          {mark.text}
-        </text>
-      );
-    if (mark.kind === "logo")
-      return (
-        <image
-          key={i}
-          href={logo}
-          x={mark.box.x}
-          y={mark.box.y}
-          width={mark.box.w}
-          height={mark.box.h}
-        />
-      );
-    return (
-      <path
-        key={i}
-        d={mark.d}
-        transform={`translate(${mark.x} ${mark.y}) scale(${mark.scale})`}
-        fill={mark.stroke ? "none" : mark.color}
-        stroke={mark.stroke ? mark.color : undefined}
-        strokeWidth={mark.stroke}
-      />
-    );
-  });
+type Size = Pick<Template["sheet"], "width" | "height">;
+
+function Background({
+  design,
+  size,
+  symbols,
+}: {
+  design: Design;
+  size: Size;
+  symbols?: string;
+}) {
+  const bg = design.background;
+  if (!bg?.opacity) return null;
+  const props = {
+    width: size.width,
+    height: size.height,
+    opacity: bg.opacity,
+    pointerEvents: "none",
+  };
+  return symbols ? (
+    <use {...props} href={"#" + symbols + "-background"} />
+  ) : (
+    <image
+      {...props}
+      href={bg.image}
+      preserveAspectRatio={
+        bg.fit === "cover" ? "xMidYMid slice" : "xMidYMid meet"
+      }
+      overflow="hidden"
+    />
+  );
+}
+
+// Den Bildinhalt je Bogen nur einmal in den DOM schreiben. Die Symbole
+// bekommen für jede Dose einen eigenen Ausschnitt in den jeweiligen Maßen.
+function SheetImages({ design, id }: { design: Design; id: string }) {
+  const bg = design.background;
+  if (!bg && !design.logo) return null;
+  return (
+    <defs>
+      {bg && bg.opacity > 0 && (
+        <symbol id={id + "-background"} overflow="hidden">
+          <image
+            href={bg.image}
+            width="100%"
+            height="100%"
+            preserveAspectRatio={
+              bg.fit === "cover" ? "xMidYMid slice" : "xMidYMid meet"
+            }
+          />
+        </symbol>
+      )}
+      {design.logo && (
+        <symbol id={id + "-logo"}>
+          <image href={design.logo} width="100%" height="100%" />
+        </symbol>
+      )}
+    </defs>
+  );
+}
+
+export function Artwork({
+  marks,
+  design,
+  size,
+  symbols,
+  children,
+}: {
+  marks: Mark[];
+  design?: Design;
+  size?: Size;
+  symbols?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <>
+      {design && size && (
+        <Background design={design} size={size} symbols={symbols} />
+      )}
+      {children}
+      {marks.map((mark, i) => {
+        if (mark.kind === "text")
+          return (
+            <text
+              key={i}
+              x={mark.x}
+              y={mark.y}
+              fill={mark.color}
+              fontFamily={"Label" + mark.face}
+              fontSize={mark.size}
+            >
+              {mark.text}
+            </text>
+          );
+        if (mark.kind === "logo") {
+          const props = {
+            x: mark.box.x,
+            y: mark.box.y,
+            width: mark.box.w,
+            height: mark.box.h,
+            opacity: design?.logoOpacity,
+          };
+          return symbols ? (
+            <use key={i} href={"#" + symbols + "-logo"} {...props} />
+          ) : (
+            <image key={i} href={design?.logo} {...props} />
+          );
+        }
+        return (
+          <path
+            key={i}
+            d={mark.d}
+            transform={`translate(${mark.x} ${mark.y}) scale(${mark.scale})`}
+            fill={mark.stroke ? "none" : mark.color}
+            stroke={mark.stroke ? mark.color : undefined}
+            strokeWidth={mark.stroke}
+          />
+        );
+      })}
+    </>
+  );
 }
 
 export function LabelProof({
@@ -68,7 +159,7 @@ export function LabelProof({
   drawing,
   label,
 }: {
-  size: Pick<Template["sheet"], "width" | "height">;
+  size: Size;
   design: Template["design"];
   drawing: ReturnType<typeof drawLabel>;
   label?: string;
@@ -89,7 +180,7 @@ export function LabelProof({
         aria-label={label}
         aria-hidden={!label}
       >
-        <Artwork marks={drawing.marks} logo={design.logo} />
+        <Artwork marks={drawing.marks} design={design} size={size} />
       </svg>
     </div>
   );
@@ -170,7 +261,7 @@ export function Canvas({
   const positions = preview
     ? boxes.map((box, i) => (i === preview.index ? preview.box : box))
     : boxes;
-  const { marks, empty } = preview
+  const { marks, empty, qrProblem } = preview
     ? drawLabel(template, positions, rows[0], measure)
     : labels[0];
   function offset(e: PointerEvent<HTMLButtonElement>, current: Drag) {
@@ -211,23 +302,25 @@ export function Canvas({
           role="img"
           onPointerDown={() => select(-1)}
         >
-          <DraftGuides
-            width={width}
-            height={height}
-            grid={guides.grid}
-            axes={guides.axes && selection >= 0}
-          />
-          <Artwork marks={marks} logo={design.logo} />
+          <Artwork marks={marks} design={design} size={template.sheet}>
+            <DraftGuides
+              width={width}
+              height={height}
+              grid={guides.grid}
+              axes={guides.axes && selection >= 0}
+            />
+          </Artwork>
           {preview && (
             <FieldGuides width={width} height={height} {...preview} />
           )}
         </svg>
         {empty && (
           <span className="labelEmpty">
-            {t(
-              "Wähle ein Feld oder füge Text hinzu.",
-              "Select a field or add text.",
-            )}
+            {qrProblem ||
+              t(
+                "Wähle ein Feld oder füge ein Bild hinzu.",
+                "Select a field or add an image.",
+              )}
           </span>
         )}
         {design.items.map(({ field, visible }, i) => {
@@ -403,6 +496,7 @@ export function PrintPreview({
 }) {
   const { sheet, design } = template;
   const { width, height } = layout;
+  const symbols = useId();
   const slots = layout.page(index);
   const cuts = template.marks ? cutMarks(sheet, layout, index) : [];
   const pickStart = !layout.optimized && index === 0;
@@ -455,6 +549,7 @@ export function PrintPreview({
               )}
             </title>
           )}
+          <SheetImages design={design} id={symbols} />
           {slots.map((slot, i) => {
             const label = labels[slot.index - first];
             const w = slot.width ?? sheet.width;
@@ -468,7 +563,12 @@ export function PrintPreview({
                 }
               >
                 <rect width={w} height={h} fill={design.paper} />
-                <Artwork marks={label.marks} logo={design.logo} />
+                <Artwork
+                  marks={label.marks}
+                  design={design}
+                  size={{ width: w, height: h }}
+                  symbols={symbols}
+                />
                 {layout.optimized && (
                   <rect
                     width={w}

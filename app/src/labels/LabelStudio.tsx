@@ -264,18 +264,29 @@ function Studio({
     if (busy) return;
     setReading(true);
     try {
-      if (file.size > 2 * 1024 * 1024)
+      if (file.size > 4 * 1024 * 1024)
         throw new Error(
           t(
-            "Die Datei darf höchstens 2 MB groß sein.",
-            "Choose a file up to 2 MB.",
+            "Die Datei darf höchstens 4 MB groß sein.",
+            "Choose a file up to 4 MB.",
           ),
         );
       const imported = importDesign(JSON.parse(await file.text()), library);
-      if (imported.design.logo) {
+      for (const source of [
+        imported.design.logo,
+        imported.design.background?.image,
+      ]) {
+        if (!source) continue;
         const image = new Image();
-        image.src = imported.design.logo;
-        await image.decode();
+        image.src = source;
+        await image.decode().catch(() => {
+          throw new Error(
+            t(
+              "Ein Bild im Design ist beschädigt.",
+              "An image in the design is damaged.",
+            ),
+          );
+        });
       }
       await update(imported);
     } catch (reason) {

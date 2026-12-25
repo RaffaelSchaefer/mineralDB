@@ -17,7 +17,14 @@ import { printPreferences } from "./order";
 import { FieldList, Inspector } from "./EditorPanels";
 import { CustomSize } from "./SizeDialog";
 import "./editor.css";
-import { arrange, drawLabel, type Item, type Design } from "./design";
+import {
+  arrange,
+  drawLabel,
+  qrLinkIssue,
+  type Item,
+  type Design,
+} from "./design";
+import { readLogo, type imageLimits } from "./logo";
 import { type Metrics } from "./fonts";
 import { specimen } from "./specimen";
 import {
@@ -53,6 +60,7 @@ export default function LabelEditor({
     past: [] as Draft[],
     current: initial,
     future: [] as Draft[],
+    gesture: undefined as symbol | undefined,
   }));
   const { past, current, future } = history;
   const { design, sheet } = current;
@@ -85,6 +93,7 @@ export default function LabelEditor({
   const [custom, setCustom] = useState(false);
   const [sizes] = useState(() => printPreferences().sizes);
   const [compare, showComparison] = useState(false);
+  const [loadingImage, setLoadingImage] = useState<keyof typeof imageLimits>();
   const [notice, report] = useState("");
   const changed = current !== initial || name !== startName;
   useEffect(() => {
@@ -107,10 +116,14 @@ export default function LabelEditor({
       ? drawLabel(current, boxes, entry, metrics.measure)
       : undefined;
   const focused = design.items[selection]?.visible ? selection : -1;
-  function change(next: Draft) {
+  function change(next: Draft, gesture?: symbol) {
     report("");
     setHistory({
-      past: [...past.slice(-49), current],
+      gesture,
+      past:
+        gesture && gesture === history.gesture
+          ? past
+          : [...past.slice(-49), current],
       current: next,
       future: [],
     });
@@ -119,13 +132,14 @@ export default function LabelEditor({
     const target = backwards ? past.at(-1) : future[0];
     if (!target) return;
     setHistory({
+      gesture: undefined,
       past: backwards ? past.slice(0, -1) : [...past, current],
       current: target,
       future: backwards ? [current, ...future] : future.slice(1),
     });
   }
-  function patch(values: Partial<Design>) {
-    change({ ...current, design: { ...design, ...values } });
+  function patch(values: Partial<Design>, gesture?: symbol) {
+    change({ ...current, design: { ...design, ...values } }, gesture);
   }
   function update(i: number, values: Partial<Item>) {
     patch({
@@ -134,12 +148,50 @@ export default function LabelEditor({
       ),
     });
   }
-  const canSave = valid && !error && design.items.some((item) => item.visible);
+  async function loadImage(kind: keyof typeof imageLimits, file: File) {
+    if (loadingImage) return;
+    setLoadingImage(kind);
+    report("");
+    try {
+      const image = await readLogo(file, kind);
+      if (kind === "logo") patch({ logo: image });
+      else
+        patch({
+          background: {
+            opacity: 0.25,
+            fit: "cover",
+            ...design.background,
+            image,
+          },
+        });
+    } catch (reason) {
+      report(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setLoadingImage(undefined);
+    }
+  }
+  const qrIndex = design.items.findIndex(
+    (item) => item.visible && item.field === "qr",
+  );
+  const invalidLink = design.qrLink !== undefined && qrLinkIssue(design.qrLink);
+  const canSave =
+    valid &&
+    !error &&
+    !loadingImage &&
+    !(qrIndex >= 0 && invalidLink) &&
+    (design.items.some((item) => item.visible) ||
+      (design.background?.opacity ?? 0) > 0);
   const submit = () => {
-    if (canSave) save({ ...current, name: name.trim() });
+    if (canSave)
+      save({
+        ...current,
+        name: name.trim(),
+        design: invalidLink ? { ...design, qrLink: undefined } : design,
+      });
   };
   const shortcut = useEffectEvent((event: KeyboardEvent) => {
     if (
+      loadingImage ||
       event.defaultPrevented ||
       event.isComposing ||
       event.altKey ||
@@ -194,6 +246,7 @@ export default function LabelEditor({
           appearance="subtle"
           icon={<ArrowLeft20Regular />}
           onClick={back}
+          disabled={!!loadingImage}
           aria-label={t("Zurück", "Back")}
           title={t("Zurück", "Back")}
         >
@@ -220,7 +273,7 @@ export default function LabelEditor({
             aria-keyshortcuts="Control+z Meta+z"
             aria-label={t("Rückgängig", "Undo")}
             icon={<ArrowUndo20Regular />}
-            disabled={!past.length}
+            disabled={!past.length || !!loadingImage}
             onClick={() => travel(true)}
           />
           <Button
@@ -229,7 +282,7 @@ export default function LabelEditor({
             aria-keyshortcuts="Control+y Control+Shift+z Meta+Shift+z"
             aria-label={t("Wiederholen", "Redo")}
             icon={<ArrowRedo20Regular />}
-            disabled={!future.length}
+            disabled={!future.length || !!loadingImage}
             onClick={() => travel(false)}
           />
         </div>
@@ -305,7 +358,11 @@ export default function LabelEditor({
                         viewBox={"0 0 " + width + " " + height}
                         aria-hidden="true"
                       >
-                        <Artwork marks={output.marks} logo={design.logo} />
+                        <Artwork
+                          marks={output.marks}
+                          design={design}
+                          size={sized}
+                        />
                       </svg>
                     </span>
                   </span>
@@ -324,6 +381,14 @@ export default function LabelEditor({
           </div>
         </Modal>
       )}
+      {invalidLink && qrIndex >= 0 && (focused !== qrIndex || !properties) && (
+        <div role="alert" className="labelNote">
+          {invalidLink}
+          <Button size="small" onClick={() => select(qrIndex)}>
+            {t("QR-Code bearbeiten", "Edit QR code")}
+          </Button>
+        </div>
+      )}
       {notice && (
         <div role="alert" className="labelNote">
           {notice}
@@ -338,6 +403,8 @@ export default function LabelEditor({
       )}
       <div
         className="labelBody editorBody"
+        inert={!!loadingImage}
+        aria-busy={!!loadingImage}
         data-properties={properties || undefined}
       >
         <div className="compactOptions">
@@ -360,7 +427,14 @@ export default function LabelEditor({
             </button>
           </div>
         </div>
-        <FieldList {...edit} entry={entry} />
+        <FieldList
+          {...edit}
+          entry={entry}
+          showLabel={() => {
+            select(-1);
+            showProperties(true);
+          }}
+        />
         <div className="labelWork editorWork">
           <EditorToolbar
             sheet={sheet}
@@ -437,7 +511,14 @@ export default function LabelEditor({
             {label && <TinyText labels={[label]} />}
           </div>
         </div>
-        <Inspector {...edit} sheet={sheet} box={box} report={report} />
+        <Inspector
+          {...edit}
+          sheet={sheet}
+          box={box}
+          entry={entry}
+          loadImage={loadImage}
+          loadingImage={loadingImage}
+        />
       </div>
     </>
   );

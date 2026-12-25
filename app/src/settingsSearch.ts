@@ -178,7 +178,7 @@ const groups: Section[] = [
           "Add specimens to the label list, design and print labels.",
         ],
         keywords:
-          "Drucken Druck PDF Vorlage Design Dosengröße Dosenformat Vorbesitz Blattprofil QR-Code template printing box size previous owner paper profile",
+          "Drucken Druck PDF Vorlage Design Dosengröße Dosenformat Vorbesitz Blattprofil QR-Code Link Logo Icon Hintergrundbild Deckkraft template printing box size previous owner paper profile background image opacity",
       },
       {
         id: "excelEnabled",

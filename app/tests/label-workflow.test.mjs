@@ -181,7 +181,7 @@ test("the check reaches later sheets, reports each specimen once for all copies 
     metrics.measure,
   );
   assert.deepEqual(
-    inspectLabel(preview, rows[22], true, metrics, 22, missing.page),
+    inspectLabel(preview, rows[22], metrics, 22, missing.page),
     missing,
   );
   assert.ok(missing.page > 0);

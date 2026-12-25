@@ -221,15 +221,12 @@ export default function PrintSetup({
     });
   }, [data, template, metrics, sizes, sheet, first, previewError]);
   const issues = useMemo(() => {
-    const qr = draft.design.items.some(
-      (item) => item.field === "qr" && item.visible,
-    );
     return labels
       .map((label, i) =>
-        inspectLabel(label, job.rows[first + i], qr, metrics, first + i, index),
+        inspectLabel(label, job.rows[first + i], metrics, first + i, index),
       )
       .filter((issue) => issue !== undefined);
-  }, [labels, job.rows, first, index, draft.design, metrics]);
+  }, [labels, job.rows, first, index, metrics]);
   const issue = issues.find((item) => item.index === active) ?? issues[0];
   const currentSize = sizes.get(active) ?? sheet;
   function inspect(indexToShow: number) {
