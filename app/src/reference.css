@@ -67,16 +67,6 @@
   min-width: 0;
 }
 
-.settings .referenceSetting p {
-  margin: 0 0 0 52px;
-}
-.referenceSetting + .referenceSetting {
-  margin-top: 12px;
-}
-.settings .referenceSetting .fui-Label {
-  font-weight: 600;
-}
-
 .mineralFacts {
   container-type: inline-size;
 }

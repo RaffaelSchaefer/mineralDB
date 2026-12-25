@@ -539,8 +539,7 @@ button.plain.thumb[aria-pressed="true"] {
 .form h2 {
   margin: 0;
 }
-.form .fui-RadioGroup,
-.settings .fui-RadioGroup {
+.form .fui-RadioGroup {
   flex-wrap: wrap;
   column-gap: 12px;
 }
@@ -554,33 +553,6 @@ button.plain.thumb[aria-pressed="true"] {
   margin-top: 8px;
   gap: 10px;
   overflow-wrap: anywhere;
-}
-.settings {
-  padding-top: 22px;
-}
-.settings h1 {
-  font-size: 24px;
-  line-height: 32px;
-  margin-bottom: 18px;
-}
-.settings article strong {
-  display: block;
-  margin: 10px 0 4px;
-}
-.settings p:last-child {
-  margin-bottom: 0;
-}
-.featureSwitches {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
-  align-items: start;
-  column-gap: 12px;
-}
-.settings .fui-Switch {
-  margin-left: -8px;
-}
-.settings article .tools {
-  margin-top: 14px;
 }
 .mapPage {
   padding-bottom: 24px;

@@ -525,12 +525,19 @@ function App() {
           prefs={prefs}
           meta={m}
           setPrefs={changePrefs}
+          view={history.current.settings}
+          setView={(settings) =>
+            setHistory((h) => ({
+              ...h,
+              current: { ...h.current, settings },
+            }))
+          }
           refresh={(restored) => {
             if (restored) {
               keepOrder(undefined);
               display(start(history.current));
-            }
-            refresh();
+              refresh();
+            } else refreshInPlace();
           }}
           notify={notify}
           startImport={startImport}

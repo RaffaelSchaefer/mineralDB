@@ -63,8 +63,8 @@ export function tutorialSteps(
     target: "Einstellungen",
     title: count ? "Deine Sammlung sichern" : "Sicherung öffnen",
     text: count
-      ? "Unter „Funktionen“ blendest du Bereiche ein und aus. „Jetzt sichern“ speichert Stufen, Fundorte und Fotopfade. Sichere die Fotodateien separat."
-      : "Unter „Funktionen“ blendest du Bereiche ein und aus. „Wiederherstellen“ öffnet eine Sicherung. Unter „Erste Schritte“ kannst du das Tutorial erneut starten.",
+      ? "Die Suche findet Einstellungen in allen Bereichen. Unter „Funktionen“ passt du die Seitenleiste an. „Daten & Sicherung“ sichert Stufen, Fundorte und Fotopfade. Sichere die Fotos separat."
+      : "Die Suche findet Einstellungen in allen Bereichen. Unter „Daten & Sicherung“ kannst du eine Sammlung wiederherstellen. Unter „Allgemein“ startest du das Tutorial erneut.",
     position: "right",
   });
   return steps;
