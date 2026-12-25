@@ -176,6 +176,7 @@ async function updateDownloads() {
   const files = [
     ["windows", "Crystal-journey_" + version + "_x64-setup.exe"],
     ["mac", "Crystal-journey_" + version + "_aarch64.dmg"],
+    ["linux", "Crystal-journey_" + version + "_amd64.AppImage"],
   ];
   const releases = files.map(([platform, file]) => {
     const asset = assets.find((item) => item.name === file);
@@ -188,6 +189,11 @@ async function updateDownloads() {
     document.getElementById(platform + "-link").href =
       "https://github.com/" + repository + "/releases/download/" + tag + "/" + file;
     document.getElementById(platform + "-size").textContent = sizeFormat.format(size / 1e6) + " MB";
+    if (platform === "linux") {
+      const [allow, run] = document.querySelectorAll("#linux-commands code");
+      allow.textContent = "chmod +x " + file;
+      run.textContent = "./" + file;
+    }
   }
   document.getElementById("release").textContent = "Version " + version;
 }

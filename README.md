@@ -1,6 +1,6 @@
 # <img src="app/public/crystal-journey.svg" width="40" alt=""> Crystal journey
 
-Crystal journey verwaltet deine Mineraliensammlung lokal auf deinem Rechner. Auf der [Projektseite](https://raffaelschaefer.github.io/mineralDB/) kannst du dir die App ansehen und [Crystal journey für Windows 11 x64 oder Macs mit Apple Silicon herunterladen](https://raffaelschaefer.github.io/mineralDB/#download). Die Dateien findest du auch unter [Releases](https://github.com/RaffaelSchaefer/mineralDB/releases/latest). Die App sucht beim Start nach einer neuen Version und spielt sie auf Knopfdruck ein. Die Programme enthalten weder die Sammlungsdatei noch Beispielbilder.
+Crystal journey verwaltet deine Mineraliensammlung lokal auf deinem Rechner. Auf der [Projektseite](https://raffaelschaefer.github.io/mineralDB/) kannst du dir die App ansehen und [Crystal journey für Windows 11 (x64), macOS (Apple Silicon) und Linux (x86_64) herunterladen](https://raffaelschaefer.github.io/mineralDB/#download). Die Dateien findest du auch unter [Releases](https://github.com/RaffaelSchaefer/mineralDB/releases/latest). Die App sucht beim Start nach einer neuen Version und spielt sie auf Knopfdruck ein. Die Programme enthalten weder die Sammlungsdatei noch Beispielbilder.
 
 **Sprache / Language** – Beim ersten Start oder unter **Einstellungen → Allgemein → Darstellung → Sprache** wählst du Deutsch oder Englisch. Die Auswahl gilt sofort und bleibt auf diesem Gerät gespeichert. Deine Einträge und eigenen Etikettentexte bleiben unverändert.
 
@@ -13,6 +13,8 @@ Wähle beim ersten Start **Erste Stufe anlegen**, gib unter **Mineral** zum Beis
 Mit **Rundgang starten** lernst du die App auf Wunsch zuerst kennen. **Überspringen** öffnet die leere Sammlung.
 
 Auf Windows den Installer (`…-setup.exe`) ausführen. Er ist unsigniert, SmartScreen fragt deshalb nach („Weitere Informationen“, „Trotzdem ausführen“), und lädt WebView2 bei Bedarf nach. Auf dem Mac die App aus der DMG nach „Programme“ ziehen. Sie ist nur ad-hoc signiert und nicht notarisiert: Beim ersten Start blockiert macOS sie, freigeben geht unter Systemeinstellungen, Datenschutz & Sicherheit, „Trotzdem öffnen“. Die Version 0.1.0 (ZIP bzw. kopierte App) kann sich noch nicht selbst aktualisieren, sie wird einmal von Hand durch ein Release ersetzt. Die Sammlung bleibt dabei erhalten.
+
+**Linux (x86_64)** – Speichere das AppImage in einem Ordner, in dem du Schreibrechte hast, damit die App sich aktualisieren kann. Erlaube in den Dateieigenschaften die Ausführung als Programm und öffne die Datei per Doppelklick. Die [Anleitung zum Start im Terminal](https://raffaelschaefer.github.io/mineralDB/#linux-start) enthält die Befehle für die aktuelle Version. Bei einer FUSE-Fehlermeldung hilft die [AppImage-Dokumentation](https://docs.appimage.org/user-guide/troubleshooting/fuse.html).
 
 **Umstieg auf Crystal journey** – Die App öffnet die bisherige Sammlung automatisch. Unter Windows kann die alte Version installiert bleiben. Starte künftig **Crystal journey** über das Startmenü. Wenn du die alte Version deinstallierst, behalte die App-Daten, da beide Versionen dieselbe Sammlung verwenden. Auf dem Mac kann die aktualisierte App im Finder noch den alten Dateinamen tragen.
 
@@ -71,7 +73,7 @@ Bei leerer Sammlung erklärt der Rundgang, wie du Stufen anlegst, Fotos hinzufü
 2. Wähle das Design und die Standardgröße. Pro Stufe kannst du **25 × 25**, **40 × 30**, **55 × 37 mm** oder eigene Maße einstellen. Ein Klick auf ein Etikett in der automatischen Vorschau wählt die Stufe in der Liste aus. **Einzelansicht** zeigt sie vergrößert.
 3. Der **Abstand** beträgt zunächst 3 mm. Unter **Blatt & Druck** kannst du Zeilen- und Spaltenabstand getrennt einstellen, Papierformat (DIN A3 bis A6 oder eigenes Format), Ränder, Kopien und Schnittmarken wählen. Bei 0 mm genügt ein gemeinsamer Schnitt zwischen den Etiketten.
 4. **Gerade Schnitte** ordnet die Etiketten in Reihen an. **Papier sparen** probiert zusätzlich gedrehte Etiketten aus. Die Auswahl zeigt den jeweiligen Blattbedarf an. Für **Vorgestanzter Bogen** verwendest du ein einheitliches Raster. Klicke auf Blatt 1 den ersten freien Platz an.
-5. Mit **PDF speichern** erhältst du den fertigen Druckbogen. **Drucken …** öffnet unter macOS den Druckdialog und unter Windows das PDF-Programm. Wähle **Tatsächliche Größe** oder **100 %** und miss beim ersten Versuch ein Etikett auf Normalpapier nach.
+5. Mit **PDF speichern** erhältst du den fertigen Druckbogen. **Drucken …** öffnet auf dem Mac den Druckdialog. Unter Windows und Linux öffnet sich das PDF-Programm. Wähle **Tatsächliche Größe** oder **100 %** und miss beim ersten Versuch ein Etikett auf Normalpapier nach.
 
 ## Kenndaten und Mineralienatlas
 
@@ -118,6 +120,7 @@ OpenFreeMap liefert beim Öffnen online die Grundkarte. Daraus kann der Anbieter
 |---|---|
 | macOS | `~/Library/Application Support/de.mineraldb.sammlung/Mineralien.sqlite` |
 | Windows | `%LOCALAPPDATA%\de.mineraldb.sammlung\Mineralien.sqlite` |
+| Linux | `~/.local/share/de.mineraldb.sammlung/Mineralien.sqlite` bzw. `$XDG_DATA_HOME/de.mineraldb.sammlung/Mineralien.sqlite` |
 
 SQLite mit FTS5, getrennten Fundorten und Fotoverweisen. Jede Stufe hat eine eigene ID. Der Import ermittelt das Land anhand des letzten Ortsbestandteils und der [Zuordnungstabelle](app/src-tauri/src/countries.json). Erwerbsart, Quelle und Jahr sind Näherungen aus den Altspalten. Unklare Freitexte bleiben im Originaldatensatz erhalten. Die Werte werden in ganzen Pfennigen bzw. Cent gespeichert.
 
@@ -137,7 +140,7 @@ Der Lauf lässt sich beliebig wiederholen. Fotos, die schon mit einer Stufe verk
 
 ## Entwicklung
 
-Benötigt werden Node.js ab 22.12, npm, Rust und die nativen Voraussetzungen für Tauri 2. Die Oberfläche verwendet React, TypeScript, Fluent UI React v9 und MapLibre GL JS. Alle Befehle ab Projektwurzel.
+Benötigt werden Node.js ab 22.12, npm, Rust und die [nativen Voraussetzungen für Tauri 2](https://v2.tauri.app/start/prerequisites/). Die Oberfläche verwendet React, TypeScript, Fluent UI React v9 und MapLibre GL JS. Alle Befehle ab Projektwurzel.
 
 ```sh
 cd app
@@ -178,20 +181,23 @@ cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 npm run tauri build -- --bundles app
 # Auf Windows mit Visual Studio Build Tools
 npm run tauri build -- --bundles nsis
+# Auf Linux mit WebKitGTK 4.1, patchelf und xdg-utils
+npm run tauri build -- --bundles appimage
 ```
 
 Die Ausgabe liegt unter `app/src-tauri/target/release/bundle/`. [Prüfprotokoll](design-qa.md) und [Designentscheidungen](research/00-zusammenfassung.md).
 
 ### Pipeline, Release und Updates
 
-[`.github/workflows/app.yml`](.github/workflows/app.yml) prüft jeden Push auf `main` und jeden Pull Request, der `app/` ändert: Formatierung, Lint, Typen, Tests, `cargo fmt` und `clippy`. Gebaut wird nur beim manuellen Start (Bundles als Artefakte am Lauf) und bei einem Tag. Ein Release entsteht aus einem Tag. Vorher die Version in `app/src-tauri/tauri.conf.json` anheben, dann:
+[`.github/workflows/app.yml`](.github/workflows/app.yml) prüft jeden Push auf `main` und jeden Pull Request, der `app/` ändert: Formatierung, Lint, Typen, Tests, `cargo fmt` und `clippy`. Gebaut wird nur beim manuellen Start (Bundles als Artefakte am Lauf) und bei einem Tag. Ein Release entsteht aus einem Tag. Vorher die Version in `app/package.json`, `app/src-tauri/Cargo.toml` und `app/src-tauri/tauri.conf.json` zusammen anheben, beide Lockdateien aktualisieren und die Änderungen committen.
 
 ```sh
-git tag v0.2.0
-git push origin v0.2.0
+tag=v$(node -p "require('./app/src-tauri/tauri.conf.json').version")
+git tag "$tag"
+git push origin "$tag"
 ```
 
-Der Lauf bricht ab, wenn der Tag nicht zur Version passt. Er baut den Windows-Installer und die macOS-App, signiert die Update-Pakete und hängt sie samt `latest.json` ([`updater-manifest.mjs`](app/scripts/updater-manifest.mjs)) an das Release. Ein Bindestrich im Tag (`v0.3.0-beta.1`) macht daraus eine Vorabversion. Die erreicht keine installierte App, denn die liest `releases/latest/download/latest.json` (`plugins.updater.endpoints`).
+Der Lauf bricht ab, wenn der Tag nicht zur Version passt. Er baut den Windows-Installer, die macOS-App und das Linux-AppImage. Unter Ubuntu 22.04 startet er das AppImage auf einem virtuellen Desktop und prüft, ob Fenster und Datenbank erscheinen. Der Lauf signiert die Update-Pakete und hängt sie samt `latest.json` ([`updater-manifest.mjs`](app/scripts/updater-manifest.mjs)) an das Release. Ein Bindestrich im Tag (`v0.3.0-beta.1`) macht daraus eine Vorabversion. Die erreicht keine installierte App, denn die liest `releases/latest/download/latest.json` (`plugins.updater.endpoints`).
 
 Das Update übernimmt `tauri-plugin-updater` in Rust (`check_update` und `install_update` in [`main.rs`](app/src-tauri/src/main.rs)). Es prüft jedes Paket gegen `plugins.updater.pubkey`. Der private Schlüssel liegt in `~/.tauri/mineraldb.key`, das Passwort daneben in `mineraldb.key.password`, beides außerdem in den Repository-Secrets `TAURI_SIGNING_PRIVATE_KEY` und `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. **Den Schlüssel sicher aufheben: Geht er verloren, kann keine installierte App mehr aktualisiert werden.** Die Update-Pakete schaltet erst `--config src-tauri/tauri.updater.conf.json` ein, ein lokales `npm run tauri build` braucht den Schlüssel deshalb nicht.
 

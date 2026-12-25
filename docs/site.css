@@ -164,7 +164,8 @@ h1 {
   font-weight: 600;
 }
 .platforms svg { width: 1.06em; height: 1.06em }
-.platforms svg + svg { margin-right: .25em; width: 1.22em; height: 1.22em }
+.platforms svg + svg { width: 1.22em; height: 1.22em }
+.platforms svg:last-child { margin-right: .25em }
 .specimen {
   position: absolute;
   right: 0;
@@ -326,8 +327,10 @@ html:has(dialog[open]) { overflow: hidden }
 .installer + .installer { border-top: 1px solid var(--line); padding-top: 2rem; margin-top: 2rem }
 .installer > svg { width: 2.4em; height: 2.4em }
 .installer > p { grid-column: 2 / -1; max-width: 66ch; font-size: .96rem }
+.installer > p a { color: var(--blue); white-space: nowrap }
 .installer div p { font-size: .9rem; margin-top: .42em }
-.installer div span { margin-left: .5em; border-left: 1px solid #abc0d9; padding-left: .6em }
+.installer div span { margin-left: .5em; border-left: 1px solid #abc0d9; padding-left: .6em; white-space: nowrap }
+.installer div span:empty { display: none }
 .installer .button { font-size: 1rem }
 .faq { border-top: 1px solid var(--line) }
 details { border-bottom: 1px solid var(--line) }
@@ -344,7 +347,26 @@ summary::after {
 details[open] summary::after { background-size: 100% 2px, 0 0 }
 details:first-child summary { padding-top: .4em }
 details p { padding: 0 1em 1.6em 0; max-width: 68ch }
-details a { text-decoration: underline; text-underline-offset: .16em }
+#linux-start { scroll-margin-top: 8rem }
+.faq > div { min-width: 0 }
+#linux-commands {
+  display: grid;
+  gap: .55em;
+  margin: -.5rem 0 1.25rem;
+  padding: 1em;
+  background: var(--ice);
+  border-radius: 10px;
+  font-size: clamp(.8rem, 3.2vw, .9rem);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#linux-commands code {
+  padding-left: 1.5em;
+  text-indent: -1.5em;
+  user-select: all;
+}
+details a, .installer > p a { text-decoration: underline; text-underline-offset: .16em }
 footer { background: var(--ice) }
 footer .wrap { gap: 2rem; padding-block: 2rem; font-size: .92rem; font-weight: 640 }
 footer .brand { margin-right: auto; font-size: 1.13rem }
@@ -355,6 +377,9 @@ footer .brand { margin-right: auto; font-size: 1.13rem }
   .features h2 { font-size: 1.13rem }
   .intro p { max-width: 41vw }
   .installer { gap: 1rem }
+  .installer div p { font-size: .85rem }
+  .installer div span { margin-left: .3em; padding-left: .45em }
+  .installer .button { font-size: .9rem; padding-inline: 1.1em }
 }
 @media (max-width: 930px) {
   .vista { min-height: 550px }
@@ -371,6 +396,7 @@ footer .brand { margin-right: auto; font-size: 1.13rem }
   .view { width: 35% }
   .view p { font-size: .94rem; margin-right: 0 }
   .view figure, #photos ~ figure { width: 60%; right: 0 }
+  .installer { column-gap: 10px }
   .installer .button { font-size: .88rem }
   .installer > svg { width: 30px; height: 30px }
   .installer > p { grid-column: 1 / -1 }
@@ -429,7 +455,6 @@ footer .brand { margin-right: auto; font-size: 1.13rem }
   .split { grid-template-columns: 1fr; gap: 36px }
   .split > div:first-child p { max-width: 48ch }
   .faq { gap: 24px }
-  .installer { column-gap: 12px }
   footer .wrap { flex-wrap: wrap; gap: 1rem 1.3rem; font-size: .86rem }
   footer .brand { width: 100% }
 }
@@ -448,6 +473,9 @@ footer .brand { margin-right: auto; font-size: 1.13rem }
   .features h2 { font-size: clamp(.95rem, 4.1vw, 1.1rem) }
   .actions .button { gap: .45em; padding-inline: .94em }
   .features p { font-size: .87rem }
+}
+@media (max-width: 420px) {
+  .platforms svg { display: none }
 }
 @media (max-width: 380px) {
   .top .brand { font-size: 1.06rem }

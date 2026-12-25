@@ -6,7 +6,7 @@ GitHub Pages veröffentlicht die [Projektseite](https://raffaelschaefer.github.i
 
 Bei Änderungen an CSS oder JavaScript den Versionsparameter `?v=` der geänderten Datei in beiden HTML-Seiten erhöhen. So laden Browser auch bei einem erneuten Besuch die passende Version.
 
-[site.js](site.js) fragt beim Aufruf das neueste stabile GitHub-Release ab und aktualisiert beide Links, die Version und die Dateigrößen zusammen, wenn beide Installer vorliegen. Bei einer neuen Version in beiden HTML-Dateien die statischen Links, die Versionsnummer und die Dateigrößen aktualisieren.
+[site.js](site.js) fragt beim Aufruf das neueste stabile GitHub-Release ab. Erst wenn EXE, DMG und AppImage vorliegen, aktualisiert es alle drei Links, die Version, die Dateigrößen und die Linux-Befehle gemeinsam. Bei einer neuen Version in beiden HTML-Dateien auch die statischen Links, die Versionsnummer, die Dateigrößen und den AppImage-Dateinamen in den FAQ aktualisieren.
 
 ## Bildnachweise
 

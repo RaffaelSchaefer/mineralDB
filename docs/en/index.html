@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Crystal journey – Mineral collection software for Windows and macOS</title>
-  <meta name="description" content="Catalogue minerals, link photos, map localities and print labels for your collection. A free desktop app for Windows and macOS in English and German.">
+  <title>Crystal journey – Mineral collection software for Windows, macOS and Linux</title>
+  <meta name="description" content="Catalogue minerals, link photos, map localities and print labels for your collection. A free desktop app for Windows, macOS and Linux in English and German.">
   <meta name="theme-color" content="#eaf4fe">
   <link rel="canonical" href="https://raffaelschaefer.github.io/mineralDB/en/">
   <link rel="alternate" hreflang="de" href="https://raffaelschaefer.github.io/mineralDB/">
@@ -14,14 +14,14 @@
   <meta property="og:locale" content="en_GB">
   <meta property="og:locale:alternate" content="de_DE">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Crystal journey – Mineral collection software for Windows and macOS">
-  <meta property="og:description" content="Catalogue minerals, link photos, map localities and print labels for your collection. A free desktop app for Windows and macOS in English and German.">
+  <meta property="og:title" content="Crystal journey – Mineral collection software for Windows, macOS and Linux">
+  <meta property="og:description" content="Catalogue minerals, link photos, map localities and print labels for your collection. A free desktop app for Windows, macOS and Linux in English and German.">
   <meta property="og:image" content="https://raffaelschaefer.github.io/mineralDB/assets/titanit.webp">
   <meta property="og:image:alt" content="Titanite from Bellerberg in the Eifel, photographed by Klaus Schäfer">
   <link rel="icon" href="../assets/crystal-journey.svg" type="image/svg+xml">
   <link rel="preload" as="font" type="font/woff2" href="../assets/manrope.woff2" crossorigin>
-  <link rel="stylesheet" href="../site.css?v=2">
-  <script defer src="../site.js?v=2"></script>
+  <link rel="stylesheet" href="../site.css?v=3">
+  <script defer src="../site.js?v=3"></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -40,6 +40,9 @@
     </symbol>
     <symbol id="apple" viewBox="0 0 24 24">
       <path fill="currentColor" stroke="none" d="M17.3.4a5.4 5.4 0 0 1-1.26 4.04 4.55 4.55 0 0 1-3.74 1.77 5.1 5.1 0 0 1 1.33-3.9A5.84 5.84 0 0 1 17.3.4ZM21.2 8.3a5.34 5.34 0 0 0-2.54 4.5 5.23 5.23 0 0 0 3.13 4.82 13.27 13.27 0 0 1-1.62 3.32c-.98 1.44-1.99 2.87-3.59 2.87-1.56 0-2.08-.92-3.92-.92-1.85 0-2.48.94-3.93.94-1.54 0-2.7-1.6-3.69-3.02-2.04-2.94-3.6-8.28-1.5-11.9a5.67 5.67 0 0 1 4.8-2.95c1.51-.03 2.92 1 3.88 1 .93 0 2.66-1.24 4.49-1.06a5.6 5.6 0 0 1 4.49 2.4Z"/>
+    </symbol>
+    <symbol id="linux" viewBox="0 0 24 24">
+      <path fill="currentColor" fill-rule="evenodd" stroke="none" d="M12 .5c-3.4 0-5.1 2.4-5.1 6.1 0 3.8-4.8 6.5-4.8 11l1.9.9L1.3 22l6.9 1.6 1.6-1.8a9 9 0 0 0 4.4 0l1.6 1.8 6.9-1.6-2.7-3.5 1.9-.9c0-4.5-4.8-7.2-4.8-11C17.1 2.9 15.4.5 12 .5ZM9 5.4a1.1 1.4 0 1 1 2.2 0 1.1 1.4 0 1 1-2.2 0Zm3.8 0a1.1 1.4 0 1 1 2.2 0 1.1 1.4 0 1 1-2.2 0ZM9.4 8Q12 6 14.6 8L12 9.7ZM7.1 16.4c0-2.2 1.6-5.3 2.4-6.5L12 11.6l2.5-1.7c.8 1.2 2.4 4.3 2.4 6.5l-3.1 3.5a8 8 0 0 1-3.6 0Z"/>
     </symbol>
   </svg>
   <a class="skip" href="#inhalt">Skip to content</a>
@@ -76,8 +79,10 @@
           </a>
         </div>
         <div class="platforms">
-          <svg aria-hidden="true"><use href="#windows"/></svg><svg aria-hidden="true"><use href="#apple"/></svg>
-          Free for Windows and macOS
+          <svg aria-hidden="true"><use href="#windows"/></svg>
+          <svg aria-hidden="true"><use href="#apple"/></svg>
+          <svg aria-hidden="true"><use href="#linux"/></svg>
+          Free for Windows, macOS and Linux
         </div>
       </div>
       <div class="lens">
@@ -235,14 +240,14 @@
         <h2 id="download-title">Download</h2>
         <p>Crystal journey is free and available in English and German. Your collection stays on your computer. No account is required.</p>
         <a class="link" href="https://github.com/RaffaelSchaefer/mineralDB/releases/latest">
-          <span id="release">Version 1.0.0</span> on GitHub <svg aria-hidden="true"><use href="#external"/></svg>
+          <span id="release">Version 1.0.1</span> on GitHub <svg aria-hidden="true"><use href="#external"/></svg>
         </a>
       </div>
       <div class="installers">
         <div class="installer">
           <svg aria-hidden="true"><use href="#windows"/></svg>
           <div><h3>Windows</h3><p>x64 <span>EXE</span> <span id="windows-size">13.4 MB</span></p></div>
-          <a class="button primary" id="windows-link" aria-label="Download Crystal journey for Windows" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.0.0/Crystal-journey_1.0.0_x64-setup.exe">
+          <a class="button primary" id="windows-link" aria-label="Download Crystal journey for Windows" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.0.1/Crystal-journey_1.0.1_x64-setup.exe">
             <svg aria-hidden="true"><use href="#download-icon"/></svg>Download
           </a>
           <p>Open the EXE file and follow the setup wizard. Windows SmartScreen may show a warning because the installer is unsigned.</p>
@@ -250,10 +255,18 @@
         <div class="installer">
           <svg aria-hidden="true"><use href="#apple"/></svg>
           <div><h3>macOS</h3><p>Apple Silicon <span>DMG</span> <span id="mac-size">15.8 MB</span></p></div>
-          <a class="button primary" id="mac-link" aria-label="Download Crystal journey for macOS" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.0.0/Crystal-journey_1.0.0_aarch64.dmg">
+          <a class="button primary" id="mac-link" aria-label="Download Crystal journey for macOS" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.0.1/Crystal-journey_1.0.1_aarch64.dmg">
             <svg aria-hidden="true"><use href="#download-icon"/></svg>Download
           </a>
           <p>Open the DMG file and drag the app into Applications. Apple has not notarised the app, so macOS may block the first launch.</p>
+        </div>
+        <div class="installer">
+          <svg aria-hidden="true"><use href="#linux"/></svg>
+          <div><h3>Linux</h3><p>x86_64 <span>AppImage</span> <span id="linux-size">95.7 MB</span></p></div>
+          <a class="button primary" id="linux-link" aria-label="Download Crystal journey for Linux as an AppImage" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.0.1/Crystal-journey_1.0.1_amd64.AppImage">
+            <svg aria-hidden="true"><use href="#download-icon"/></svg>Download
+          </a>
+          <p>Mark the AppImage as executable in its file properties. Double-click it to start Crystal journey or <a href="#linux-start">run it in a terminal</a>.</p>
         </div>
       </div>
     </section>
@@ -293,6 +306,13 @@
         <details>
           <summary>How do I back up my collection and photos?</summary>
           <p>Choose “Settings → Data &amp; backup → Back up now”. The backup includes your collection and the paths to the photos. Copy the photo files to a separate drive as well. Choose “Restore” to reload the database.</p>
+        </details>
+        <details>
+          <summary>How do I run the AppImage in a Linux terminal?</summary>
+          <p id="linux-start">Open a terminal in the folder where you saved the AppImage. Run these two commands in order.</p>
+          <pre id="linux-commands"><code>chmod +x Crystal-journey_1.0.1_amd64.AppImage</code>
+<code>./Crystal-journey_1.0.1_amd64.AppImage</code></pre>
+          <p>If you see a FUSE error, follow the <a href="https://docs.appimage.org/user-guide/troubleshooting/fuse.html">AppImage instructions for your distribution</a>.</p>
         </details>
         <details>
           <summary>What if installation is blocked?</summary>
