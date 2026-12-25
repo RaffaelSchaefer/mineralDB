@@ -3,6 +3,7 @@ use aho_corasick::AhoCorasick;
 use anyhow::{ensure, Result};
 use rusqlite::{params, Connection};
 use serde::Serialize;
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
@@ -60,6 +61,16 @@ fn terms(folded: &str) -> HashSet<&str> {
         .split(|c: char| !c.is_alphabetic())
         .filter(|word| word.chars().count() >= 3)
         .collect()
+}
+
+// Unter Linux können A.jpg und a.jpg zwei verschiedene Fotos sein. Bei den
+// importierten Pfaden auf Windows und macOS tolerieren wir abweichende Schreibweisen.
+fn path_key(path: &str) -> Cow<'_, str> {
+    if cfg!(target_os = "linux") {
+        Cow::Borrowed(path)
+    } else {
+        Cow::Owned(path.to_lowercase())
+    }
 }
 
 // ponytail: unlesbare Unterordner und Verknüpfungen (Symlinks) werden übergangen.
@@ -170,11 +181,10 @@ pub fn index(db: &mut Connection, folder: &Path) -> Result<(Indexed, Vec<Unassig
         .prepare("SELECT id,path FROM photo")?
         .query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))?
         .collect::<rusqlite::Result<Vec<_>>>()?;
-    // Ohne Groß- und Kleinschreibung: Der Import schreibt Pfade so, wie die Tabelle sie nennt.
-    let already: HashSet<String> = known.iter().map(|(_, path)| path.to_lowercase()).collect();
+    let already: HashSet<_> = known.iter().map(|(_, path)| path_key(path)).collect();
     let (mut targets, mut open) = (Vec::new(), Vec::new());
     for (photo, stem) in stems.iter().enumerate() {
-        if already.contains(&paths[photo].to_lowercase()) {
+        if already.contains(&path_key(&paths[photo])) {
             done.kept += 1;
             continue;
         }

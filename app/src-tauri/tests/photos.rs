@@ -15,6 +15,25 @@ fn sample(code: &str) -> Fields {
     }
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn photo_index_distinguishes_linux_paths_but_matches_codes_without_case() -> Result<()> {
+    let dir = tempdir()?;
+    let mut db = open(&dir.path().join("live.sqlite"))?;
+    let id = save(&mut db, None, sample("A"), false, &[])?;
+    fs::write(dir.path().join("A.jpg"), b"original")?;
+    assert_eq!(index::index(&mut db, dir.path())?.0.added, 1);
+    let second = dir.path().join("a.jpg");
+    if second.try_exists()? {
+        return Ok(()); // Das temporäre Verzeichnis liegt auf einem Datenträger ohne Fallunterscheidung.
+    }
+    fs::write(second, b"second")?;
+    let stats = index::index(&mut db, dir.path())?.0;
+    assert_eq!((stats.kept, stats.added, stats.removed), (1, 1, 0));
+    assert_eq!(detail(&db, id)?["photos"].as_array().unwrap().len(), 2);
+    Ok(())
+}
+
 #[test]
 fn favorites_are_first_and_hidden_images_follow_the_device_setting() -> Result<()> {
     let dir = tempdir()?;
