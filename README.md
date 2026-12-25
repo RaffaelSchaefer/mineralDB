@@ -4,7 +4,7 @@ Crystal journey verwaltet deine Mineraliensammlung lokal auf deinem Rechner. Auf
 
 **Sprache / Language** – Beim ersten Start oder unter **Einstellungen → Allgemein → Darstellung → Sprache** wählst du Deutsch oder Englisch. Die Auswahl gilt sofort und bleibt auf diesem Gerät gespeichert. Deine Einträge und eigenen Etikettentexte bleiben unverändert.
 
-To switch to English, select **English** on the welcome screen or search for **Language** in **Einstellungen** (Settings). The setting also applies to the guided tour and Excel column headings.
+[Explore the app and download Crystal journey in English](https://raffaelschaefer.github.io/mineralDB/en/). To switch to English, select **English** on the welcome screen or search for **Language** in **Einstellungen** (Settings). The setting also applies to the guided tour and Excel column headings.
 
 ## Ausprobieren
 

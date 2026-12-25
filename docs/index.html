@@ -4,14 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Crystal journey – Deine Mineraliensammlung für Windows und macOS</title>
-  <meta name="description" content="Verwalte deine Mineraliensammlung auf dem eigenen Rechner. Ordne Fotos zu, erkunde Fundorte und schlage Kenndaten nach. Kostenlos für Windows und macOS.">
+  <meta name="description" content="Erfasse Mineralien, verknüpfe Fotos und drucke Etiketten für deine Sammlung. Kostenlose Desktop-App für Windows und macOS auf Deutsch und Englisch.">
   <meta name="theme-color" content="#eaf4fe">
   <link rel="canonical" href="https://raffaelschaefer.github.io/mineralDB/">
+  <link rel="alternate" hreflang="de" href="https://raffaelschaefer.github.io/mineralDB/">
+  <link rel="alternate" hreflang="en" href="https://raffaelschaefer.github.io/mineralDB/en/">
+  <link rel="alternate" hreflang="x-default" href="https://raffaelschaefer.github.io/mineralDB/">
   <meta property="og:url" content="https://raffaelschaefer.github.io/mineralDB/">
   <meta property="og:locale" content="de_DE">
+  <meta property="og:locale:alternate" content="en_GB">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Crystal journey – Deine Mineralien. Bestens sortiert.">
-  <meta property="og:description" content="Eine kostenlose Desktop-App für deine Mineraliensammlung. Mit Fotos, Fundstellenkarte und lokalen Sicherungen.">
+  <meta property="og:title" content="Crystal journey – Deine Mineraliensammlung für Windows und macOS">
+  <meta property="og:description" content="Erfasse Mineralien, verknüpfe Fotos und drucke Etiketten für deine Sammlung. Kostenlose Desktop-App für Windows und macOS auf Deutsch und Englisch.">
   <meta property="og:image" content="https://raffaelschaefer.github.io/mineralDB/assets/titanit.webp">
   <meta property="og:image:alt" content="Titanit vom Bellerberg in der Eifel, fotografiert von Klaus Schäfer">
   <link rel="icon" href="assets/crystal-journey.svg" type="image/svg+xml">
@@ -48,17 +52,22 @@
       </button>
       <nav id="nav" aria-label="Hauptnavigation">
         <a href="#funktionen">Funktionen</a>
+        <a href="#einblicke">Einblicke</a>
         <a href="#download">Download</a>
         <a href="#fragen">Häufige Fragen</a>
         <a class="github" href="https://github.com/RaffaelSchaefer/mineralDB">
           <svg aria-hidden="true"><use href="#github"/></svg>GitHub<svg aria-hidden="true"><use href="#external"/></svg>
         </a>
       </nav>
+      <div class="languages" role="group" aria-label="Sprache">
+        <a lang="de" hreflang="de" href="./" aria-label="Deutsch" aria-current="page">DE</a>
+        <a lang="en" hreflang="en" href="en/" aria-label="English">EN</a>
+      </div>
     </header>
     <section class="wrap hero" id="inhalt" tabindex="-1" aria-labelledby="hero-title">
       <div class="intro">
         <h1 id="hero-title">Deine Mineralien.<br>Bestens sortiert.</h1>
-        <p>Mit Crystal journey erfasst du deine Mineralien, verknüpfst Fotos und markierst Fundorte auf der Karte.</p>
+        <p>Erfasse deine Funde, verknüpfe Fotos und drucke passende Etiketten für deine Sammlungsdosen.</p>
         <div class="actions">
           <a class="button primary" href="#download">
             <svg aria-hidden="true"><use href="#download-icon"/></svg>Herunterladen
@@ -103,8 +112,8 @@
           <path d="m22 13-6 2-4-2m4 2 2 8M26 6l5 4 5-1m-5 1-3 15m-5-6-1 6"/>
           <path fill="#c0dcff" d="m24 27 19-10v18L24 45Z"/>
         </svg>
-        <h2>Sammlung verwalten</h2>
-        <p>Erfasse jede Stufe mit Nummer, Mineral und Begleitmineralen.</p>
+        <h2>Stufen erfassen</h2>
+        <p>Beginne mit dem Mineralnamen. Ergänze Fundort, Begleitminerale und Erwerb, wenn du möchtest.</p>
       </div>
       <div>
         <svg aria-hidden="true" viewBox="0 0 48 48">
@@ -114,8 +123,8 @@
           <path fill="#c0dcff" d="m4 35 9-7 6 5 9-11 9 10v5.5q0 3.5-3.5 3.5h-26Q4 41 4 37.5Z"/>
           <path d="m19 33 4 3.3"/>
         </svg>
-        <h2>Fotos zuordnen</h2>
-        <p>Ordne Fotos über die Stufennummer am Anfang des Dateinamens zu.</p>
+        <h2>Fotos verknüpfen</h2>
+        <p>Wähle die Bilder deiner Stufe direkt aus. Sie behalten ihren Dateinamen und bleiben in ihrem Ordner.</p>
       </div>
       <div>
         <svg aria-hidden="true" viewBox="0 0 48 48">
@@ -126,18 +135,17 @@
           <path stroke-dasharray="2 4" d="M9 34q5-7 14 0t16-6"/>
         </svg>
         <h2>Fundorte kartieren</h2>
-        <p>Markiere Fundstellen auf der Karte und sieh, welche Stücke von dort stammen.</p>
+        <p>Prüfe vorgeschlagene Koordinaten und entdecke auf der Karte, welche Stufen vom selben Ort stammen.</p>
       </div>
       <div>
         <svg aria-hidden="true" viewBox="0 0 48 48">
-          <path fill="#dbeeff" d="M5 11v22a15 6 0 0 0 30 0V11"/>
-          <ellipse cx="20" cy="11" rx="15" ry="6" fill="white"/>
-          <path d="M5 22a15 6 0 0 0 30 0"/>
-          <path fill="white" d="m34 20 10 4v6q0 9-10 14-10-5-10-14v-6Z"/>
-          <path d="m29.5 31 3.3 3.5 6-7"/>
+          <path fill="#c0dcff" d="M4 13h40v29H4z"/>
+          <path fill="#fff" d="M4 6h40v29H4z"/>
+          <path d="M8 10h32v21H8z"/>
+          <path d="M16 16h16M13 21h22M19 26h10"/>
         </svg>
-        <h2>Lokal speichern</h2>
-        <p>Deine Daten bleiben bei dir. Sichere die Sammlung jederzeit ohne Konto oder Cloud.</p>
+        <h2>Etiketten drucken</h2>
+        <p>Gestalte eine Vorlage für deine Sammlung. Schrift und Layout passen sich der jeweiligen Dose an.</p>
       </div>
     </section>
 
@@ -148,65 +156,93 @@
           <legend class="sr-only">App-Ansicht auswählen</legend>
           <div class="view">
             <input id="details" aria-describedby="details-text" type="radio" name="ansicht" checked>
-            <label for="details">Stufendetails <svg aria-hidden="true"><use href="#chevron"/></svg></label>
-            <p id="details-text">Schau dir deine Fotos an und lies Formel, Kristallsystem und Mohs-Härte direkt neben der Stufe ab. Die Kenndaten sind auch offline verfügbar.</p>
-            <a class="screen" href="fundorterkennung/stufe-nachher.png" aria-label="Stufendetails vergrößern">
-              <img src="fundorterkennung/stufe-nachher.png" width="1116" height="826" loading="lazy" alt="Fluorit mit Foto, Kenndaten und Fundort in der Stufenansicht">
+            <label for="details">Mineral und Kenndaten <svg aria-hidden="true"><use href="#chevron"/></svg></label>
+            <p id="details-text">Wähle selbst, was neben dem Foto steht. Formel, Härte und Systematiknummern nach Lapis, Strunz und Dana sind für viele Minerale offline verfügbar.</p>
+            <a class="screen" href="screenshots/de/details.webp" aria-label="Mineral und Kenndaten vergrößern">
+              <img src="screenshots/de/details.webp" width="2560" height="1600" loading="lazy" alt="Titanit vom Bellerberg mit Mikrofoto, Formel und Systematiknummern">
               <svg aria-hidden="true"><use href="#expand"/></svg>
             </a>
           </div>
           <div class="view">
-            <input id="liste" aria-describedby="liste-text" type="radio" name="ansicht">
-            <label for="liste">Suche und Export <svg aria-hidden="true"><use href="#chevron"/></svg></label>
-            <p id="liste-text">Suche nach einem Mineral oder Fundort und grenze die Treffer mit Filtern ein. Exportiere einzelne Stufen oder die ganze Liste als Excel-Datei.</p>
-            <a class="screen" href="fundorterkennung/sammlung-nachher.png" aria-label="Sammlung vergrößern">
-              <img src="fundorterkennung/sammlung-nachher.png" width="1116" height="384" loading="lazy" alt="Drei ausgewählte Stufen in der Sammlung mit Suche, Filtern und Excel-Export">
+            <input id="photos" aria-describedby="photos-text" type="radio" name="ansicht">
+            <label for="photos">Fotogalerie <svg aria-hidden="true"><use href="#chevron"/></svg></label>
+            <p id="photos-text">Öffne Bilder in der Großansicht und markiere deine Favoriten. Von jedem Foto gelangst du direkt zur Stufe.</p>
+            <a class="screen" href="screenshots/de/photos.webp" aria-label="Fotogalerie vergrößern">
+              <img src="screenshots/de/photos.webp" width="2484" height="2046" loading="lazy" alt="Titanit, Mullit, Wollastonit und Quarz vom Bellerberg in der Fotoansicht">
               <svg aria-hidden="true"><use href="#expand"/></svg>
             </a>
           </div>
           <div class="view">
-            <input id="karte" aria-describedby="karte-text" type="radio" name="ansicht">
-            <label for="karte">Fundstellenkarte <svg aria-hidden="true"><use href="#chevron"/></svg></label>
-            <p id="karte-text">Vom Fundgebiet bis zur einzelnen Grube kannst du deine Sammlung auf der Karte erkunden. Wähle einen Ort aus, um alle zugehörigen Stufen zu sehen.</p>
-            <a class="screen" href="fundorterkennung/karte-nachher.png" aria-label="Fundstellenkarte vergrößern">
-              <img src="fundorterkennung/karte-nachher.png" width="1116" height="928" loading="lazy" alt="Karte der Schweiz mit neun Stufen aus der Mineraliengrube Lengenbach">
+            <input id="collection" aria-describedby="collection-text" type="radio" name="ansicht">
+            <label for="collection">Sammlung und Suche <svg aria-hidden="true"><use href="#chevron"/></svg></label>
+            <p id="collection-text">Suche nach Mineral oder Fundort. Markiere einzelne Stufen für den Excel-Export oder übernimm sie direkt in den Druckauftrag.</p>
+            <a class="screen" href="screenshots/de/collection.webp" aria-label="Sammlung und Suche vergrößern">
+              <img src="screenshots/de/collection.webp" width="2560" height="1600" loading="lazy" alt="Vier markierte Stufen vom Bellerberg mit den Aktionen für Excel und Etiketten">
               <svg aria-hidden="true"><use href="#expand"/></svg>
             </a>
           </div>
           <div class="view">
-            <input id="orte" aria-describedby="orte-text" type="radio" name="ansicht">
-            <label for="orte">Fundorte erkennen <svg aria-hidden="true"><use href="#chevron"/></svg></label>
-            <p id="orte-text">Crystal journey gleicht deine Fundortnamen mit einem lokalen Ortsverzeichnis ab. Prüfe die Vorschläge und übernimm nur passende Koordinaten.</p>
-            <a class="screen" href="fundorterkennung/abgleich-nachher.png" aria-label="Fundorterkennung vergrößern">
-              <img src="fundorterkennung/abgleich-nachher.png" width="1116" height="928" loading="lazy" alt="Vorgeschlagene Position der Grube Clara für drei verschiedene Schreibweisen">
+            <input id="map" aria-describedby="map-text" type="radio" name="ansicht">
+            <label for="map">Fundstellenkarte <svg aria-hidden="true"><use href="#chevron"/></svg></label>
+            <p id="map-text">Wähle einen Fundort auf der Karte und rufe alle zugehörigen Stufen auf. Die Ortssuche gleicht Namen mit einem lokalen Verzeichnis ab.</p>
+            <a class="screen" href="screenshots/de/map.webp" aria-label="Fundstellenkarte vergrößern">
+              <img src="screenshots/de/map.webp" width="2560" height="1600" loading="lazy" alt="Fundstellenkarte der Eifel mit dem ausgewählten Bellerberg bei Ettringen">
+              <svg aria-hidden="true"><use href="#expand"/></svg>
+            </a>
+          </div>
+          <div class="view">
+            <input id="labels" aria-describedby="labels-text" type="radio" name="ansicht">
+            <label for="labels">Etiketten gestalten <svg aria-hidden="true"><use href="#chevron"/></svg></label>
+            <p id="labels-text">Kombiniere Felder, Schriften und eigene SVGs. Richte sie am Raster aus und speichere dein Design als Vorlage für weitere Stufen.</p>
+            <a class="screen" href="screenshots/de/labels.webp" aria-label="Etiketten gestalten vergrößern">
+              <img src="screenshots/de/labels.webp" width="2560" height="1600" loading="lazy" alt="Etiketteneditor mit einer eigenen Vorlage für Titanit">
+              <svg aria-hidden="true"><use href="#expand"/></svg>
+            </a>
+          </div>
+          <div class="view">
+            <input id="print" aria-describedby="print-text" type="radio" name="ansicht">
+            <label for="print">Druckbogen und PDF <svg aria-hidden="true"><use href="#chevron"/></svg></label>
+            <p id="print-text">Lege die Größe für jede Dose fest. Optimiere den Bogen für gerade Schnitte oder weniger Papier und drucke ihn direkt oder als PDF.</p>
+            <a class="screen" href="screenshots/de/print.webp" aria-label="Druckbogen und PDF vergrößern">
+              <img src="screenshots/de/print.webp" width="2560" height="1600" loading="lazy" alt="Zehn Etiketten in zwei Größen mit Schnittmarken auf einem A5-Querbogen">
+              <svg aria-hidden="true"><use href="#expand"/></svg>
+            </a>
+          </div>
+          <div class="view">
+            <input id="settings" aria-describedby="settings-text" type="radio" name="ansicht">
+            <label for="settings">Sprache und Einstellungen <svg aria-hidden="true"><use href="#chevron"/></svg></label>
+            <p id="settings-text">Wechsle zwischen Deutsch und Englisch und passe die Schriftgröße an. Über die Suche findest du auch die Schalter für Karte, Fotos und Etiketten.</p>
+            <a class="screen" href="screenshots/de/settings.webp" aria-label="Sprache und Einstellungen vergrößern">
+              <img src="screenshots/de/settings.webp" width="2560" height="1600" loading="lazy" alt="Durchsuchbare Einstellungen für Sprache, Farbschema und Schriftgröße">
               <svg aria-hidden="true"><use href="#expand"/></svg>
             </a>
           </div>
         </fieldset>
+        <p class="credits">Beispielsammlung mit Mikrofotografien von <a href="https://github.com/RaffaelSchaefer/mineralDB/tree/main/docs#bildnachweise">Klaus Schäfer</a></p>
       </div>
     </section>
 
     <section class="wrap split" id="download" aria-labelledby="download-title">
       <div>
         <h2 id="download-title">Download</h2>
-        <p>Crystal journey ist kostenlos und auf Deutsch verfügbar. Beim Start prüft die App, ob es ein Update gibt.</p>
+        <p>Crystal journey ist kostenlos und auf Deutsch und Englisch verfügbar. Deine Sammlung liegt auf deinem Rechner. Du brauchst kein Konto.</p>
         <a class="link" href="https://github.com/RaffaelSchaefer/mineralDB/releases/latest">
-          <span id="release">Version 0.4.0</span> auf GitHub <svg aria-hidden="true"><use href="#external"/></svg>
+          <span id="release">Version 1.0.0</span> auf GitHub <svg aria-hidden="true"><use href="#external"/></svg>
         </a>
       </div>
       <div class="installers">
         <div class="installer">
           <svg aria-hidden="true"><use href="#windows"/></svg>
-          <div><h3>Windows</h3><p>x64 <span>EXE</span> <span id="windows-size">10,8 MB</span></p></div>
-          <a class="button primary" id="windows-link" aria-label="Crystal journey für Windows herunterladen" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v0.4.0/Crystal-journey_0.4.0_x64-setup.exe">
+          <div><h3>Windows</h3><p>x64 <span>EXE</span> <span id="windows-size">13,4 MB</span></p></div>
+          <a class="button primary" id="windows-link" aria-label="Crystal journey für Windows herunterladen" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.0.0/Crystal-journey_1.0.0_x64-setup.exe">
             <svg aria-hidden="true"><use href="#download-icon"/></svg>Herunterladen
           </a>
           <p>Öffne die EXE-Datei und folge dem Installationsassistenten. Der Installer ist unsigniert, daher kann Windows SmartScreen eine Warnung anzeigen.</p>
         </div>
         <div class="installer">
           <svg aria-hidden="true"><use href="#apple"/></svg>
-          <div><h3>macOS</h3><p>Apple Silicon <span>DMG</span> <span id="mac-size">13,1 MB</span></p></div>
-          <a class="button primary" id="mac-link" aria-label="Crystal journey für macOS herunterladen" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v0.4.0/Crystal-journey_0.4.0_aarch64.dmg">
+          <div><h3>macOS</h3><p>Apple Silicon <span>DMG</span> <span id="mac-size">15,8 MB</span></p></div>
+          <a class="button primary" id="mac-link" aria-label="Crystal journey für macOS herunterladen" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.0.0/Crystal-journey_1.0.0_aarch64.dmg">
             <svg aria-hidden="true"><use href="#download-icon"/></svg>Herunterladen
           </a>
           <p>Öffne die DMG-Datei und ziehe die App in „Programme“. Die App ist nicht von Apple notarisiert. macOS kann den ersten Start blockieren.</p>
@@ -223,20 +259,32 @@
       </div>
       <div>
         <details>
+          <summary>Was ist neu in Version 1.0?</summary>
+          <p>Du kannst eigene Etiketten gestalten, mehrere Dosengrößen auf einem Bogen kombinieren und als PDF speichern. Bei den Kenndaten wählst du für die ganze Sammlung aus, welche Felder und Systematiknummern erscheinen. Die Einstellungen haben eine Suche, und die App spricht jetzt auch Englisch. Ein optionaler Rundgang hilft dir beim Einstieg.</p>
+        </details>
+        <details>
           <summary>Wie lege ich meine erste Stufe an?</summary>
-          <p>Wähle beim ersten Start „Erste Stufe anlegen“ und gib den Mineralnamen ein. Nummer, Fundort und Fotos sind optional. Direkt ausgewählte Fotos dürfen beliebige Dateinamen haben. Mit „Rundgang starten“ kannst du die App zuerst kennenlernen. Die Bilder auf dieser Seite zeigen eine Beispielsammlung. Die App startet leer.</p>
+          <p>Wähle beim ersten Start „Erste Stufe anlegen“ und gib den Mineralnamen ein. Alle weiteren Angaben sind optional. Mit „Rundgang starten“ kannst du die App zuerst kennenlernen. Die Sammlung ist am Anfang leer.</p>
+        </details>
+        <details>
+          <summary>Wie wechsle ich die Sprache?</summary>
+          <p>Wähle beim ersten Start oder unter „Einstellungen → Allgemein → Sprache“ Deutsch oder Englisch. Deine Einträge und eigenen Etikettentexte bleiben so, wie du sie eingegeben hast.</p>
+        </details>
+        <details>
+          <summary>Passen die Etiketten auch auf meine Dosen?</summary>
+          <p>Du kannst Breite und Höhe in Millimetern frei eingeben oder 25 × 25, 40 × 30 oder 55 × 37 mm wählen. Auch verschiedene Größen passen auf ein Blatt. Drucke mit 100 %, damit die Maße stimmen.</p>
         </details>
         <details>
           <summary>Kann ich meine Tabelle importieren?</summary>
-          <p>Ja, wenn deine ODS-Datei auf dem ersten Tabellenblatt die 13 vorgegebenen Spalten hat. Wähle beim ersten Start „Überspringen“. Solange die Sammlung leer ist, findest du den Import unter „Einstellungen → Daten &amp; Sicherung → ODS importieren“. Die Vorschau zeigt die Anzahl der Stufen und Fotoverweise. Den Fotoindex kannst du separat einschalten.</p>
+          <p>Eine leere Sammlung kann eine ODS-Datei mit 13 festgelegten Spalten einlesen. Wähle beim ersten Start „Überspringen“ und dann „Einstellungen → Daten &amp; Sicherung → ODS importieren“. Dort siehst du die benötigten Spalten. Die automatische Fotozuordnung nach Dateinamen ist optional.</p>
         </details>
         <details>
           <summary>Funktioniert Crystal journey ohne Internet?</summary>
-          <p>Ja. Stufen, Fotos, Suche, Kenndaten und die Fundorterkennung funktionieren offline. Für die Hintergrundkarte, externe Links und Updates brauchst du eine Verbindung. Die App synchronisiert deine Sammlung nicht mit anderen Geräten.</p>
+          <p>Ja. Stufen, Fotos, Suche, Kenndaten, Etikettendruck und Fundorterkennung funktionieren offline. Für die Hintergrundkarte, externe Links und Updates brauchst du eine Verbindung.</p>
         </details>
         <details>
           <summary>Wie sichere ich meine Sammlung und Fotos?</summary>
-          <p>Wähle in den Einstellungen „Jetzt sichern“. Die Sicherung enthält deine Sammlung und die Dateipfade zu den Fotos. Kopiere die Fotos selbst separat auf ein anderes Laufwerk. Mit „Wiederherstellen“ kannst du die Datenbank wieder einlesen.</p>
+          <p>Wähle „Einstellungen → Daten &amp; Sicherung → Jetzt sichern“. Die Sicherung enthält deine Sammlung und die Dateipfade zu den Fotos. Kopiere die Fotos selbst separat auf ein anderes Laufwerk. Mit „Wiederherstellen“ kannst du die Datenbank wieder einlesen.</p>
         </details>
         <details>
           <summary>Was tun, wenn die Installation blockiert wird?</summary>
@@ -249,14 +297,17 @@
     <div class="wrap">
       <a class="brand" href="#start"><img src="assets/crystal-journey.svg" alt="" width="32" height="32">Crystal journey</a>
       <a href="https://github.com/RaffaelSchaefer/mineralDB">GitHub</a>
-      <a href="https://github.com/RaffaelSchaefer/mineralDB/issues">Fehler melden</a>
+      <a href="https://github.com/RaffaelSchaefer/mineralDB/issues/new?template=bug-de.md">Fehler melden</a>
+      <a href="https://github.com/RaffaelSchaefer/mineralDB/issues/new?template=feature-de.md">Funktionswunsch</a>
       <a href="https://github.com/RaffaelSchaefer/mineralDB/tree/main/docs#bildnachweise">Bildnachweise</a>
     </div>
   </footer>
 
   <dialog aria-label="Großansicht">
     <div class="viewer-actions">
-      <span></span>
+      <span aria-live="polite"></span>
+      <button type="button" class="prev" aria-label="Vorheriges Bild"><svg aria-hidden="true"><use href="#chevron"/></svg></button>
+      <button type="button" class="next" aria-label="Nächstes Bild"><svg aria-hidden="true"><use href="#chevron"/></svg></button>
       <button type="button" aria-label="Originalgröße" aria-pressed="false">
         <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6"/><path d="M10 7v6"/></svg>
       </button>
@@ -264,7 +315,7 @@
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></svg>
       </button>
     </div>
-    <div class="photo-frame" tabindex="0"><img src="fundorterkennung/stufe-nachher.png" loading="lazy" alt=""></div>
+    <div class="photo-frame" tabindex="0"><img src="screenshots/de/details.webp" loading="lazy" alt=""></div>
   </dialog>
 </body>
 </html>
