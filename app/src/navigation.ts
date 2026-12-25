@@ -1,14 +1,33 @@
-import type { Filter, Page } from "./api";
+import type { Features, Filter, Page } from "./api";
 
 export type LabelJob = { ids: number[]; selected: boolean };
 
+export function listOrder(ids: number[], selection?: ReadonlySet<number>) {
+  return selection?.size ? ids.filter((id) => selection.has(id)) : ids;
+}
+
 export function labelJob(
   ids: number[],
+  total: number,
   selection?: ReadonlySet<number>,
 ): LabelJob {
-  return selection?.size
-    ? { ids: ids.filter((id) => selection.has(id)), selected: true }
-    : { ids, selected: false };
+  // Auch eine Suche kann auf die gesamte Sammlung zutreffen.
+  if (!selection?.size && ids.length >= total)
+    return { ids: [], selected: false };
+  return { ids: listOrder(ids, selection), selected: !!selection?.size };
+}
+
+export function pageEnabled(page: Page, features: Features) {
+  switch (page) {
+    case "Fotos":
+      return features.galleryEnabled;
+    case "Fundstellenkarte":
+      return features.mapEnabled;
+    case "Etiketten":
+      return features.labelsEnabled;
+    default:
+      return true;
+  }
 }
 
 export type Route = {
@@ -25,6 +44,18 @@ export type Route = {
 };
 
 export type History = { past: Route[]; current: Route; future: Route[] };
+
+// Beim Umschalten in den Einstellungen auch Rückwärts- und Vorwärtsziele aktualisieren.
+export function filterHistory(history: History, features: Features): History {
+  function keep(entry: Route) {
+    return pageEnabled(entry.page, features);
+  }
+  return {
+    ...history,
+    past: history.past.filter(keep),
+    future: history.future.filter(keep),
+  };
+}
 
 export function start(current: Route): History {
   return { past: [], current, future: [] };

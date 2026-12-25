@@ -157,7 +157,7 @@ export function Specimen({
         <Button icon={<Edit20Regular />} onClick={edit}>
           Bearbeiten
         </Button>
-        {place && (
+        {prefs.mapEnabled && place && (
           <Button
             appearance="subtle"
             icon={<Location20Regular />}

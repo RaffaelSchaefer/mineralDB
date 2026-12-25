@@ -1,65 +1,21 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@fluentui/react-components";
 import { ArrowRight16Regular, Checkmark16Regular } from "@fluentui/react-icons";
-import type { Meta } from "./api";
+import type { Meta, Prefs } from "./api";
+import { tutorialSteps } from "./tutorialSteps";
 import "./tutorial.css";
-
-type Step = {
-  target: string;
-  title: string;
-  text: string;
-  position?: "right" | "right-end";
-};
-
-function steps({ count, photos }: Meta): Step[] {
-  const add = {
-    target: "add",
-    title: count ? "Eine Stufe anlegen" : "Deine erste Stufe",
-    text: count
-      ? "Mit „Neue Stufe“ erfasst du einen Fund. Zum Speichern reicht der Mineralname. Nummer, Fundort und Fotos kannst du später ergänzen."
-      : "Für „Neue Stufe“ reicht ein Mineralname wie Quarz. Eine Tabelle kannst du nur importieren, solange die Sammlung leer ist.",
-  };
-  const search = {
-    target: "search",
-    title: "Stufen finden",
-    text: "Suche nach Nummer, Mineral oder Fundort. Mit „Filter hinzufügen“ grenzt du die Treffer ein. Ein Klick auf eine Zeile öffnet die Stufe.",
-  };
-  return [
-    ...(count ? [search, add] : [add, search]),
-    {
-      target: "Fotos",
-      title: photos ? "Fotos ansehen" : "Fotos hinzufügen",
-      text: photos
-        ? "Unter „Fotos“ siehst du alle Stufen mit Bildern. Klicke auf ein Foto für die Großansicht oder auf den Namen, um die Stufe zu öffnen."
-        : "Öffne eine Stufe und wähle „Foto hinzufügen“. Unter „Fotos“ siehst du dann alle Stufen mit verknüpften Bildern.",
-      position: "right",
-    },
-    {
-      target: "Fundstellenkarte",
-      title: "Fundort markieren",
-      text: "Wähle auf der Fundstellenkarte einen Fundort und klicke auf die passende Stelle. „Position speichern“ übernimmt die Koordinaten für alle Stufen dieses Fundorts.",
-      position: "right",
-    },
-    {
-      target: "Einstellungen",
-      title: count ? "Deine Sammlung sichern" : "Sicherung öffnen",
-      text: count
-        ? "In den Einstellungen speicherst du mit „Jetzt sichern“ alle Stufen, Fundorte und Fotopfade. Sichere die Fotodateien separat."
-        : "Schon eine Sicherung vorhanden? Öffne sie in den Einstellungen mit „Wiederherstellen“. Hier kannst du auch das Tutorial erneut starten.",
-      position: "right-end",
-    },
-  ];
-}
 
 export default function Tutorial({
   meta,
+  prefs,
   close,
 }: {
   meta: Meta;
+  prefs: Prefs;
   close: () => void;
 }) {
   const [index, setIndex] = useState(0);
-  const tour = steps(meta);
+  const tour = tutorialSteps(meta, prefs);
   const step = tour[index];
   const last = index === tour.length - 1;
   const dialog = useRef<HTMLDialogElement>(null);
@@ -79,6 +35,7 @@ export default function Tutorial({
   useLayoutEffect(() => {
     const el = dialog.current!;
     const target = document.querySelector(`[data-tutorial="${step.target}"]`)!;
+    const tip = el.querySelector<HTMLElement>(".tutorial-tip")!;
     function position() {
       const { left, top, width, height, bottom } =
         target.getBoundingClientRect();
@@ -88,6 +45,17 @@ export default function Tutorial({
         width: `${width}px`,
         height: `${height}px`,
       });
+      // Am Fensterende nur den Hinweis verschieben. Der Pfeil bleibt
+      // am hervorgehobenen Button, auch nach einem Umbruch der Kopfzeile.
+      const offset = Math.min(
+        0,
+        (step.position
+          ? innerHeight - top - tip.offsetHeight
+          : innerWidth - left - tip.offsetWidth) - 12,
+      );
+      const center = Math.min(48, (step.position ? height : width) / 2);
+      el.style.setProperty("--tip-offset", `${offset}px`);
+      el.style.setProperty("--tip-arrow", `${center - offset - 7}px`);
       el.classList.toggle(
         "above",
         !step.position && top > innerHeight - bottom,
@@ -98,6 +66,7 @@ export default function Tutorial({
     // Bei schmalen Fenstern klappt die Navigation ein oder die Kopfzeile bricht um.
     const observer = new ResizeObserver(position);
     observer.observe(target);
+    observer.observe(tip);
     for (const part of document.querySelectorAll(
       ".collection, .collectionTitle",
     ))

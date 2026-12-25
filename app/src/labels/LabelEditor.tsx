@@ -15,7 +15,6 @@ import {
   Position,
   BoxSize,
   Numeric,
-  mm,
 } from "./Controls";
 import { arrange, drawLabel, type Item, type Design } from "./design";
 import { type Metrics } from "./fonts";
@@ -207,23 +206,15 @@ export default function LabelEditor({
                 />
               </div>
             )}
+            {ids && ids.length > 1 && (
+              <Pager page={row} count={ids.length} label="Stufe" go={setRow} />
+            )}
+            {label && <TinyText labels={[label]} />}
           </div>
           {design.preset === "Sammlungsdose" && <BoxControls {...edit} />}
           <DesignControls {...edit} />
         </aside>
         <div className="labelWork">
-          <div className="labelBar">
-            <h2>{ids?.length ? "Vorschau" : "Beispielstufe"}</h2>
-            {valid && (
-              <span>
-                {mm(sheet.width)} × {mm(sheet.height)} mm
-              </span>
-            )}
-            {label && <TinyText labels={[label]} />}
-            {ids?.length && (
-              <Pager page={row} count={ids.length} label="Stufe" go={setRow} />
-            )}
-          </div>
           <EditorToolbar
             {...edit}
             sheet={sheet}
@@ -255,6 +246,7 @@ export default function LabelEditor({
           ) : (
             <Spinner label="Vorschau wird geladen …" />
           )}
+          {/* Beim ersten Ziehen darf sich das Etikett nicht unter dem Zeiger verschieben. */}
           {!box && <div className="labelPositionSpace" />}
           {box && (
             <Position

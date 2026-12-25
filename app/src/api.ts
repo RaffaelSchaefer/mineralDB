@@ -80,7 +80,13 @@ export type Page =
   | "Etiketten"
   | "Papierkorb"
   | "Einstellungen";
-export type Prefs = {
+export type Features = {
+  galleryEnabled: boolean;
+  mapEnabled: boolean;
+  labelsEnabled: boolean;
+  excelEnabled: boolean;
+};
+export type Prefs = Features & {
   theme: "light" | "dark" | "system";
   size: number;
   convert: boolean;

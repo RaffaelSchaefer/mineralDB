@@ -321,7 +321,7 @@ export default function LabelStudio({
         <LabelEditor
           initial={edited}
           initialRow={previewRow}
-          ids={job?.ids}
+          ids={jobReady ? job.ids : undefined}
           templates={library}
           metrics={metrics}
           mark={mark}
@@ -353,9 +353,7 @@ export default function LabelStudio({
               >
                 <Print20Regular />
                 Druckauftrag
-                {jobReady && (
-                  <span className="jobCount">{number(job.ids.length)}</span>
-                )}
+                <span className="jobCount">{number(job?.ids.length ?? 0)}</span>
               </button>
             </div>
             {!printing && (
@@ -407,8 +405,8 @@ export default function LabelStudio({
             <div className="empty">
               <h2>Welche Stufen möchtest du beschriften?</h2>
               <p>
-                Markiere Stufen in der Sammlung und wähle „Etiketten …“. Ohne
-                Markierung werden alle aktuellen Treffer übernommen.
+                Markiere Stufen in der Sammlung oder grenze die Treffer mit der
+                Suche ein. Wähle anschließend „Etiketten“.
               </p>
               <Button appearance="primary" onClick={collection}>
                 Stufen auswählen

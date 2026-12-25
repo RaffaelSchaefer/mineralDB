@@ -35,6 +35,7 @@ import {
   number,
   useQuery,
   type Detail,
+  type Features,
   type Filter,
   type Row,
   type Meta,
@@ -46,7 +47,7 @@ import { canRank, conditions, removeLast, type Search } from "./search";
 import { SearchControls } from "./SearchControls";
 import { createHighlights } from "./Highlight";
 
-import { labelJob } from "./navigation";
+import { listOrder } from "./navigation";
 
 const columns = [
   ["code", "Nummer", "Ohne Nummer"],
@@ -90,6 +91,7 @@ type Props = {
   selection?: ReadonlySet<number>;
   setSelection: (selection: ReadonlySet<number>) => void;
   labels: () => void;
+  features: Features;
   anchor?: number;
   meta: Meta;
   filter: Filter;
@@ -109,6 +111,7 @@ export default function Collection({
   selection = new Set<number>(),
   setSelection,
   labels,
+  features,
   anchor,
   filter: f,
   change,
@@ -195,20 +198,23 @@ export default function Collection({
       ? "Stufen ohne Foto zuerst anzeigen"
       : "Stufen mit Foto zuerst anzeigen";
   const arrow = f.desc ? <ArrowDown16Regular /> : <ArrowUp16Regular />;
+  const selectable = features.excelEnabled || features.labelsEnabled;
   const full = ids?.length && ids.length === selection.size;
   const exportCount = selection.size || ids?.length || 0;
   async function exportRows() {
     if (!ids?.length || exporting) return;
     setExporting(true);
     try {
-      await exportXlsx(labelJob(ids, selection).ids, notify);
+      await exportXlsx(listOrder(ids, selection), notify);
     } finally {
       setExporting(false);
     }
   }
   const count = (
     <span className="count" aria-live="polite">
-      {selection.size > 0 ? number(selection.size) + " ausgewählt · " : ""}
+      {selectable && selection.size > 0
+        ? number(selection.size) + " ausgewählt · "
+        : ""}
       {ids
         ? number(ids.length) +
           " von " +
@@ -256,43 +262,51 @@ export default function Collection({
                 Importieren
               </Button>
             )}
-            <Button
-              appearance="subtle"
-              disabled={!ids?.length || exporting}
-              icon={
-                exporting ? (
-                  <Spinner size="tiny" />
-                ) : (
-                  <ArrowExportLtr20Regular />
-                )
-              }
-              title={
-                number(exportCount) +
-                (selection.size ? " ausgewählte " : " ") +
-                (exportCount === 1 ? "Stufe" : "Stufen") +
-                " als Excel-Datei (.xlsx) exportieren"
-              }
-              onClick={exportRows}
-            >
-              {exporting
-                ? "Export läuft …"
-                : selection.size
-                  ? "Auswahl als Excel …"
-                  : "Treffer als Excel …"}
-            </Button>
-            <Button
-              appearance="subtle"
-              disabled={!ids?.length || exporting}
-              icon={<Tag20Regular />}
-              title={
-                selection.size
-                  ? "Etikettengrößen für die Auswahl festlegen"
-                  : "Etikettengrößen für alle Treffer festlegen"
-              }
-              onClick={labels}
-            >
-              Etiketten …
-            </Button>
+            {features.excelEnabled && (
+              <Button
+                data-tutorial="excel"
+                appearance="subtle"
+                disabled={!ids?.length || exporting}
+                icon={
+                  exporting ? (
+                    <Spinner size="tiny" />
+                  ) : (
+                    <ArrowExportLtr20Regular />
+                  )
+                }
+                title={
+                  number(exportCount) +
+                  (selection.size ? " ausgewählte " : " ") +
+                  (exportCount === 1 ? "Stufe" : "Stufen") +
+                  " als Excel-Datei (.xlsx) exportieren"
+                }
+                onClick={exportRows}
+              >
+                {exporting
+                  ? "Export läuft …"
+                  : selection.size
+                    ? "Auswahl als Excel"
+                    : "Treffer als Excel"}
+              </Button>
+            )}
+            {features.labelsEnabled && (
+              <Button
+                data-tutorial="labels"
+                appearance="subtle"
+                disabled={!ids?.length || exporting}
+                icon={<Tag20Regular />}
+                title={
+                  selection.size
+                    ? "Etikettengrößen für die Auswahl festlegen"
+                    : ids && ids.length < meta.count
+                      ? "Etikettengrößen für die Treffer festlegen"
+                      : "Leeren Druckauftrag öffnen. Markiere zuerst Stufen oder grenze die Liste ein."
+                }
+                onClick={labels}
+              >
+                Etiketten
+              </Button>
+            )}
           </div>
         )}
         {count}
@@ -351,7 +365,13 @@ export default function Collection({
         </div>
       ) : (
         <div
-          className={f.photos ? "gallery scroll" : "table scroll"}
+          className={
+            f.photos
+              ? "gallery scroll"
+              : selectable
+                ? "table scroll"
+                : "table scroll noSelection"
+          }
           ref={list}
           onScroll={(e) => {
             const top = e.currentTarget.scrollTop;
@@ -361,11 +381,13 @@ export default function Collection({
         >
           {!f.photos && (
             <div className="grid head">
-              <Checkbox
-                aria-label="Alle Treffer auswählen"
-                checked={full ? true : selection.size ? "mixed" : false}
-                onChange={() => setSelection(new Set(full ? [] : ids))}
-              />
+              {selectable && (
+                <Checkbox
+                  aria-label="Alle Treffer auswählen"
+                  checked={full ? true : selection.size ? "mixed" : false}
+                  onChange={() => setSelection(new Set(full ? [] : ids))}
+                />
+              )}
               <button
                 type="button"
                 className="plain photoSort"
@@ -475,16 +497,19 @@ export default function Collection({
                 ) : (
                   <div
                     className={
-                      "grid row" + (selection.has(row.id) ? " selected" : "")
+                      "grid row" +
+                      (selectable && selection.has(row.id) ? " selected" : "")
                     }
                     key={row.id}
                     style={{ height }}
                   >
-                    <Checkbox
-                      aria-label={"Stufe auswählen " + row.code}
-                      checked={selection.has(row.id)}
-                      onChange={() => toggle(row.id)}
-                    />
+                    {selectable && (
+                      <Checkbox
+                        aria-label={"Stufe auswählen " + row.code}
+                        checked={selection.has(row.id)}
+                        onChange={() => toggle(row.id)}
+                      />
+                    )}
                     <button
                       type="button"
                       className="plain rowData"

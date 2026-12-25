@@ -23,8 +23,8 @@
 .tutorial-tip {
   position: absolute;
   top: calc(100% + 20px);
-  left: 0;
-  width: 410px;
+  left: var(--tip-offset);
+  width: min(440px, 100vw - 24px);
   padding: 20px;
   border-radius: var(--borderRadiusXLarge);
   background: var(--base);
@@ -34,7 +34,7 @@
   content: "";
   position: absolute;
   top: -7px;
-  left: 40px;
+  left: clamp(12px, var(--tip-arrow), 100% - 26px);
   width: 14px;
   height: 14px;
   transform: rotate(45deg);
@@ -49,26 +49,19 @@
   bottom: -7px;
 }
 .tutorial[data-position] .tutorial-tip {
-  top: 0;
+  top: var(--tip-offset);
   left: calc(100% + 20px);
 }
 .tutorial[data-position] .tutorial-tip::before {
-  top: 13px;
+  top: clamp(12px, var(--tip-arrow), 100% - 26px);
   left: -7px;
-}
-.tutorial[data-position="right-end"] .tutorial-tip {
-  top: auto;
-  bottom: 0;
-}
-.tutorial[data-position="right-end"] .tutorial-tip::before {
-  top: auto;
-  bottom: 13px;
 }
 .tutorial-heading {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 4px 12px;
 }
 .tutorial-heading span {
   white-space: nowrap;

@@ -54,6 +54,8 @@ import { countryTotals, locationRule } from "./countries";
 import {
   afterDelete,
   labelJob,
+  pageEnabled,
+  filterHistory,
   mouseDirection,
   resultDirection,
   start,
@@ -66,6 +68,7 @@ import { Confirm } from "./shared";
 import Settings from "./Settings";
 import Onboarding from "./Onboarding";
 import Tutorial from "./Tutorial";
+import { getPrefs } from "./preferences";
 import type { Order } from "./labels/order";
 import { TitleBar } from "./TitleBar";
 import "./style.css";
@@ -81,24 +84,6 @@ const pages = [
   ["Einstellungen", Settings20Regular, Settings20Filled],
 ] as const;
 const appearance = window.matchMedia("(prefers-color-scheme: dark)");
-const defaultPrefs: Prefs = {
-  theme: "light",
-  size: 1,
-  convert: true,
-  atlas: false,
-  mineralFacts: true,
-  locationSuggestions: true,
-};
-function getPrefs(): Prefs {
-  try {
-    return {
-      ...defaultPrefs,
-      ...JSON.parse(localStorage.getItem("prefs") ?? "{}"),
-    };
-  } catch {
-    return defaultPrefs;
-  }
-}
 function App() {
   const [order, keepOrder] = useState<Order>();
   const [collapsed, toggle] = useState(false);
@@ -130,6 +115,8 @@ function App() {
   const [update, offer] = useState<string | null>(null);
   const [updating, setUpdating] = useState(false);
   const meta = useQuery<Meta>("meta", {}, version, 0, revision);
+  const m = meta.data;
+  const countries = useMemo(() => countryTotals(m?.places ?? []), [m]);
   const detail = useQuery<Detail>(
     "detail",
     id ? { id } : null,
@@ -212,6 +199,11 @@ function App() {
     edit(false);
     message(undefined);
   }
+  function changePrefs(next: Prefs) {
+    setPrefs(next);
+    setHistory((h) => filterHistory(h, next));
+    if (!next.labelsEnabled) keepOrder(undefined);
+  }
   function change(next: Filter) {
     setHistory({
       ...history,
@@ -239,7 +231,7 @@ function App() {
     if (next !== current) guard(() => display(next));
   }
   function navigate(to: Page, site?: Place, print = false) {
-    if (busy) return;
+    if (busy || !pageEnabled(to, prefs)) return;
     if (
       to === "Sammlung" &&
       page === "Etiketten" &&
@@ -258,8 +250,8 @@ function App() {
       display(
         visit(snapshot(), {
           page: to,
-          ...(to === "Etiketten" && page === "Sammlung" && !id && ids?.length
-            ? { job: labelJob(ids, history.current.selection), print }
+          ...(to === "Etiketten" && page === "Sammlung" && !id && ids && m
+            ? { job: labelJob(ids, m.count, history.current.selection), print }
             : {}),
           focus: site?.id ?? null,
           scroll: 0,
@@ -326,8 +318,6 @@ function App() {
     message(undefined);
     setManualImport(true);
   }
-  const m = meta.data;
-  const countries = useMemo(() => countryTotals(m?.places ?? []), [m]);
   const setup = m?.count === 0 && (m.onboarding || manualImport);
   const standalone = setup || (!m && version === 0);
   const d = id ? detail.data : undefined;
@@ -534,7 +524,7 @@ function App() {
         <Settings
           prefs={prefs}
           meta={m}
-          setPrefs={setPrefs}
+          setPrefs={changePrefs}
           refresh={(restored) => {
             if (restored) {
               keepOrder(undefined);
@@ -579,6 +569,7 @@ function App() {
           change={change}
           refresh={refresh}
           results={results}
+          features={prefs}
           selection={history.current.selection}
           setSelection={(selection) =>
             setHistory((h) => ({
@@ -597,7 +588,7 @@ function App() {
           size={prefs.size}
         />
         {tutorial && page === "Sammlung" && (
-          <Tutorial meta={m} close={() => setTutorial(false)} />
+          <Tutorial meta={m} prefs={prefs} close={() => setTutorial(false)} />
         )}
       </>
     );
@@ -628,20 +619,22 @@ function App() {
           >
             <Navigation20Regular />
           </button>
-          {pages.map(([name, Regular, Filled]) => (
-            <button
-              key={name}
-              data-tutorial={name}
-              title={name}
-              aria-label={name}
-              aria-current={page === name ? "page" : undefined}
-              className="plain nav"
-              onClick={() => navigate(name)}
-            >
-              {page === name ? <Filled /> : <Regular />}
-              <span>{name}</span>
-            </button>
-          ))}
+          {pages
+            .filter(([name]) => pageEnabled(name, prefs))
+            .map(([name, Regular, Filled]) => (
+              <button
+                key={name}
+                data-tutorial={name}
+                title={name}
+                aria-label={name}
+                aria-current={page === name ? "page" : undefined}
+                className="plain nav"
+                onClick={() => navigate(name)}
+              >
+                {page === name ? <Filled /> : <Regular />}
+                <span>{name}</span>
+              </button>
+            ))}
         </nav>
       )}
       <main className={standalone ? "standalone" : undefined}>

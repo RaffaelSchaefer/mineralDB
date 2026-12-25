@@ -18,6 +18,14 @@ import {
 import { type Meta, type Prefs, type Notice, number, request } from "./api";
 import { Confirm, exportXlsx } from "./shared";
 import licenses from "../THIRD-PARTY-NOTICES.txt?raw";
+
+const features = [
+  ["galleryEnabled", "Fotogalerie"],
+  ["mapEnabled", "Fundstellenkarte"],
+  ["labelsEnabled", "Etiketten"],
+  ["excelEnabled", "Liste als Excel"],
+] as const;
+
 type Props = {
   meta: Meta;
   prefs: Prefs;
@@ -117,6 +125,23 @@ export default function Settings({
             <p>Strg und Plus oder Minus ändern die Schriftgröße jederzeit.</p>
           </article>
           <article>
+            <h2>Funktionen</h2>
+            <div className="featureSwitches">
+              {features.map(([key, label]) => (
+                <Switch
+                  key={key}
+                  label={label}
+                  checked={prefs[key]}
+                  onChange={(_, d) => setPrefs({ ...prefs, [key]: d.checked })}
+                />
+              ))}
+            </div>
+            <p>
+              Die Auswahl gilt für dieses Gerät. Deine Daten und Designs bleiben
+              beim Ausschalten erhalten.
+            </p>
+          </article>
+          <article>
             <h2>Nachschlagen</h2>
             <div className="referenceSetting">
               <Switch
@@ -144,20 +169,22 @@ export default function Settings({
                 den Mineralnamen oder den gespeicherten Fundort-Link.
               </p>
             </div>
-            <div className="referenceSetting">
-              <Switch
-                label="Fundorterkennung auf der Karte anbieten"
-                aria-describedby="locations-hint"
-                checked={prefs.locationSuggestions}
-                onChange={(_, d) =>
-                  setPrefs({ ...prefs, locationSuggestions: d.checked })
-                }
-              />
-              <p id="locations-hint">
-                Der Abgleich mit Wikidata, GeoNames und OpenStreetMap läuft
-                lokal auf Wunsch. Gespeicherte Positionen bleiben erhalten.
-              </p>
-            </div>
+            {prefs.mapEnabled && (
+              <div className="referenceSetting">
+                <Switch
+                  label="Fundorterkennung auf der Karte anbieten"
+                  aria-describedby="locations-hint"
+                  checked={prefs.locationSuggestions}
+                  onChange={(_, d) =>
+                    setPrefs({ ...prefs, locationSuggestions: d.checked })
+                  }
+                />
+                <p id="locations-hint">
+                  Der Abgleich mit Wikidata, GeoNames und OpenStreetMap läuft
+                  lokal auf Wunsch. Gespeicherte Positionen bleiben erhalten.
+                </p>
+              </div>
+            )}
           </article>
           <article>
             <h2>Währung</h2>

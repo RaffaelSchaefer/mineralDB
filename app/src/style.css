@@ -194,8 +194,14 @@ main > .fui-MessageBar {
 .collection h1 {
   margin-bottom: -2px;
 }
-.tools.actions {
-  gap: 4px;
+.collectionTitle .actions {
+  gap: 10px;
+}
+.collectionTitle .actions .fui-Button {
+  min-height: 36px;
+  padding-inline: 14px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .count {
   color: var(--muted);
@@ -210,6 +216,7 @@ main > .fui-MessageBar {
 }
 .table {
   --table-width: 884px;
+  --selection-width: 48px;
   margin-top: 8px;
   position: relative;
 }
@@ -223,7 +230,7 @@ main > .fui-MessageBar {
 .grid {
   display: grid;
   grid-template-columns:
-    48px 36px minmax(122px, 1.4fr) minmax(112px, 1.3fr)
+    var(--selection-width) 36px minmax(122px, 1.4fr) minmax(112px, 1.3fr)
     minmax(128px, 1.55fr) minmax(138px, 2fr) minmax(155px, 2fr)
     minmax(84px, 1fr) 52px;
   align-items: center;
@@ -257,7 +264,11 @@ main > .fui-MessageBar {
   white-space: nowrap;
   padding: 0 8px;
 }
+.table.noSelection {
+  --selection-width: 0px;
+}
 .grid.head > button.plain.photoSort {
+  grid-column: 2;
   justify-content: center;
   padding: 0;
   gap: 0;
@@ -273,7 +284,7 @@ main > .fui-MessageBar {
 .grid.head > :last-child {
   justify-content: center;
 }
-.grid > :first-child {
+.grid > .fui-Checkbox {
   display: flex;
   justify-content: center;
   align-items: center;
@@ -559,6 +570,12 @@ button.plain.thumb[aria-pressed="true"] {
 .settings p:last-child {
   margin-bottom: 0;
 }
+.featureSwitches {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  align-items: start;
+  column-gap: 12px;
+}
 .settings .fui-Switch {
   margin-left: -8px;
 }
@@ -773,10 +790,14 @@ button.areaRow strong {
 @media (max-width: 960px) {
   .table {
     --table-width: 708px;
+    --selection-width: 36px;
   }
   .grid {
     grid-template-columns:
-      36px 32px 1.1fr 1fr minmax(112px, 1.25fr) minmax(113px, 1.4fr)
+      var(--selection-width) 32px 1.1fr 1fr minmax(112px, 1.25fr) minmax(
+        113px,
+        1.4fr
+      )
       1.4fr 0.8fr 42px;
     padding-right: 4px;
   }

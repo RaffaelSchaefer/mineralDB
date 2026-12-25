@@ -33,6 +33,11 @@ function Help() {
       <PopoverSurface className="labelHelp" aria-label="Bedienung">
         <h2>Bedienung</h2>
         <dl>
+          <dt>Vorschau</dt>
+          <dd>
+            Bei leerem Druckauftrag siehst du eine Beispielstufe. Beim Drucken
+            passt sich das Design an die Größe jeder Dose an.
+          </dd>
           <dt>Verschieben</dt>
           <dd>Feld ziehen oder mit den Pfeiltasten fein verschieben.</dd>
           <dt>Größe ändern</dt>

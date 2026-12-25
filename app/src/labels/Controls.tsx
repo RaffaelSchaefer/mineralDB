@@ -440,11 +440,7 @@ export function FieldTools({
 }) {
   const item = design.items[selection];
   if (!item?.visible)
-    return (
-      <span className="labelHint">
-        Wähle ein Feld, um es zu verschieben oder zu formatieren.
-      </span>
-    );
+    return <span className="labelHint">Feld zum Bearbeiten auswählen</span>;
   const edit = (values: Partial<Item>) => update(selection, values);
   const { field } = item;
   const separate = design.items.some(

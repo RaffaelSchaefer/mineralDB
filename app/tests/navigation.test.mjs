@@ -2,13 +2,17 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   afterDelete,
+  filterHistory,
   labelJob,
+  listOrder,
   mouseDirection,
+  pageEnabled,
   resultDirection,
   start,
   travel,
   visit,
 } from "../src/navigation.ts";
+import { getPrefs } from "../src/preferences.ts";
 
 const list = {
   page: "Sammlung",
@@ -68,13 +72,89 @@ test("label jobs keep list order, and back keeps selection, filter and scroll", 
   const selection = new Set([25, 4]);
   const ids = [12, 4, 17, 25];
   const collection = { ...list, selection };
-  const labels = { ...list, page: "Etiketten", job: labelJob(ids, selection) };
+  const labels = {
+    ...list,
+    page: "Etiketten",
+    job: labelJob(ids, 4, selection),
+  };
   assert.deepEqual(labels.job, { ids: [4, 25], selected: true });
-  assert.deepEqual(labelJob(ids, new Set()), { ids, selected: false });
+  assert.deepEqual(labelJob(ids, 10, new Set()), { ids, selected: false });
   assert.deepEqual(
     travel(visit(start(collection), labels), -1).current,
     collection,
   );
+});
+
+test("a full result list never starts a bulk label job implicitly, even after a search", () => {
+  const ids = [12, 4, 17, 25];
+  const empty = { ids: [], selected: false };
+  assert.deepEqual(labelJob(ids, ids.length), empty);
+  assert.deepEqual(labelJob(ids, ids.length, new Set()), empty);
+  assert.deepEqual(labelJob([], 0), empty);
+  assert.deepEqual(labelJob([], 4), empty);
+  assert.deepEqual(labelJob(ids, ids.length, new Set(ids)), {
+    ids,
+    selected: true,
+  });
+  assert.deepEqual(labelJob(ids, 5, new Set([25, 4])), {
+    ids: [4, 25],
+    selected: true,
+  });
+  assert.deepEqual(listOrder(ids, new Set()), ids);
+  assert.deepEqual(listOrder(ids, new Set([25, 4])), [4, 25]);
+});
+
+test("optional features default to enabled and older device preferences are preserved", (t) => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, "localStorage", original);
+    else delete globalThis.localStorage;
+  });
+  let saved = null;
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: { getItem: (key) => (key === "prefs" ? saved : null) },
+  });
+  const fresh = getPrefs();
+  for (const key of [
+    "galleryEnabled",
+    "mapEnabled",
+    "labelsEnabled",
+    "excelEnabled",
+  ])
+    assert.equal(fresh[key], true);
+  saved = JSON.stringify({ theme: "dark", size: 2 });
+  assert.deepEqual(getPrefs(), { ...fresh, theme: "dark", size: 2 });
+  saved = JSON.stringify({ labelsEnabled: false, excelEnabled: false });
+  assert.deepEqual(getPrefs(), {
+    ...fresh,
+    labelsEnabled: false,
+    excelEnabled: false,
+  });
+});
+
+test("disabled pages disappear from both directions of navigation", () => {
+  const settings = { ...list, page: "Einstellungen" };
+  const photos = { ...list, page: "Fotos" };
+  const labels = { ...list, page: "Etiketten" };
+  const map = { ...list, page: "Fundstellenkarte" };
+  const prefs = { ...getPrefs(), mapEnabled: false, labelsEnabled: false };
+  const history = filterHistory(
+    {
+      past: [list, labels, map],
+      current: settings,
+      future: [photos, map, labels],
+    },
+    prefs,
+  );
+  assert.equal(travel(history, -1).current, list);
+  assert.equal(travel(history, 1).current, photos);
+  assert.equal(
+    pageEnabled("Fotos", { ...prefs, galleryEnabled: false }),
+    false,
+  );
+  assert.equal(pageEnabled("Papierkorb", prefs), true);
+  assert.equal(pageEnabled("Einstellungen", prefs), true);
 });
 
 test("deleting a selected specimen also removes it from older label jobs", () => {
@@ -83,7 +163,7 @@ test("deleting a selected specimen also removes it from older label jobs", () =>
   const labels = {
     ...list,
     page: "Etiketten",
-    job: labelJob([21, 33], selection),
+    job: labelJob([21, 33], 2, selection),
   };
   const history = visit(visit(start(labels), collection), {
     ...collection,

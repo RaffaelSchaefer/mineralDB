@@ -174,6 +174,12 @@ button.designOpen.plain {
 .labelSummary small {
   color: var(--muted);
 }
+.labelBoxes .labelPager {
+  justify-content: space-between;
+  margin-left: 0;
+  gap: 4px;
+  font-size: 13px;
+}
 .labelBoxes:empty {
   display: none;
 }
@@ -347,6 +353,8 @@ button.designOpen.plain {
   background: var(--chosen);
 }
 .labelHelp {
+  max-height: calc(100vh - 148px);
+  overflow-y: auto;
   width: min(385px, 90vw);
   font-size: 14px;
   line-height: 1.45;
@@ -394,9 +402,6 @@ button.designOpen.plain {
   .labelTools .labelNumber > span {
     padding-inline: 4px;
   }
-  .labelBar h2 {
-    font-size: 13px;
-  }
   .labelPosition {
     gap: 5px;
   }
@@ -406,5 +411,19 @@ button.designOpen.plain {
   .labelPosition .labelNumber > span {
     width: 58px;
     padding-inline: 4px;
+  }
+}
+@container workspace (max-width: 400px) {
+  .labelWork .labelTools,
+  .labelPosition {
+    padding-inline: 4px;
+    gap: 2px;
+  }
+  .labelTools .labelColor input {
+    width: 26px;
+    height: 26px;
+  }
+  .labelPosition .labelNumber > span {
+    width: 56px;
   }
 }
