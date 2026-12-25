@@ -3,13 +3,33 @@ import test from "node:test";
 import { defaultPrefs } from "../src/preferences.ts";
 import { tutorialSteps } from "../src/tutorialSteps.ts";
 
-test("the first step matches the collection and every feature is shown by default", () => {
-  const empty = tutorialSteps({ count: 0, photos: 0 }, defaultPrefs);
+test("the optional first tour only explains actions available before the first specimen", () => {
+  const empty = { count: 0, photos: 0 };
+  const tour = tutorialSteps(empty, defaultPrefs);
   assert.deepEqual(
-    empty.map((step) => step.target),
+    tour.map((s) => s.target),
+    ["add", "Fotos", "Einstellungen"],
+  );
+  assert.deepEqual(
+    tutorialSteps(empty, { ...defaultPrefs, galleryEnabled: false }).map(
+      (s) => s.target,
+    ),
+    ["add", "Einstellungen"],
+  );
+  assert.doesNotMatch(
+    tour.map((s) => s.text).join(" "),
+    /ODS|Tabelle|Fotoindex/,
+  );
+});
+
+test("the full tour keeps the tools and adapts to existing photos", () => {
+  const filled = tutorialSteps({ count: 2, photos: 1 }, defaultPrefs);
+  const noPhotos = tutorialSteps({ count: 2, photos: 0 }, defaultPrefs);
+  assert.deepEqual(
+    filled.map((s) => s.target),
     [
-      "add",
       "search",
+      "add",
       "excel",
       "labels",
       "Fotos",
@@ -18,15 +38,9 @@ test("the first step matches the collection and every feature is shown by defaul
       "Einstellungen",
     ],
   );
-  const filled = tutorialSteps({ count: 2, photos: 1 }, defaultPrefs);
-  assert.equal(filled[0].target, "search");
-  assert.deepEqual(
-    filled.slice(2).map((step) => step.target),
-    empty.slice(2).map((step) => step.target),
-  );
   assert.notEqual(
-    filled.find((step) => step.target === "Fotos").title,
-    empty.find((step) => step.target === "Fotos").title,
+    filled.find((s) => s.target === "Fotos").title,
+    noPhotos.find((s) => s.target === "Fotos").title,
   );
 });
 

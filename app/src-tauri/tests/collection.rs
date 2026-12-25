@@ -396,7 +396,7 @@ fn onboarding_import_and_folder_selection() -> Result<()> {
     let preview = || serde_json::from_value(json!({"action":"previewImport","folder":photos}));
     let submit = || {
         serde_json::from_value(json!({
-            "action":"import", "folder":photos, "linkPhotos":true, "relocate":true
+            "action":"import", "folder":photos, "linkPhotos":true, "relocate":true, "indexPhotos":true
         }))
     };
     // Ein vom Webview frei übermittelter Pfad reicht nicht.
@@ -427,7 +427,56 @@ fn onboarding_import_and_folder_selection() -> Result<()> {
 }
 
 #[test]
-fn onboarding_always_indexes_the_selected_folder() -> Result<()> {
+fn onboarding_relocates_ods_links_without_indexing_other_photos() -> Result<()> {
+    use serde_json::json;
+    let dir = tempdir()?;
+    let file = collection_ods(
+        dir.path(),
+        r#"<table:table-row>
+        <table:table-cell><text:p>Q1</text:p></table:table-cell>
+        <table:table-cell><text:p><text:a xlink:href="../Fotodatenbank/Q1.jpg">Quarz</text:a></text:p></table:table-cell>
+        </table:table-row>"#,
+    )?;
+    let photos = dir.path().join("Neu");
+    std::fs::create_dir(&photos)?;
+    std::fs::write(photos.join("Q1 Extra.jpg"), b"")?;
+    let mut store = Store::new(dir.path().into())?;
+    store.select_table(&file)?;
+    store.select_import_folder(photos.clone());
+    let legacy = json!({
+        "action": "import", "folder": photos, "linkPhotos": true, "relocate": true
+    });
+    let mut request = legacy.clone();
+    request["indexPhotos"] = json!(false);
+    // Weder ein fehlendes noch ein deaktiviertes Flag darf fehlende Verweise übergehen.
+    for payload in [legacy, request.clone()] {
+        let error = store.execute(serde_json::from_value(payload)?).unwrap_err();
+        assert!(error.to_string().contains("Keine Fotos gefunden"));
+    }
+    assert!(store
+        .execute(Request::Import {
+            folder: None,
+            link_photos: true,
+            relocate: false,
+            index_photos: true,
+        })
+        .is_err());
+    assert_eq!(store.execute(Request::Meta)?["count"], 0);
+    let linked = photos.join("Q1.jpg");
+    std::fs::write(&linked, b"")?;
+    let done = store.execute(serde_json::from_value(request)?)?;
+    assert_eq!(done["photos"], 1);
+    assert!(done.get("index").is_none() && done.get("indexError").is_none());
+    assert_eq!(store.execute(Request::Meta)?["folder"], json!(photos));
+    let detail = store.execute(Request::Detail { id: 1 })?;
+    let links = detail["photos"].as_array().unwrap();
+    assert_eq!(links.len(), 1);
+    assert_eq!(links[0]["path"], json!(linked));
+    Ok(())
+}
+
+#[test]
+fn onboarding_indexes_the_selected_folder_when_requested() -> Result<()> {
     let dir = tempdir()?;
     let photos = dir.path().join("Fotos");
     std::fs::create_dir_all(photos.join("Bilder"))?;
@@ -456,6 +505,7 @@ fn onboarding_always_indexes_the_selected_folder() -> Result<()> {
             folder: Some(photos.clone()),
             link_photos,
             relocate: false,
+            index_photos: true,
         })?;
         assert_eq!(done["photos"], expected);
         assert_eq!(done["index"]["added"], 1);
@@ -534,6 +584,7 @@ fn onboarding_remembers_only_the_confirmed_folder() -> Result<()> {
             folder: folder.cloned(),
             link_photos: false,
             relocate: false,
+            index_photos: folder.is_some(),
         })?;
         assert_eq!(done["photos"], 0);
         assert_eq!(
@@ -550,6 +601,7 @@ fn onboarding_remembers_only_the_confirmed_folder() -> Result<()> {
         folder: Some(selected),
         link_photos: false,
         relocate: false,
+        index_photos: true,
     })?;
     assert_eq!(done["folderError"], true);
     assert!(done["indexError"].is_string());

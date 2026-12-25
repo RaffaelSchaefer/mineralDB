@@ -156,6 +156,8 @@ pub enum Request {
         link_photos: bool,
         #[serde(default)]
         relocate: bool,
+        #[serde(default)]
+        index_photos: bool,
     },
     DismissImport,
     Backup,
@@ -228,6 +230,20 @@ impl Store {
     pub fn select_import_folder(&mut self, path: PathBuf) -> Value {
         self.import_folder = Some(path);
         json!(self.import_folder)
+    }
+
+    fn restore(&mut self, selected: Option<PathBuf>) -> Result<Value> {
+        let Some(path) = selected else {
+            return Ok(Value::Null);
+        };
+        let safety = files::restore(&mut self.db, &path, &self.folder)?;
+        self.unassigned.clear();
+        self.picked.clear();
+        self.import_folder = None;
+        self.table = None;
+        // Auch eine leere Sicherung schließt die Einrichtung ab.
+        let _ = fs::remove_file(self.folder.join(ONBOARDING));
+        Ok(json!(safety))
     }
 
     pub fn execute(&mut self, req: Request) -> Result<Value> {
@@ -427,11 +443,21 @@ impl Store {
                 folder,
                 link_photos,
                 relocate,
+                index_photos,
             } => {
+                ensure!(
+                    folder.is_some() || !(relocate || index_photos),
+                    "Bitte den Fotoordner erneut auswählen."
+                );
                 let table = import_source(folder.as_deref())?;
-                let source = if relocate { folder.as_deref() } else { None };
-                let mut result =
-                    json!(table.import_for_setup(db, link_photos, source, folder.is_some())?);
+                let source = folder.as_deref().filter(|_| relocate);
+                let index_folder = folder.as_deref().filter(|_| index_photos);
+                let mut result = json!(table.import_for_setup(
+                    db,
+                    link_photos,
+                    source,
+                    index_folder.is_some()
+                )?);
                 // Nach dem Commit darf ein Fehler beim Speichern der Einstellung
                 // keinen zweiten Import nahelegen. Auch der Bestand beendet den Erststart.
                 let selected = self
@@ -444,11 +470,10 @@ impl Store {
                 result["folderError"] = json!(failed);
                 self.table = None;
                 let _ = fs::remove_file(pending);
-                // Der Index hängt nur von der Ordnerwahl ab. Die ODS-Verweise
-                // dürfen fehlen oder auf ein ganz anderes Laufwerk zeigen.
+                // Das Umleiten der ODS-Verweise erlaubt keinen zusätzlichen Ordnerscan.
                 self.unassigned.clear();
-                if let Some(path) = folder {
-                    match index::index(db, &path) {
+                if let Some(path) = index_folder {
+                    match index::index(db, path) {
                         Ok((done, open)) => {
                             self.unassigned = open;
                             result["index"] = json!(done);
@@ -478,15 +503,7 @@ impl Store {
                 files::backup(db, &path)?;
                 json!(path)
             }
-            Restore => {
-                let Some(path) = dialog().add_filter("SQLite", &["sqlite"]).pick_file() else {
-                    return Ok(Value::Null);
-                };
-                let safety = files::restore(db, &path, &self.folder)?;
-                self.unassigned.clear();
-                self.picked.clear();
-                json!(safety)
-            }
+            Restore => self.restore(dialog().add_filter("SQLite", &["sqlite"]).pick_file())?,
             Export { ids } => {
                 let Some(path) = choose_workbook(lang.minerals(), lang) else {
                     return Ok(Value::Null);
@@ -496,4 +513,29 @@ impl Store {
             }
         })
     }
+}
+
+#[test]
+fn onboarding_only_finishes_after_a_successful_restore_even_if_empty() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let start = || Store::new(dir.path().into());
+    let mut store = start()?;
+    let empty = dir.path().join("empty.sqlite");
+    files::backup(&store.db, &empty)?;
+    store.select_import_folder(dir.path().into());
+    assert_eq!(store.restore(None)?, Value::Null);
+    assert!(store
+        .restore(Some(dir.path().join("missing.sqlite")))
+        .is_err());
+    assert_eq!(store.execute(Request::Meta)?["onboarding"], true);
+    assert_eq!(store.import_folder.as_deref(), Some(dir.path()));
+
+    let safety = store.restore(Some(empty))?;
+    assert!(Path::new(safety.as_str().unwrap()).is_file());
+    assert!(store.import_folder.is_none());
+    drop(store);
+    let meta = start()?.execute(Request::Meta)?;
+    assert_eq!(meta["count"], 0);
+    assert_eq!(meta["onboarding"], false);
+    Ok(())
 }

@@ -19,6 +19,7 @@ export interface Meta {
   showHidden: boolean;
   count: number;
   onboarding: boolean;
+  trashed: number;
   /** Warnschwelle für außergewöhnlich hohe Werte in Eurocent. */
   valueLimit: number | null;
   refs: number;

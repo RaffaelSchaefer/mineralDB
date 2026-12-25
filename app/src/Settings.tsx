@@ -236,7 +236,7 @@ export default function Settings({
       case "tutorial":
         return (
           <Button icon={<BookOpen20Regular />} onClick={startTutorial}>
-            {t("Tutorial starten", "Start tutorial")}
+            {t("Rundgang starten", "Take a tour")}
           </Button>
         );
       case "chooseFolder":

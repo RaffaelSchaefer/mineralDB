@@ -26,7 +26,8 @@ import {
   Image16Regular,
   Link16Regular,
   ImageMultipleRegular,
-  ArrowImport20Regular,
+  BookOpen20Regular,
+  Delete20Regular,
   MoreHorizontal16Regular,
   Tag20Regular,
 } from "@fluentui/react-icons";
@@ -104,7 +105,8 @@ type Props = {
   notify: Notice;
   refresh: () => void;
   collection: () => void;
-  startImport: () => void;
+  startTutorial: () => void;
+  showTrash: () => void;
   size: number;
   scrollRef: RefObject<number>;
 };
@@ -123,7 +125,8 @@ export default function Collection({
   notify,
   refresh,
   collection,
-  startImport,
+  startTutorial,
+  showTrash,
   size,
   scrollRef,
 }: Props) {
@@ -194,6 +197,50 @@ export default function Collection({
     "rows",
     visible.length ? { ids: visible } : null,
   );
+  if (!f.photos && !meta.count)
+    return (
+      <section className="collection emptyCollection">
+        <h1>{t("Sammlung", "Collection")}</h1>
+        <div className="empty">
+          <img width="80" height="80" src="/crystal-journey.svg" alt="" />
+          <h2>
+            {meta.trashed
+              ? t("Deine Sammlung ist leer", "Your collection is empty")
+              : t("Deine erste Stufe", "Your first specimen")}
+          </h2>
+          <p>
+            {meta.trashed
+              ? t(
+                  "Du kannst gelöschte Stufen aus dem Papierkorb zurückholen oder eine neue Stufe anlegen.",
+                  "Restore specimens from Trash or add a new specimen.",
+                )
+              : t(
+                  "Starte mit einem Mineralnamen. Fundort und Fotos kannst du direkt beim Anlegen oder später hinzufügen.",
+                  "Start with a mineral name. You can add the locality and photos now or come back to them later.",
+                )}
+          </p>
+          <div className="tools">
+            <Button
+              appearance="primary"
+              data-tutorial="add"
+              icon={<Add20Regular />}
+              onClick={add}
+            >
+              {t("Neue Stufe", "New specimen")}
+            </Button>
+            {meta.trashed ? (
+              <Button icon={<Delete20Regular />} onClick={showTrash}>
+                {t("Zum Papierkorb", "Open Trash")}
+              </Button>
+            ) : (
+              <Button icon={<BookOpen20Regular />} onClick={startTutorial}>
+                {t("Rundgang starten", "Take a tour")}
+              </Button>
+            )}
+          </div>
+        </div>
+      </section>
+    );
   const sortBy = (key: string) =>
     update({ sort: key, desc: f.sort === key ? !f.desc : key === "photo" });
   const columns = [
@@ -279,15 +326,6 @@ export default function Collection({
             >
               {t("Neue Stufe", "New specimen")}
             </Button>
-            {!meta.count && (
-              <Button
-                appearance="subtle"
-                icon={<ArrowImport20Regular />}
-                onClick={startImport}
-              >
-                {t("Importieren", "Import")}
-              </Button>
-            )}
             {features.excelEnabled && (
               <Button
                 data-tutorial="excel"
@@ -371,28 +409,18 @@ export default function Collection({
                     <br />
                   </>
                 )}
-                {t(
-                  "Öffne eine Stufe und wähle „Foto hinzufügen“ oder ordne einen Fotoordner in den Einstellungen zu.",
-                  "Open a specimen and choose “Add photo”, or link a photo folder in Settings.",
-                )}
+                {!meta.count
+                  ? t(
+                      "Lege in der Sammlung eine Stufe an und füge ihr ein Foto hinzu.",
+                      "Add your first specimen in Collection and attach a photo.",
+                    )
+                  : t(
+                      "Öffne eine Stufe und wähle „Foto hinzufügen“. Du kannst jedes Foto direkt auswählen, egal wie die Datei heißt.",
+                      "Open a specimen and choose “Add photo”. You can select any photo, whatever its file name.",
+                    )}
               </p>
               <Button appearance="primary" onClick={collection}>
                 {t("Zur Sammlung", "Go to collection")}
-              </Button>
-            </>
-          ) : total === 0 ? (
-            <>
-              <h2>
-                {t("Deine Sammlung ist leer", "Your collection is empty")}
-              </h2>
-              <p>
-                {t(
-                  "Importiere eine ODS-Tabelle oder lege eine neue Stufe an. Gelöschte Stufen kannst du im Papierkorb wiederherstellen.",
-                  "Import an ODS spreadsheet or add a new specimen. You can restore deleted specimens from Trash.",
-                )}
-              </p>
-              <Button appearance="primary" onClick={startImport}>
-                {t("Sammlung importieren", "Import collection")}
               </Button>
             </>
           ) : (

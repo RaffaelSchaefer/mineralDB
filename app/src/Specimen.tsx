@@ -1,4 +1,11 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useState,
+  type SyntheticEvent,
+} from "react";
 import {
   Button,
   Field,
@@ -12,6 +19,7 @@ import {
 } from "@fluentui/react-components";
 import {
   Add20Regular,
+  ImageAdd20Regular,
   Edit20Regular,
   Delete20Regular,
   ChevronLeft20Regular,
@@ -52,6 +60,7 @@ import {
 import { createHighlights } from "./Highlight";
 import type { Country } from "./countries";
 import "./reference.css";
+import "./firstSpecimen.css";
 
 const MineralFacts = lazy(() => import("./MineralFacts"));
 
@@ -330,6 +339,12 @@ const empty: Fields = {
   cents: null,
   currency: "EUR",
 };
+const firstEntry: Fields = { ...empty, kind: "", year: "" };
+
+function revealFields({ currentTarget }: SyntheticEvent<HTMLDetailsElement>) {
+  if (currentTarget.open) currentTarget.scrollIntoView({ block: "nearest" });
+}
+
 type Props = {
   data?: Detail;
   meta: Meta;
@@ -338,7 +353,9 @@ type Props = {
   dirty: () => void;
 };
 export function Editor({ data, meta, back, saved, dirty }: Props) {
-  const [f, set] = useState(data?.fields ?? empty);
+  const first = !data && meta.count === 0;
+  const defaults = first ? firstEntry : empty;
+  const [f, set] = useState(data?.fields ?? defaults);
   const [editedPrice, setPrice] = useState<string>();
   const price = editedPrice ?? priceInput(f.cents);
   const [paths, attach] = useState<string[]>([]);
@@ -372,12 +389,15 @@ export function Editor({ data, meta, back, saved, dirty }: Props) {
   };
   const suggest = {
     fields: f,
-    defaults: data ? undefined : empty,
+    first,
+    defaults: data ? undefined : defaults,
     original: data,
   };
   const title = data
     ? t("Stufe bearbeiten", "Edit specimen")
-    : t("Neue Stufe", "New specimen");
+    : first
+      ? t("Deine erste Stufe", "Your first specimen")
+      : t("Neue Stufe", "New specimen");
   const cents = priceCents(price);
   const invalid = cents === undefined;
   const invalidYear = f.year !== "" && !/^\d{4}$/.test(f.year);
@@ -416,13 +436,214 @@ export function Editor({ data, meta, back, saved, dirty }: Props) {
       setError(String(e));
     }
   }
-  return (
-    <section className="sheet">
-      <Crumb
-        parent={data ? data.fields.mineral : t("Sammlung", "Collection")}
-        title={title}
-        back={back}
+  const mineralField = (
+    <SuggestedInput
+      {...suggest}
+      field="mineral"
+      label="Mineral"
+      known={minerals}
+      change={field("mineral")}
+    />
+  );
+  const numberField = (
+    <Field
+      label={
+        first
+          ? t("Nummer (optional)", "Number (optional)")
+          : t("Nummer (A-Code)", "Number (A-code)")
+      }
+      hint={
+        duplicate ? (
+          <Caution>
+            {t(
+              `Bereits für „${duplicate}“ vergeben. Beide Stufen bleiben getrennt.`,
+              `Already assigned to “${duplicate}”. Both specimens will remain separate.`,
+            )}
+          </Caution>
+        ) : undefined
+      }
+    >
+      <Input
+        // oxlint-disable-next-line jsx-a11y/no-autofocus -- The user explicitly opens the editor to enter a specimen number.
+        autoFocus={!first}
+        value={f.code}
+        onChange={(_, d) => field("code")(d.value)}
       />
+    </Field>
+  );
+  const placeField = (
+    <SuggestedInput
+      {...suggest}
+      field="place"
+      label={searchFieldLabel("place")}
+      known={places}
+      change={field("place")}
+    />
+  );
+  const description = (
+    <>
+      <Field
+        label={searchFieldLabel("form")}
+        hint={sizeHint ? <Caution>{sizeHint}</Caution> : undefined}
+      >
+        <Textarea
+          resize="vertical"
+          rows={2}
+          placeholder={t(
+            "z. B. Zwilling, 51 mm × 22 mm",
+            "e.g. twinned crystal, 51 mm × 22 mm",
+          )}
+          value={f.form}
+          onChange={(_, d) => field("form")(d.value)}
+        />
+      </Field>
+      <SuggestedInput
+        {...suggest}
+        label={searchFieldLabel("companions")}
+        field="companions"
+        change={field("companions")}
+      />
+    </>
+  );
+  const acquisition = (
+    <>
+      <Field label={t("Art", "Type")}>
+        <RadioGroup
+          layout="horizontal"
+          value={f.kind}
+          onChange={(_, d) => field("kind")(d.value)}
+        >
+          {[...acquisitionKinds, ""].map((k) => (
+            <Radio
+              key={k}
+              value={k}
+              label={acquisitionKind(k) || t("Unbekannt", "Unknown")}
+            />
+          ))}
+        </RadioGroup>
+      </Field>
+      <Field
+        label={t("Jahr", "Year")}
+        hint={
+          future ? (
+            <Caution>
+              {t(
+                "Das Jahr liegt in der Zukunft.",
+                "This year is in the future.",
+              )}
+            </Caution>
+          ) : undefined
+        }
+        validationMessage={
+          invalidYear
+            ? t("Bitte vier Ziffern eingeben.", "Enter a four-digit year.")
+            : undefined
+        }
+      >
+        <Input
+          value={f.year}
+          inputMode="numeric"
+          onChange={(_, d) => field("year")(d.value)}
+        />
+      </Field>
+      {(f.kind === "Kauf" || f.kind === "Tausch" || f.source || f.price) && (
+        <>
+          <SuggestedInput
+            {...suggest}
+            label={t("Quelle", "Source")}
+            field="source"
+            change={field("source")}
+          />
+          <Field
+            label={t(
+              "Kauf- oder Tauschpreis mit Währung",
+              "Purchase or trade price with currency",
+            )}
+          >
+            <Input
+              value={f.price}
+              onChange={(_, d) => field("price")(d.value)}
+            />
+          </Field>
+        </>
+      )}
+      <Field
+        label={
+          f.currency === "DM"
+            ? t("Wert in D-Mark", "Value in Deutsche marks")
+            : t("Wert in Euro", "Value in euros")
+        }
+        validationMessage={
+          invalid
+            ? t(
+                "Bitte einen Betrag mit höchstens zwei Nachkommastellen eingeben.",
+                "Enter an amount with up to two decimal places.",
+              )
+            : undefined
+        }
+        hint={
+          highValue ? (
+            <Caution>
+              {t(
+                "Ungewöhnlich hoher Wert für diese Sammlung. Stimmt das Komma?",
+                "This value is unusually high for your collection. Check the decimal point.",
+              )}
+            </Caution>
+          ) : f.currency === "DM" ? (
+            t(
+              "Alte Werte bleiben in D-Mark.",
+              "Existing values stay in Deutsche marks.",
+            )
+          ) : undefined
+        }
+      >
+        <Input
+          inputMode="decimal"
+          value={price}
+          onChange={(_, d) => {
+            setPrice(d.value);
+            dirty();
+          }}
+        />
+      </Field>
+    </>
+  );
+  const addPhotos = (
+    <Button
+      type="button"
+      icon={first ? <ImageAdd20Regular /> : <Add20Regular />}
+      onClick={choose}
+    >
+      {first
+        ? t("Fotos hinzufügen", "Add photos")
+        : t("Fotos hinzufügen …", "Add photos …")}
+    </Button>
+  );
+  const photoFiles = paths.map((path) => (
+    <div className="file" key={path}>
+      <span title={path}>{safeName(path)}</span>
+      <Button
+        type="button"
+        aria-label={t(
+          `${safeName(path) || path} aus der Auswahl entfernen`,
+          `Remove ${safeName(path) || path} from selection`,
+        )}
+        appearance="subtle"
+        size="small"
+        icon={<Dismiss16Regular />}
+        onClick={() => attach(paths.filter((p) => p !== path))}
+      />
+    </div>
+  ));
+  return (
+    <section className={first ? "sheet firstSpecimen" : "sheet"}>
+      {!first && (
+        <Crumb
+          parent={data ? data.fields.mineral : t("Sammlung", "Collection")}
+          title={title}
+          back={back}
+        />
+      )}
       <h1>{title}</h1>
       <form
         onSubmit={(e) => {
@@ -430,204 +651,78 @@ export function Editor({ data, meta, back, saved, dirty }: Props) {
           if (!needsConfirmation) void save(false);
         }}
       >
-        <div className="columns">
-          <article className="form">
-            <h2>{t("Stufe", "Specimen")}</h2>
-            <Field
-              label={t("Nummer (A-Code)", "Number (A-code)")}
-              hint={
-                duplicate ? (
-                  <Caution>
-                    {t(
-                      `Bereits für „${duplicate}“ vergeben. Beide Stufen bleiben getrennt.`,
-                      `Already assigned to “${duplicate}”. Both specimens will remain separate.`,
-                    )}
-                  </Caution>
-                ) : undefined
-              }
-            >
-              <Input
-                // oxlint-disable-next-line jsx-a11y/no-autofocus -- The user explicitly opens the editor to enter a specimen number.
-                autoFocus
-                value={f.code}
-                onChange={(_, d) => field("code")(d.value)}
-              />
-            </Field>
-            <SuggestedInput
-              {...suggest}
-              field="mineral"
-              label="Mineral"
-              known={minerals}
-              change={field("mineral")}
-            />
-            <SuggestedInput
-              {...suggest}
-              field="place"
-              label={searchFieldLabel("place")}
-              known={places}
-              change={field("place")}
-            />
-            <Field
-              label={searchFieldLabel("form")}
-              hint={sizeHint ? <Caution>{sizeHint}</Caution> : undefined}
-            >
-              <Textarea
-                resize="vertical"
-                rows={2}
-                placeholder={t(
-                  "z. B. Zwilling, 51 mm × 22 mm",
-                  "e.g. twinned crystal, 51 mm × 22 mm",
-                )}
-                value={f.form}
-                onChange={(_, d) => field("form")(d.value)}
-              />
-            </Field>
-            <SuggestedInput
-              {...suggest}
-              label={searchFieldLabel("companions")}
-              field="companions"
-              change={field("companions")}
-            />
-          </article>
-          <div className="stack">
-            <article className="form">
-              <h2>{t("Erwerb", "Acquisition")}</h2>
-              <Field label={t("Art", "Type")}>
-                <RadioGroup
-                  layout="horizontal"
-                  value={f.kind}
-                  onChange={(_, d) => field("kind")(d.value)}
-                >
-                  {[...acquisitionKinds, ""].map((k) => (
-                    <Radio
-                      key={k}
-                      value={k}
-                      label={acquisitionKind(k) || t("Unbekannt", "Unknown")}
-                    />
-                  ))}
-                </RadioGroup>
-              </Field>
-              <Field
-                label={t("Jahr", "Year")}
-                hint={
-                  future ? (
+        {first ? (
+          <div className="firstFields form">
+            {mineralField}
+            <div className="firstLocation">
+              {numberField}
+              {placeField}
+            </div>
+            <div>
+              <div className="firstPhotos">
+                {addPhotos}
+                <span>
+                  {t(
+                    "Die Bilder bleiben in ihrem Ordner und behalten ihre Dateinamen.",
+                    "Photos keep their original names and stay in their folder.",
+                  )}
+                </span>
+              </div>
+              {photoFiles}
+            </div>
+            <div className="firstDetails">
+              <details onToggle={revealFields}>
+                <summary>
+                  {t(
+                    "Ausprägung und Paragenese",
+                    "Habit and associated minerals",
+                  )}
+                </summary>
+                <div className="form">{description}</div>
+              </details>
+              <details onToggle={revealFields}>
+                <summary>
+                  {t("Erwerb und Wert", "Acquisition and value")}
+                  {(invalid || invalidYear) && (
                     <Caution>
-                      {t(
-                        "Das Jahr liegt in der Zukunft.",
-                        "This year is in the future.",
-                      )}
+                      {invalidYear
+                        ? t("Jahr prüfen", "Check the year")
+                        : t("Wert prüfen", "Check the value")}
                     </Caution>
-                  ) : undefined
-                }
-                validationMessage={
-                  invalidYear
-                    ? t(
-                        "Bitte vier Ziffern eingeben.",
-                        "Enter a four-digit year.",
-                      )
-                    : undefined
-                }
-              >
-                <Input
-                  value={f.year}
-                  inputMode="numeric"
-                  onChange={(_, d) => field("year")(d.value)}
-                />
-              </Field>
-              {(f.kind === "Kauf" ||
-                f.kind === "Tausch" ||
-                f.source ||
-                f.price) && (
-                <>
-                  <SuggestedInput
-                    {...suggest}
-                    label={t("Quelle", "Source")}
-                    field="source"
-                    change={field("source")}
-                  />
-                  <Field
-                    label={t(
-                      "Kauf- oder Tauschpreis mit Währung",
-                      "Purchase or trade price with currency",
-                    )}
-                  >
-                    <Input
-                      value={f.price}
-                      onChange={(_, d) => field("price")(d.value)}
-                    />
-                  </Field>
-                </>
-              )}
-              <Field
-                label={
-                  f.currency === "DM"
-                    ? t("Wert in D-Mark", "Value in Deutsche marks")
-                    : t("Wert in Euro", "Value in euros")
-                }
-                validationMessage={
-                  invalid
-                    ? t(
-                        "Bitte einen Betrag mit höchstens zwei Nachkommastellen eingeben.",
-                        "Enter an amount with up to two decimal places.",
-                      )
-                    : undefined
-                }
-                hint={
-                  highValue ? (
-                    <Caution>
-                      {t(
-                        "Ungewöhnlich hoher Wert für diese Sammlung. Stimmt das Komma?",
-                        "This value is unusually high for your collection. Check the decimal point.",
-                      )}
-                    </Caution>
-                  ) : f.currency === "DM" ? (
-                    t(
-                      "Alte Werte bleiben in D-Mark.",
-                      "Existing values stay in Deutsche marks.",
-                    )
-                  ) : undefined
-                }
-              >
-                <Input
-                  inputMode="decimal"
-                  value={price}
-                  onChange={(_, d) => {
-                    setPrice(d.value);
-                    dirty();
-                  }}
-                />
-              </Field>
-            </article>
-            <article>
-              <h2>{t("Fotos", "Photos")}</h2>
-              <p>
-                {t(
-                  "Die Originale bleiben im bisherigen Ordner.",
-                  "The original files stay in their current folder.",
-                )}
-              </p>
-              <Button type="button" icon={<Add20Regular />} onClick={choose}>
-                {t("Fotos hinzufügen …", "Add photos …")}
-              </Button>
-              {paths.map((path) => (
-                <div className="file" key={path}>
-                  <span title={path}>{safeName(path)}</span>
-                  <Button
-                    type="button"
-                    aria-label={t(
-                      `${safeName(path) || path} aus der Auswahl entfernen`,
-                      `Remove ${safeName(path) || path} from selection`,
-                    )}
-                    appearance="subtle"
-                    size="small"
-                    icon={<Dismiss16Regular />}
-                    onClick={() => attach(paths.filter((p) => p !== path))}
-                  />
-                </div>
-              ))}
-            </article>
+                  )}
+                </summary>
+                <div className="form">{acquisition}</div>
+              </details>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="columns">
+            <article className="form">
+              <h2>{t("Stufe", "Specimen")}</h2>
+              {numberField}
+              {mineralField}
+              {placeField}
+              {description}
+            </article>
+            <div className="stack">
+              <article className="form">
+                <h2>{t("Erwerb", "Acquisition")}</h2>
+                {acquisition}
+              </article>
+              <article>
+                <h2>{t("Fotos", "Photos")}</h2>
+                <p>
+                  {t(
+                    "Die Originale bleiben im bisherigen Ordner.",
+                    "The original files stay in their current folder.",
+                  )}
+                </p>
+                {addPhotos}
+                {photoFiles}
+              </article>
+            </div>
+          </div>
+        )}
         {(error || check.error) && (
           <MessageBar intent="error">
             <MessageBarBody>{error || check.error}</MessageBarBody>

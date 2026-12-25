@@ -12,20 +12,46 @@ export function tutorialSteps(
   { count, photos }: Meta,
   prefs: Features,
 ): Step[] {
+  if (!count) {
+    // When the collection is empty the result toolbar isn't present yet.
+    const first: Step[] = [
+      {
+        target: "add",
+        title: t("Deine erste Stufe", "Your first specimen"),
+        text: t(
+          "Gib unter „Neue Stufe“ einen Mineralnamen wie Quarz ein. Eine Nummer brauchst du nur, wenn du deine Stücke nummerierst.",
+          "Select “New specimen” and enter a mineral name such as Quartz. Add a number only if you use one in your collection.",
+        ),
+      },
+    ];
+    if (prefs.galleryEnabled)
+      first.push({
+        target: "Fotos",
+        title: t("Fotos direkt hinzufügen", "Attach photos"),
+        text: t(
+          "Wähle beim Anlegen „Fotos hinzufügen“. Die Dateinamen spielen keine Rolle. Unter „Fotos“ siehst du die Bilder deiner Stufen zusammen.",
+          "Choose “Add photos” when adding a specimen. The files can have any name. The Photos tab brings all your specimen photos together.",
+        ),
+        position: "right",
+      });
+    first.push({
+      target: "Einstellungen",
+      title: t("Deine Sammlung sichern", "Back up your collection"),
+      text: t(
+        "Unter „Daten & Sicherung“ speicherst du eine Kopie deiner Sammlung. Sie enthält die Pfade zu deinen Bildern. Sichere die Fotodateien zusätzlich.",
+        "Save a copy of your collection in Data & backup. It includes the paths to your photos. Back up the photo files separately.",
+      ),
+      position: "right",
+    });
+    return first;
+  }
   const add = {
     target: "add",
-    title: count
-      ? t("Eine Stufe anlegen", "Add a specimen")
-      : t("Deine erste Stufe", "Your first specimen"),
-    text: count
-      ? t(
-          "Mit „Neue Stufe“ erfasst du einen Fund. Zum Speichern reicht der Mineralname. Nummer, Fundort und Fotos kannst du später ergänzen.",
-          "Select “New specimen” to record a find. You only need the mineral name to save it. You can add a number, locality and photos later.",
-        )
-      : t(
-          "Für „Neue Stufe“ reicht ein Mineralname wie Quarz. Eine Tabelle kannst du nur importieren, solange die Sammlung leer ist.",
-          "Select “New specimen” and enter a mineral name such as Quartz. You can only import a spreadsheet while the collection is empty.",
-        ),
+    title: t("Eine Stufe anlegen", "Add a specimen"),
+    text: t(
+      "Mit „Neue Stufe“ erfasst du einen Fund. Zum Speichern reicht der Mineralname. Nummer, Fundort und Fotos kannst du später ergänzen.",
+      "Select “New specimen” to record a find. You only need the mineral name to save it. You can add a number, locality and photos later.",
+    ),
   };
   const search = {
     target: "search",
@@ -35,7 +61,7 @@ export function tutorialSteps(
       "Search by number, mineral or locality. Use “Add filter” to narrow the results. Click a row to open the specimen.",
     ),
   };
-  const steps: Step[] = count ? [search, add] : [add, search];
+  const steps: Step[] = [search, add];
   if (prefs.excelEnabled)
     steps.push({
       target: "excel",
@@ -93,18 +119,11 @@ export function tutorialSteps(
     });
   steps.push({
     target: "Einstellungen",
-    title: count
-      ? t("Deine Sammlung sichern", "Back up your collection")
-      : t("Sicherung öffnen", "Open a backup"),
-    text: count
-      ? t(
-          "Die Suche findet Einstellungen in allen Bereichen. Unter „Funktionen“ passt du die Seitenleiste an. „Daten & Sicherung“ sichert Stufen, Fundorte und Fotopfade. Sichere die Fotos separat.",
-          "Search across all settings. Customize the sidebar in Features. Data & backup saves specimens, localities and photo paths. Back up photo files separately.",
-        )
-      : t(
-          "Die Suche findet Einstellungen in allen Bereichen. Unter „Daten & Sicherung“ kannst du eine Sammlung wiederherstellen. Unter „Allgemein“ startest du das Tutorial erneut.",
-          "Search across all settings. Restore a collection in Data & backup. Start this tutorial again in General.",
-        ),
+    title: t("Deine Sammlung sichern", "Back up your collection"),
+    text: t(
+      "Die Suche findet Einstellungen in allen Bereichen. Unter „Funktionen“ passt du die Seitenleiste an. „Daten & Sicherung“ sichert Stufen, Fundorte und Fotopfade. Sichere die Fotos separat.",
+      "Search across all settings. Customize the sidebar in Features. Data & backup saves specimens, localities and photo paths. Back up photo files separately.",
+    ),
     position: "right",
   });
   return steps;

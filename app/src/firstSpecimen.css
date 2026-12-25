@@ -1,0 +1,94 @@
+.sheet.firstSpecimen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
+  background: var(--base);
+  padding-block: clamp(16px, 5vh, 52px) 20px;
+}
+.firstSpecimen > * {
+  width: min(100%, 720px);
+}
+.firstSpecimen > form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.firstSpecimen .firstFields {
+  gap: 20px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 2px 6px;
+  margin-inline: -6px;
+}
+.firstFields > * {
+  flex-shrink: 0;
+}
+.firstSpecimen .firstFields > .fui-Field:first-child .fui-Input {
+  min-height: 40px;
+}
+.firstSpecimen .firstFields .fui-Field__hint,
+.firstPhotos > span {
+  font-size: 0.93em;
+  color: var(--muted);
+  line-height: 1.4;
+}
+.firstLocation {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 16px;
+}
+.firstPhotos {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.firstPhotos > .fui-Button {
+  flex: none;
+}
+.firstDetails details {
+  border-top: 1px solid var(--line);
+}
+.firstDetails summary {
+  padding: 13px 0;
+}
+.firstDetails summary:hover {
+  color: var(--accent);
+}
+.firstDetails summary .caution {
+  display: inline-flex;
+  margin-left: 12px;
+}
+.firstDetails details[open] summary .caution {
+  display: none;
+}
+.firstDetails .form {
+  padding: 0 2px 16px;
+}
+.firstSpecimen .buttons {
+  flex-shrink: 0;
+  margin-top: 0;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.firstSpecimen .buttons .fui-Button {
+  min-height: 36px;
+  padding-inline: 18px;
+}
+@media (max-height: 680px) {
+  .sheet.firstSpecimen {
+    padding-block: 12px;
+  }
+  .firstSpecimen > h1 {
+    margin-bottom: 12px;
+  }
+  .firstSpecimen .firstFields {
+    gap: 14px;
+  }
+  .firstDetails summary {
+    padding-block: 10px;
+  }
+  .firstSpecimen .buttons {
+    padding-top: 12px;
+  }
+}

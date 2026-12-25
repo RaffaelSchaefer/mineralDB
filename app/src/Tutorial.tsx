@@ -10,15 +10,18 @@ export default function Tutorial({
   meta,
   prefs,
   close,
+  add,
 }: {
   meta: Meta;
   prefs: Prefs;
   close: () => void;
+  add: () => void;
 }) {
   const [index, setIndex] = useState(0);
   const tour = tutorialSteps(meta, prefs);
   const step = tour[index];
   const last = index === tour.length - 1;
+  const offerEntry = last && !meta.count;
   const dialog = useRef<HTMLDialogElement>(null);
   const next = useRef<HTMLButtonElement>(null);
 
@@ -89,19 +92,19 @@ export default function Tutorial({
           <div className="tutorial-heading">
             <h2 id="tutorial-title">{step.title}</h2>
             <span id="tutorial-progress">
-              Tutorial · {index + 1} {t("von", "of")} {tour.length}
+              {index + 1} {t("von", "of")} {tour.length}
             </span>
           </div>
           <p id="tutorial-text">{step.text}</p>
         </div>
         <div className="tools">
-          {!last && (
+          {(!last || offerEntry) && (
             <Button
               className="tutorial-skip"
               appearance="subtle"
               onClick={close}
             >
-              {t("Überspringen", "Skip")}
+              {offerEntry ? t("Beenden", "Finish") : t("Überspringen", "Skip")}
             </Button>
           )}
           {index > 0 && (
@@ -112,11 +115,23 @@ export default function Tutorial({
           <Button
             ref={next}
             appearance="primary"
-            icon={last ? <Checkmark16Regular /> : <ArrowRight16Regular />}
+            icon={
+              offerEntry ? undefined : last ? (
+                <Checkmark16Regular />
+              ) : (
+                <ArrowRight16Regular />
+              )
+            }
             iconPosition="after"
-            onClick={() => (last ? close() : setIndex(index + 1))}
+            onClick={
+              offerEntry ? add : last ? close : () => setIndex(index + 1)
+            }
           >
-            {last ? t("Fertig", "Done") : t("Weiter", "Next")}
+            {offerEntry
+              ? t("Erste Stufe anlegen", "Add first specimen")
+              : last
+                ? t("Fertig", "Done")
+                : t("Weiter", "Next")}
           </Button>
         </div>
       </div>

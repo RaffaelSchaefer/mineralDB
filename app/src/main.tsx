@@ -71,7 +71,8 @@ import {
 import { Specimen, Editor } from "./Specimen";
 import { Confirm } from "./shared";
 import Settings from "./Settings";
-import Onboarding from "./Onboarding";
+import Welcome from "./Welcome";
+import OdsImport from "./OdsImport";
 import Tutorial from "./Tutorial";
 import { getPrefs } from "./preferences";
 import type { Order } from "./labels/order";
@@ -467,16 +468,26 @@ function App() {
           label={busy || t("Sammlung wird geladen …", "Loading collection…")}
         />
       );
-    if (setup)
+    if (setup && m.onboarding)
       return (
-        <Onboarding
-          firstRun={m.onboarding}
+        <Welcome
           language={prefs.language}
           changeLanguage={(language) => changePrefs({ ...prefs, language })}
+          finish={(action) => {
+            if (action === "add") edit(true);
+            if (action === "tour") setTutorial(true);
+            if (action === "restore")
+              notify(t("Sammlung wiederhergestellt.", "Collection restored."));
+            refresh();
+          }}
+        />
+      );
+    if (setup)
+      return (
+        <OdsImport
           savedFolder={m.folder}
           finish={(summary, warning) => {
             setManualImport(false);
-            if (m.onboarding) setTutorial(true);
             if (summary) {
               keepOrder(undefined);
               display(
@@ -491,8 +502,8 @@ function App() {
                 text: summary,
                 intent: warning ? "warning" : "success",
               });
+              refresh();
             }
-            if (summary || m.onboarding) refresh();
           }}
         />
       );
@@ -648,11 +659,20 @@ function App() {
           scrollRef={scroll}
           notify={notify}
           collection={() => navigate("Sammlung")}
-          startImport={startImport}
+          startTutorial={() => setTutorial(true)}
+          showTrash={() => navigate("Papierkorb")}
           size={prefs.size}
         />
         {tutorial && page === "Sammlung" && (
-          <Tutorial meta={m} prefs={prefs} close={() => setTutorial(false)} />
+          <Tutorial
+            meta={m}
+            prefs={prefs}
+            close={() => setTutorial(false)}
+            add={() => {
+              setTutorial(false);
+              edit(true);
+            }}
+          />
         )}
       </>
     );

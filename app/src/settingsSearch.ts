@@ -134,7 +134,7 @@ const groups: Section[] = [
           "Take a quick tour of your collection.",
         ],
         keywords:
-          "Tutorial starten Einführung Anleitung Rundgang Start tutorial guide tour",
+          "Tutorial starten Einführung Anleitung Rundgang starten Start tutorial guide take a tour",
       },
       {
         id: "licenses",
@@ -251,8 +251,8 @@ const groups: Section[] = [
         id: "indexPhotos",
         title: ["Automatische Zuordnung", "Automatic matching"],
         hint: [
-          "Durchsucht auch Unterordner nach passenden Dateinamen und Stufennummern. Verknüpfungen zu fehlenden Dateien werden entfernt.",
-          "Search subfolders for matching file names and specimen numbers. Links to missing files are removed.",
+          "Der Fotoindex durchsucht auch Unterordner. Er eignet sich für Dateinamen, die mit der Stufennummer beginnen, etwa „M-2043 Fluorit.jpg“. Verknüpfungen zu fehlenden Dateien werden entfernt.",
+          "The photo index also searches subfolders. It works best when file names start with the specimen number, such as “M-2043 Fluorit.jpg”. Links to missing files are removed.",
         ],
         keywords:
           "Fotos zuordnen Fotoindex suchen Bilder verknüpfen aktualisieren photo index match photos",
@@ -317,8 +317,8 @@ const groups: Section[] = [
         available: ({ count }) => count === 0,
         title: ["Sammlung importieren", "Import collection"],
         hint: [
-          "Übernimm deine Stufen aus einer ODS-Tabelle in die leere Sammlung.",
-          "Import specimens from an ODS spreadsheet into an empty collection.",
+          "Für den Import in die leere Sammlung brauchst du eine ODS-Datei im ursprünglichen Sammlungsformat mit 13 festgelegten Spalten.",
+          "Importing into an empty collection requires an ODS file in the original collection format with 13 specific columns.",
         ],
         keywords: "ODS importieren LibreOffice",
       },
