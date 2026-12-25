@@ -1,12 +1,18 @@
 import { t } from "../i18n.ts";
 import { number } from "../api";
 import { mm } from "./Controls";
-import { cutMarks } from "./cuts";
+import { cutMarks, rulerMarks } from "./cuts";
 import { useRef, useState, type PointerEvent } from "react";
-import { alignField, type Alignment, type Guides } from "./alignment";
+import {
+  alignField,
+  corners,
+  nudge,
+  type Corner,
+  type Alignment,
+  type Guides,
+} from "./alignment";
 import { DraftGuides, FieldGuides } from "./Guides";
 import {
-  boundBox,
   drawLabel,
   fields,
   type Box,
@@ -68,7 +74,7 @@ type Drag = {
   index: number;
   startX: number;
   startY: number;
-  resizing: boolean;
+  resizing: false | Corner;
   box: Box;
 };
 
@@ -189,7 +195,9 @@ export function Canvas({
                   startX: e.clientX,
                   startY: e.clientY,
                   box: positions[i],
-                  resizing: e.target !== e.currentTarget,
+                  resizing:
+                    ((e.target as HTMLElement).dataset.corner as Corner) ||
+                    false,
                 };
               }}
               onPointerMove={(e) => {
@@ -216,6 +224,7 @@ export function Canvas({
                 stop();
               }}
               onKeyDown={(e) => {
+                if (e.altKey || e.ctrlKey || e.metaKey) return;
                 const dx =
                   e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
                 const dy =
@@ -223,10 +232,20 @@ export function Canvas({
                 if (!dx && !dy) return;
                 e.preventDefault();
                 select(i);
-                move(i, boundBox({ x: x + dx * 0.25, y: y + dy * 0.25, w, h }));
+                move(
+                  i,
+                  nudge({ x, y, w, h }, template.sheet, dx, dy, e.shiftKey),
+                );
               }}
             >
-              {i === selection && <span title={t("Größe ändern", "Resize")} />}
+              {i === selection &&
+                corners.map((corner) => (
+                  <span
+                    key={corner}
+                    data-corner={corner}
+                    title={t("Größe ändern", "Resize")}
+                  />
+                ))}
             </button>
           );
         })}
@@ -340,6 +359,7 @@ export function PrintPreview({
           })}
           <g pointerEvents="none">
             <Artwork marks={cuts} />
+            {template.ruler && <Artwork marks={rulerMarks(sheet, layout)} />}
           </g>
           {pickStart &&
             Array.from({ length: layout.capacity }, (_, i) => (

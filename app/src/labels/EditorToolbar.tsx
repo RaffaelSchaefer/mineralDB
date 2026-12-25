@@ -2,6 +2,7 @@ import { language, t } from "../i18n.ts";
 import { useLayoutEffect, useRef, useState } from "react";
 import {
   Button,
+  Select,
   Popover,
   PopoverSurface,
   PopoverTrigger,
@@ -53,15 +54,22 @@ function Help() {
           <dt>{t("Verschieben", "Move")}</dt>
           <dd>
             {t(
-              "Feld ziehen oder mit den Pfeiltasten fein verschieben.",
-              "Drag a field or use the arrow keys to fine-tune its position.",
+              "Feld ziehen oder mit Pfeiltasten um 0,1 mm verschieben. Mit Umschalt sind es 1 mm.",
+              "Drag a field or use the arrow keys to move it by 0.1 mm. Hold Shift to move by 1 mm.",
             )}
           </dd>
           <dt>{t("Größe ändern", "Resize")}</dt>
           <dd>
             {t(
-              "Die Ecke rechts unten ziehen oder Maße in Millimetern eingeben.",
-              "Drag the bottom right corner or enter dimensions in millimeters.",
+              "Eine Ecke ziehen oder Maße in Millimetern eingeben.",
+              "Drag any corner or enter dimensions in millimeters.",
+            )}
+          </dd>
+          <dt>{t("Tastatur", "Keyboard")}</dt>
+          <dd>
+            {t(
+              "Entf blendet das gewählte Feld aus. Strg/⌘+Z macht eine Änderung rückgängig, Strg+Y oder Umschalt+⌘+Z stellt sie wieder her.",
+              "Delete hides the selected field. Ctrl/⌘+Z undoes an edit. Ctrl+Y or Shift+⌘+Z redoes it.",
             )}
           </dd>
           <dt>{t("Einrasten", "Snap")}</dt>
@@ -117,8 +125,8 @@ export function EditorToolbar({
     item &&
     ["text", "caption", "provenance", "mineral", "logo"].includes(item.field);
   const wideCheckbox = item?.field === "mineral" && language() === "en";
-  const overflow = width < (wideCheckbox ? 940 : extra ? 865 : 710);
-  const showNames = overflow || width >= (extra ? 1040 : 880);
+  const overflow = width < (wideCheckbox ? 1020 : extra ? 945 : 790);
+  const showNames = overflow || width >= (extra ? 1120 : 960);
   const tools = (
     <>
       <label
@@ -126,7 +134,7 @@ export function EditorToolbar({
         title={t("Rasterweite in Millimetern", "Grid spacing in millimeters")}
       >
         {t("Raster", "Grid")}
-        <select
+        <Select
           value={guides.grid}
           onChange={(e) =>
             setGuides({ ...guides, grid: Number(e.target.value) })
@@ -138,7 +146,7 @@ export function EditorToolbar({
               {mm(n)} mm
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <Button
         size="small"
@@ -211,7 +219,7 @@ export function EditorToolbar({
         {...edit}
         sheet={sheet}
         report={report}
-        compact={width < (wideCheckbox ? 770 : 600)}
+        compact={width < (wideCheckbox ? 850 : 680)}
       />
       {overflow ? (
         <Popover positioning="below-end">

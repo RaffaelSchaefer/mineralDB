@@ -303,3 +303,48 @@ test("PDF title and empty selection errors use the current language", async (t) 
   assert.equal(doc.getTitle(), "Labels");
   await assert.rejects(render(0), /no labels to print/);
 });
+
+test("the PDF prints an exact 50 mm reference even with cut marks disabled and rotated labels", async () => {
+  const Condensed = readFileSync(
+    new URL(
+      import.meta.resolve("dejavu-fonts-ttf/ttf/DejaVuSansCondensed.ttf"),
+    ),
+  );
+  const draw = () => [
+    {
+      kind: "text",
+      text: "Fluorit",
+      face: "Condensed",
+      size: 3,
+      x: 1,
+      y: 4,
+      color: "#000000",
+    },
+  ];
+  const bytes = await makePdf(
+    { ...template, ruler: true, marks: false },
+    packed,
+    draw,
+    { Sans, Condensed },
+    () => {},
+  );
+  const doc = await PDFDocument.load(bytes);
+  const body = content(doc.getPage(0));
+  assert.match(body, /\/Condensed /);
+  const ruler = body.slice(body.lastIndexOf("ET\n", body.indexOf("50 0 l")));
+  assert.match(ruler, /0 0 m\n50 0 l/);
+  assertMm(ruler.match(/1 0 0 1 (\S+) (\S+) cm/).slice(1), [75, 291]);
+  assertMm(ruler.match(/(\S+) 0 0 (-\S+) 0 0 cm/).slice(1), [1, -1]);
+  assert.match(ruler, /\/Sans /);
+  const noRuler = await makePdf(
+    { ...template, ruler: false, marks: false },
+    packed,
+    draw,
+    { Condensed },
+    () => {},
+  );
+  assert.doesNotMatch(
+    content((await PDFDocument.load(noRuler)).getPage(0)),
+    /50 0 l/,
+  );
+});

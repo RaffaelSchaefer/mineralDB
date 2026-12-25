@@ -1,8 +1,14 @@
 import { locale, t } from "../i18n.ts";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Button,
+  Select,
   Checkbox,
+  Menu,
+  MenuTrigger,
+  MenuPopover,
+  MenuList,
+  MenuItem,
   Popover,
   PopoverSurface,
   PopoverTrigger,
@@ -20,6 +26,8 @@ import {
 import {
   boundBox,
   fields,
+  placeholders,
+  maxDesignItems,
   fonts,
   isText,
   physical,
@@ -30,7 +38,8 @@ import {
   type Item,
   type Template,
 } from "./design";
-import { boxSizes, paperFormats, type Sheet } from "./sheet";
+import { paperFormats, type Sheet } from "./sheet";
+import { formats, sameSize, type Size } from "./order";
 import { readLogo } from "./logo";
 
 export const mm = (n: number) =>
@@ -101,7 +110,11 @@ export function PaperControls({
   template,
   change,
   manual,
+  sizes,
+  canMeasure,
 }: {
+  sizes: Size[];
+  canMeasure: boolean;
   manual: boolean;
   template: Template;
   change: (patch: Partial<Template>) => void;
@@ -129,7 +142,7 @@ export function PaperControls({
         <div className="labelPair">
           <label>
             {t("Format", "Size")}
-            <select
+            <Select
               value={s.format}
               onChange={(e) =>
                 patch({ format: e.target.value as Sheet["format"] })
@@ -141,12 +154,12 @@ export function PaperControls({
                 </option>
               ))}
               <option value="custom">{t("Eigenes", "Custom")}</option>
-            </select>
+            </Select>
           </label>
           {manual && (
             <label>
               {t("Ausrichtung", "Orientation")}
-              <select
+              <Select
                 value={s.landscape ? "horizontal" : "vertical"}
                 onChange={(e) =>
                   patch({ landscape: e.target.value === "horizontal" })
@@ -156,7 +169,7 @@ export function PaperControls({
                 <option value="horizontal">
                   {t("Querformat", "Landscape")}
                 </option>
-              </select>
+              </Select>
             </label>
           )}
           {s.format === "custom" && (
@@ -177,6 +190,7 @@ export function PaperControls({
         <div className="labelGroup">
           <h2>{t("Etiketten", "Labels")}</h2>
           <BoxSize
+            sizes={sizes}
             sheet={s}
             resize={(width, height) => patch({ width, height, start: 1 })}
           />
@@ -190,17 +204,18 @@ export function PaperControls({
       )}
       {!manual && (
         <div className="labelGroup">
-          <h2>{t("Etikettenabstand", "Label spacing")}</h2>
+          <h2
+            title={t(
+              "Bei 0 mm genügt ein Schnitt zwischen zwei Etiketten.",
+              "At 0 mm, a single cut separates two labels.",
+            )}
+          >
+            {t("Etikettenabstand", "Label spacing")}
+          </h2>
           <div className="labelPair">
             {size("gapX", t("Spaltenabstand", "Column spacing"))}
             {size("gapY", t("Zeilenabstand", "Row spacing"))}
           </div>
-          <small>
-            {t(
-              "Bei 0 mm genügt ein Schnitt zwischen zwei Etiketten.",
-              "At 0 mm, a single cut separates two labels.",
-            )}
-          </small>
         </div>
       )}
       <div className="labelGroup">
@@ -223,6 +238,19 @@ export function PaperControls({
           checked={marks}
           onChange={() => change({ marks: !marks })}
         />
+        <Checkbox
+          label={t("50-mm-Kontrollstrich", "50 mm scale check")}
+          checked={!!template.ruler}
+          onChange={() => change({ ruler: !template.ruler })}
+        />
+        {template.ruler && !canMeasure && (
+          <small role="alert">
+            {t(
+              "Kein Platz für den Kontrollstrich. Lass an einer Seite 9 mm Rand und mindestens 60 mm Länge frei.",
+              "No space for the scale check. Allow a 9 mm margin along an edge at least 60 mm long.",
+            )}
+          </small>
+        )}
         {manual && (
           <small>
             {t(
@@ -270,24 +298,25 @@ export function BoxSize({
   sheet,
   resize,
   custom,
+  sizes = [],
   label = t("Dosenformat", "Box size"),
 }: {
   label?: string;
   sheet: Sheet;
   resize: (width: number, height: number) => void;
   custom?: () => void;
+  sizes?: Size[];
 }) {
-  const size = boxSizes.findIndex(
-    ([w, h]) => sheet.width === w && sheet.height === h,
-  );
+  const choices = formats(sizes);
+  const size = choices.findIndex((item) => sameSize(sheet, item));
   return (
     <label className="labelSize">
       {label}
-      <select
+      <Select
         value={size}
         onChange={(e) => {
-          const choice = boxSizes[Number(e.target.value)];
-          if (choice) resize(choice[0], choice[1]);
+          const choice = choices[Number(e.target.value)];
+          if (choice) resize(choice.width, choice.height);
           else custom?.();
         }}
       >
@@ -296,9 +325,9 @@ export function BoxSize({
             {mm(sheet.width)} × {mm(sheet.height)} mm · {t("Eigenes", "Custom")}
           </option>
         )}
-        {boxSizes.map(([width, height], i) => (
+        {choices.map(({ width, height }, i) => (
           <option key={i} value={i}>
-            {width} × {height} mm
+            {mm(width)} × {mm(height)} mm
           </option>
         ))}
         {custom && (
@@ -306,7 +335,7 @@ export function BoxSize({
             {t("Andere Maße …", "Custom dimensions …")}
           </option>
         )}
-      </select>
+      </Select>
     </label>
   );
 }
@@ -321,14 +350,17 @@ export function BoxControls({ design, update }: EditProps) {
             <label key={field}>
               {field === "caption"
                 ? t("Fußzeile", "Footer")
-                : t("Vorbesitz", "Previous owner")}
+                : t("Vorbesitz für alle", "Owner on all labels")}
               <input
                 className="labelText"
                 maxLength={500}
                 value={item.text}
                 placeholder={
                   field === "provenance"
-                    ? t("z. B. ex. coll. …", "e.g. ex coll. …")
+                    ? t(
+                        "Leer lassen für Angabe je Stufe",
+                        "Leave blank to use each specimen’s entry",
+                      )
                     : t("Sammlung ✦ Ort", "Collection ✦ Location")
                 }
                 onChange={(e) => update(index, { text: e.target.value })}
@@ -354,7 +386,7 @@ export function DesignControls({
       <div className="labelGroup labelFrame">
         <label>
           {t("Rahmen", "Border")}
-          <select
+          <Select
             value={design.frame}
             onChange={(e) =>
               patch({ frame: e.target.value as Design["frame"] })
@@ -363,7 +395,7 @@ export function DesignControls({
             <option value="none">{t("Ohne", "None")}</option>
             <option value="single">{t("Einfach", "Single")}</option>
             <option value="double">{t("Doppelt", "Double")}</option>
-          </select>
+          </Select>
         </label>
         <Color
           label={t("Linie", "Line")}
@@ -383,6 +415,7 @@ export function DesignControls({
             size="small"
             appearance="subtle"
             icon={<Add20Regular />}
+            disabled={items.length >= maxDesignItems}
             onClick={() => {
               patch({ items: [...items, textItem()] });
               select(items.length);
@@ -441,6 +474,72 @@ export function DesignControls({
   );
 }
 
+function VariableText({
+  value,
+  change,
+}: {
+  value: string;
+  change: (text: string) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const title = t("Platzhalter einfügen", "Insert placeholder");
+  return (
+    <div className="variableText">
+      <input
+        className="labelText"
+        ref={input}
+        aria-label={t("Inhalt", "Content")}
+        maxLength={500}
+        value={value}
+        onChange={(e) => change(e.target.value)}
+      />
+      <Menu>
+        <MenuTrigger disableButtonEnhancement>
+          <Button
+            size="small"
+            appearance="subtle"
+            aria-label={title}
+            title={title}
+            icon={<Add20Regular />}
+          />
+        </MenuTrigger>
+        <MenuPopover>
+          <MenuList>
+            {Object.values(placeholders).map(([de, en]) => {
+              const name = t(de, en);
+              const token = "{" + name + "}";
+              return (
+                <MenuItem
+                  key={de}
+                  onClick={() => {
+                    const el = input.current;
+                    if (!el) return;
+                    const start = el.selectionStart ?? value.length;
+                    const end = el.selectionEnd ?? value.length;
+                    const text =
+                      value.slice(0, start) + token + value.slice(end);
+                    if (text.length > 500) return;
+                    change(text);
+                    requestAnimationFrame(() => {
+                      el.focus();
+                      el.setSelectionRange(
+                        start + token.length,
+                        start + token.length,
+                      );
+                    });
+                  }}
+                >
+                  {token}
+                </MenuItem>
+              );
+            })}
+          </MenuList>
+        </MenuPopover>
+      </Menu>
+    </div>
+  );
+}
+
 export function FieldTools({
   design,
   patch,
@@ -493,18 +592,27 @@ export function FieldTools({
           }}
         />
       )}
-      {(field === "text" || field === "caption" || field === "provenance") && (
+      {field === "text" && (
+        <VariableText value={item.text} change={(text) => edit({ text })} />
+      )}
+      {(field === "caption" || field === "provenance") && (
         <input
           className="labelText"
           aria-label={t("Inhalt", "Content")}
           placeholder={
             field === "provenance"
-              ? t("z. B. ex. coll. …", "e.g. ex coll. …")
+              ? t(
+                  "Leer lassen für Angabe je Stufe",
+                  "Leave blank to use each specimen’s entry",
+                )
               : undefined
           }
           title={
             field === "provenance"
-              ? t("Freitext für diese Vorlage", "Custom text for this template")
+              ? t(
+                  "Dieser Text ersetzt den Vorbesitz jeder Stufe.",
+                  "This text replaces each specimen’s previous owner.",
+                )
               : field === "caption"
                 ? t(
                     "Mit ✦ kannst du Sammlung und Ort trennen.",
@@ -546,8 +654,9 @@ export function FieldTools({
       )}
       {isText(field) && (
         <div className="labelFont">
-          <select
+          <Select
             aria-label={t("Schriftart", "Font")}
+            title={fonts[item.font]}
             value={item.font}
             onChange={(e) => edit({ font: e.target.value as Item["font"] })}
           >
@@ -556,7 +665,7 @@ export function FieldTools({
                 {font}
               </option>
             ))}
-          </select>
+          </Select>
           <Numeric
             label={t("Schriftgröße", "Font size")}
             unit="pt"
@@ -592,11 +701,14 @@ export function FieldTools({
       {field === "logo" && (
         <>
           <label className="labelUpload">
-            {t("Eigenes SVG laden …", "Load SVG …")}
+            {t("Logo laden …", "Load logo …")}
             <input
               type="file"
-              accept=".svg,image/svg+xml"
-              aria-label={t("SVG-Logo laden", "Load SVG logo")}
+              accept=".svg,.png,.jpg,.jpeg,image/svg+xml,image/png,image/jpeg"
+              aria-label={t(
+                "Logo als SVG, PNG oder JPEG laden",
+                "Load an SVG, PNG or JPEG logo",
+              )}
               onChange={async (e) => {
                 const file = e.target.files?.[0];
                 e.target.value = "";

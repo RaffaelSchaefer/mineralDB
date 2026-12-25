@@ -1,15 +1,18 @@
 import { t } from "../i18n.ts";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { Button, Spinner } from "@fluentui/react-components";
 import {
   ArrowLeft20Regular,
   ArrowRedo20Regular,
   ArrowUndo20Regular,
   Save20Regular,
+  TableSimple20Regular,
 } from "@fluentui/react-icons";
-import { useQuery, type Row } from "../api";
+import { useQuery, type LabelRow } from "../api";
 import { EditorToolbar } from "./EditorToolbar";
-import { Canvas } from "./Artwork";
+import { Canvas, Artwork } from "./Artwork";
+import { boxSizes } from "./sheet";
+import { printPreferences } from "./order";
 import {
   BoxControls,
   DesignControls,
@@ -19,7 +22,7 @@ import {
 } from "./Controls";
 import { arrange, drawLabel, type Item, type Design } from "./design";
 import { type Metrics } from "./fonts";
-import { specimen } from "./output";
+import { specimen } from "./specimen";
 import {
   designName,
   nameError,
@@ -27,7 +30,7 @@ import {
   type Draft,
   type Saved,
 } from "./templates";
-import { Pager, TinyText, sample } from "./UI";
+import { Modal, Pager, TinyText, sample } from "./UI";
 import type { Guides } from "./alignment";
 
 export default function LabelEditor({
@@ -76,14 +79,16 @@ export default function LabelEditor({
     snap: true,
   });
   const [custom, setCustom] = useState(false);
+  const [sizes] = useState(() => printPreferences().sizes);
+  const [compare, showComparison] = useState(false);
   const [notice, report] = useState("");
   const changed = current !== initial || name !== startName;
   useEffect(() => {
     mark(changed);
     return () => mark(false);
   }, [changed, mark]);
-  const { data, error: loadError } = useQuery<Row[]>(
-    "rows",
+  const { data, error: loadError } = useQuery<LabelRow[]>(
+    "labelRows",
     ids?.length ? { ids: [ids[row]] } : null,
   );
   const entry = ids?.length ? data?.[0] && specimen(data[0]) : sample();
@@ -125,6 +130,40 @@ export default function LabelEditor({
       ),
     });
   }
+  const shortcut = useEffectEvent((event: KeyboardEvent) => {
+    if (
+      event.defaultPrevented ||
+      event.isComposing ||
+      event.altKey ||
+      document.querySelector("dialog[open]")
+    )
+      return;
+    if (
+      event.target instanceof Element &&
+      event.target.closest(
+        "input,textarea,select,[contenteditable],[role=menu],[role=listbox]",
+      )
+    )
+      return;
+    if (event.ctrlKey || event.metaKey) {
+      const key = event.key.toLowerCase();
+      if (key !== "z" && key !== "y") return;
+      event.preventDefault();
+      travel(key === "z" && !event.shiftKey);
+    } else if (
+      focused >= 0 &&
+      (event.key === "Delete" || event.key === "Backspace")
+    ) {
+      event.preventDefault();
+      update(focused, { visible: false });
+      select(-1);
+    }
+  });
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => shortcut(event);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const edit = { design, selection: focused, select, patch, update };
   const box = boxes[focused];
   const resize = (width: number, height: number) =>
@@ -148,7 +187,8 @@ export default function LabelEditor({
         <div className="labelHistory">
           <Button
             appearance="subtle"
-            title={t("Rückgängig", "Undo")}
+            title={t("Rückgängig · Strg/⌘+Z", "Undo · Ctrl/⌘+Z")}
+            aria-keyshortcuts="Control+z Meta+z"
             aria-label={t("Rückgängig", "Undo")}
             icon={<ArrowUndo20Regular />}
             disabled={!past.length}
@@ -156,7 +196,8 @@ export default function LabelEditor({
           />
           <Button
             appearance="subtle"
-            title={t("Wiederholen", "Redo")}
+            title={t("Wiederholen · Strg+Y / ⇧⌘+Z", "Redo · Ctrl+Y / ⇧⌘+Z")}
+            aria-keyshortcuts="Control+y Control+Shift+z Meta+Shift+z"
             aria-label={t("Wiederholen", "Redo")}
             icon={<ArrowRedo20Regular />}
             disabled={!future.length}
@@ -172,6 +213,67 @@ export default function LabelEditor({
           {t("Design speichern", "Save design")}
         </Button>
       </div>
+      {compare && entry && (
+        <Modal
+          className="confirm compareLabels"
+          label={t("Größen vergleichen", "Compare sizes")}
+          close={() => showComparison(false)}
+        >
+          <h2>{t("Größen vergleichen", "Compare sizes")}</h2>
+          <p>
+            {entry.mineral} · {entry.code}
+          </p>
+          <div className="sizePreviews">
+            {boxSizes.map(([width, height]) => {
+              const sized = { ...sheet, width, height };
+              const output = drawLabel(
+                { ...current, sheet: sized },
+                arrange(design, sized),
+                entry,
+                metrics.measure,
+              );
+              return (
+                <button
+                  key={width}
+                  className="plain"
+                  onClick={() => {
+                    setCustom(false);
+                    resize(width, height);
+                    showComparison(false);
+                  }}
+                >
+                  <span className="comparePaper">
+                    <span
+                      className="labelPaper"
+                      style={{
+                        width: (width / 55) * 100 + "%",
+                        aspectRatio: width / height,
+                        background: design.paper,
+                      }}
+                    >
+                      <svg
+                        viewBox={"0 0 " + width + " " + height}
+                        aria-hidden="true"
+                      >
+                        <Artwork marks={output.marks} logo={design.logo} />
+                      </svg>
+                    </span>
+                  </span>
+                  <strong>
+                    {width} × {height} mm
+                  </strong>
+                  <TinyText labels={[output]} />
+                </button>
+              );
+            })}
+          </div>
+          <div className="tools">
+            <Button onClick={() => showComparison(false)}>
+              {t("Schließen", "Close")}
+            </Button>
+          </div>
+        </Modal>
+      )}
       {notice && (
         <div role="alert" className="labelNote">
           {notice}
@@ -193,6 +295,7 @@ export default function LabelEditor({
             </label>
             {error && <small role="alert">{error}</small>}
             <BoxSize
+              sizes={sizes}
               label={t("Vorschauformat", "Preview size")}
               sheet={sheet}
               resize={(w, h) => {
@@ -225,6 +328,15 @@ export default function LabelEditor({
                 go={setRow}
               />
             )}
+            <Button
+              appearance="subtle"
+              size="small"
+              icon={<TableSimple20Regular />}
+              disabled={!entry}
+              onClick={() => showComparison(true)}
+            >
+              {t("Größen vergleichen", "Compare sizes")}
+            </Button>
             {label && <TinyText labels={[label]} />}
           </div>
           {design.preset === "Sammlungsdose" && <BoxControls {...edit} />}

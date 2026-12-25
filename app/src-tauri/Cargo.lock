@@ -702,6 +702,7 @@ dependencies = [
  "tauri-plugin-updater",
  "tempfile",
  "unicode-normalization",
+ "windows",
  "zip",
 ]
 

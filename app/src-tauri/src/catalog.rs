@@ -8,7 +8,7 @@ use std::{
     sync::LazyLock,
 };
 
-pub(crate) const SCHEMA_VERSION: i64 = 6;
+pub(crate) const SCHEMA_VERSION: i64 = 7;
 
 pub fn open(path: &Path) -> Result<Connection> {
     let db = Connection::open(path)?;
@@ -65,6 +65,11 @@ pub(crate) fn migrate(db: &Connection) -> Result<()> {
     if version < 6 {
         let tx = db.unchecked_transaction()?;
         tx.execute_batch(include_str!("locations.sql"))?;
+        tx.commit()?;
+    }
+    if version < 7 {
+        let tx = db.unchecked_transaction()?;
+        tx.execute_batch(include_str!("label_data.sql"))?;
         tx.commit()?;
     }
     crate::trash::purge_expired(db)?;
@@ -241,9 +246,20 @@ pub fn duplicate(db: &Connection, code: &str, exclude: Option<i64>) -> Result<Op
 pub fn save(
     db: &mut Connection,
     id: Option<i64>,
+    f: Fields,
+    confirmed: bool,
+    paths: &[String],
+) -> Result<i64> {
+    save_with_label(db, id, f, confirmed, paths, None)
+}
+
+pub(crate) fn save_with_label(
+    db: &mut Connection,
+    id: Option<i64>,
     mut f: Fields,
     confirmed: bool,
     paths: &[String],
+    label: Option<crate::label_data::Label>,
 ) -> Result<i64> {
     let tx = db.transaction()?;
     f.code = f.code.trim().to_owned();
@@ -284,6 +300,9 @@ pub fn save(
         );
     }
     let id = write(&tx, id, &f, false, None)?;
+    if let Some(label) = label {
+        label.save(&tx, id)?;
+    }
     for path in paths {
         ensure!(Path::new(path).is_file(), "Foto nicht gefunden.");
         tx.execute(
@@ -607,6 +626,7 @@ pub fn detail(db: &Connection, id: i64) -> Result<Value> {
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     data["photos"] = json!(photos);
+    data["label"] = crate::label_data::detail(db, id)?;
     Ok(data)
 }
 

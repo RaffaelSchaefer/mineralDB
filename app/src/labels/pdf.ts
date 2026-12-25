@@ -18,7 +18,7 @@ import {
   type PDFFont,
   type PDFImage,
 } from "pdf-lib";
-import { cutMarks } from "./cuts.ts";
+import { cutMarks, rulerMarks } from "./cuts.ts";
 import type { Face, Mark, Template } from "./design";
 import type { SheetLayout, Slot } from "./sheet";
 
@@ -31,7 +31,7 @@ function color(hex: string) {
 }
 
 export async function makePdf(
-  { design, sheet, marks }: Template,
+  { design, sheet, marks, ruler }: Template,
   layout: SheetLayout,
   draw: (index: number, slot: Slot) => Mark[],
   fontData: Record<Face, Uint8Array>,
@@ -156,6 +156,7 @@ export async function makePdf(
       }
     }
     if (marks) await paint(cutMarks(sheet, layout, i), 0, layout.height);
+    if (ruler) await paint(rulerMarks(sheet, layout), 0, layout.height);
     if (content) flush();
     progress(i + 1);
   }

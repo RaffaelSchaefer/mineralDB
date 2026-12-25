@@ -122,7 +122,6 @@
   gap: 4px;
   font-size: 0.94em;
 }
-.labelEditor select,
 .labelText,
 .labelUpload,
 .labelNumber > span,
@@ -137,7 +136,6 @@
   padding: 0 8px;
   border-radius: var(--borderRadiusMedium);
 }
-.labelEditor select,
 .labelUpload,
 .labelColor input {
   cursor: pointer;
@@ -161,7 +159,6 @@
   outline: none;
   font-variant-numeric: tabular-nums;
 }
-.labelEditor select:focus-visible,
 .labelText:focus-visible,
 .labelColor input:focus-visible,
 .labelNumber > span:focus-within,
@@ -473,4 +470,47 @@
   .labelStage {
     margin-block: 14px;
   }
+}
+.labelHit [data-corner^="n"] {
+  top: -6px;
+  bottom: auto;
+}
+.labelHit [data-corner$="w"] {
+  left: -6px;
+  right: auto;
+}
+.labelHit :is([data-corner="ne"], [data-corner="sw"]) {
+  cursor: nesw-resize;
+}
+.compareLabels.confirm {
+  width: min(1130px, 94vw);
+}
+.sizePreviews {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.sizePreviews button.plain {
+  display: flex;
+  align-items: center;
+  text-align: center;
+  flex-direction: column;
+  gap: 12px;
+}
+.comparePaper {
+  width: 100%;
+  aspect-ratio: 1.28;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: 100%;
+  place-items: center;
+  padding: 12px;
+  border-radius: 6px;
+}
+.sizePreviews button:hover .comparePaper {
+  border-color: var(--accent);
+}
+.comparePaper .labelPaper {
+  display: block;
 }

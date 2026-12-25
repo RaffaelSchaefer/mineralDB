@@ -5,8 +5,12 @@ use tauri::{ipc::InvokeBody, AppHandle};
 
 #[cfg(target_os = "macos")]
 mod macos;
+#[cfg(any(test, target_os = "windows"))]
+mod print_size;
 #[cfg(not(target_os = "macos"))]
 mod viewer;
+#[cfg(target_os = "windows")]
+mod windows;
 
 fn pdf_bytes(body: &InvokeBody) -> Result<Vec<u8>> {
     let bytes = match body {
@@ -47,6 +51,17 @@ pub async fn label_pdf(
         if !save {
             #[cfg(target_os = "macos")]
             return macos::print(&app, bytes, lang);
+            #[cfg(target_os = "windows")]
+            {
+                use tauri::Manager;
+                let owner = app
+                    .get_webview_window("main")
+                    .and_then(|window| window.hwnd().ok())
+                    .unwrap_or_default();
+                if let Some(result) = windows::print(owner, &bytes, lang)? {
+                    return Ok(result);
+                }
+            }
             #[cfg(not(target_os = "macos"))]
             return viewer::open(&app, &bytes, lang);
         }

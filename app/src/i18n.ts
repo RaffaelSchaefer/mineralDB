@@ -44,6 +44,9 @@ export function localizeError(message: string) {
 }
 
 const nativeErrors = new Map([
+  ["Ungültige Etikettengröße.", "Invalid label dimensions."],
+  ["Ungültiger Vorbesitz.", "Invalid previous owner."],
+  ["Ungültige Designbibliothek.", "Invalid design library."],
   ["Datenbank nicht verfügbar.", "Database unavailable."],
   [
     "GitHub konnte nicht im Standardbrowser geöffnet werden.",

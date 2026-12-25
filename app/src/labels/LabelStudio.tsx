@@ -1,5 +1,5 @@
 import { t } from "../i18n.ts";
-import { Activity, useEffect, useMemo, useState } from "react";
+import { Activity, useEffect, useMemo, useState, useRef } from "react";
 import {
   Button,
   Spinner,
@@ -11,6 +11,8 @@ import {
 } from "@fluentui/react-components";
 import {
   Add20Regular,
+  ArrowExport20Regular,
+  ArrowImport20Regular,
   Copy20Regular,
   Delete20Regular,
   Edit20Regular,
@@ -22,9 +24,9 @@ import {
   Print20Regular,
   Dismiss16Regular,
 } from "@fluentui/react-icons";
-import type { Order } from "./order";
-import type { LabelJob } from "../navigation";
-import { number } from "../api";
+import { queued, type Job, type QueueEntry, type Order } from "./order";
+import { migrateDesigns } from "./migrate";
+import { number, request } from "../api";
 import { Confirm } from "../shared";
 import { Artwork } from "./Artwork";
 import { arrange, defaultCaption, drawLabel, presets } from "./design";
@@ -38,12 +40,11 @@ import {
   builtin,
   designKey,
   designName,
-  defaultKey,
-  setDefaultKey,
+  importDesign,
+  readLibrary,
+  type Library,
   nameError,
   unusedName,
-  savedTemplates,
-  storeTemplates,
 } from "./templates";
 import "./labels.css";
 import "./studio.css";
@@ -79,25 +80,94 @@ type Manage = {
   draft: Saved;
 };
 type Props = {
-  job?: LabelJob;
   keep: (order: Order) => void;
   order?: Order;
   print: boolean;
+  initialId: number | null;
   collection: () => void;
   mark: (dirty: boolean) => void;
   guard: (action: () => void) => void;
 };
-export default function LabelStudio({
-  job,
+type Initial = { job: Job; library: Library; metrics: Metrics };
+
+async function load(): Promise<Initial> {
+  const [entries, library, metrics] = await Promise.all([
+    request<QueueEntry[]>("labelQueue"),
+    migrateDesigns()
+      .then(() => request<unknown>("labelLibrary"))
+      .then(readLibrary),
+    loadFonts().catch(() => {
+      throw new Error(
+        t(
+          "Die Schriften konnten nicht geladen werden.",
+          "The fonts could not be loaded.",
+        ),
+      );
+    }),
+  ]);
+  return { job: queued(entries), library, metrics };
+}
+
+export default function LabelStudio(props: Props) {
+  const [initial, setInitial] = useState<Initial>();
+  const [error, warn] = useState("");
+  const [attempt, retry] = useState(0);
+  useEffect(() => {
+    let live = true;
+    void load().then(
+      (data) => {
+        if (live) setInitial(data);
+      },
+      (reason) => {
+        if (live) warn(String(reason));
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [attempt]);
+  if (error)
+    return (
+      <div className="empty" role="alert">
+        {error}
+        <Button
+          onClick={() => {
+            warn("");
+            retry(attempt + 1);
+          }}
+        >
+          {t("Erneut versuchen", "Try again")}
+        </Button>
+      </div>
+    );
+  if (!initial)
+    return (
+      <Spinner label={t("Etiketten werden geladen …", "Loading labels …")} />
+    );
+  return <Studio {...props} initial={initial} />;
+}
+
+function Studio({
+  initial,
   order,
   keep,
   print,
+  initialId,
   collection,
   mark,
   guard,
-}: Props) {
-  const [library, setLibrary] = useState(savedTemplates);
-  const [favorite, favor] = useState(defaultKey);
+}: Props & { initial: Initial }) {
+  const {
+    metrics,
+    library: { unreadable },
+  } = initial;
+  const [job, setJob] = useState(initial.job);
+  const [library, setLibrary] = useState(initial.library.templates);
+  const [favorite, favor] = useState(initial.library.favorite);
+  const [saving, setSaving] = useState(false);
+  const [reading, setReading] = useState(false);
+  const busy = saving || reading;
+  const importFile = useRef<HTMLInputElement>(null);
   const [chosen, choose] = useState(order?.design ?? favorite);
   function select(key: string) {
     choose(key);
@@ -108,8 +178,6 @@ export default function LabelStudio({
   const [edited, edit] = useState<Draft>();
   const [manage, setManage] = useState<Manage>();
   const [name, setName] = useState("");
-  const [metrics, setMetrics] = useState<Metrics>();
-  const [failed, fail] = useState(false);
   const [error, warn] = useState("");
   const [message, tell] = useState("");
   const caption = defaultCaption();
@@ -127,10 +195,7 @@ export default function LabelStudio({
   );
   const standard = designs.find((d) => designKey(d) === favorite) ?? fallback;
   const selected = designs.find((d) => designKey(d) === chosen) ?? standard;
-  const jobReady = job && job.ids.length > 0;
-  useEffect(() => {
-    void loadFonts().then(setMetrics, () => fail(true));
-  }, []);
+  const jobReady = job.ids.length > 0;
   const nameIssue =
     manage &&
     nameError(
@@ -142,32 +207,86 @@ export default function LabelStudio({
     manage?.action === "Umbenennen"
       ? t("Umbenennen", "Rename")
       : t("Duplizieren", "Duplicate");
-  function store(list: Saved[], preferred = favorite) {
+  async function store(list: Saved[], preferred = favorite) {
+    if (saving) return false;
+    setSaving(true);
     try {
-      if (preferred !== favorite) setDefaultKey(preferred);
-      if (list !== library) storeTemplates(list);
+      await request("storeLabelLibrary", {
+        document: {
+          version: 1,
+          templates: list,
+          favorite: preferred,
+          unreadable,
+        },
+      });
       setLibrary(list);
       favor(preferred);
       warn("");
       return true;
-    } catch {
+    } catch (reason) {
       warn(
         t(
-          "Der lokale Speicher ist voll oder gesperrt. Das Design konnte nicht gespeichert werden.",
-          "Local storage is full or unavailable. The design could not be saved.",
-        ),
+          "Das Design konnte nicht gespeichert werden. ",
+          "The design could not be saved. ",
+        ) + String(reason),
       );
       setManage(undefined);
       return false;
+    } finally {
+      setSaving(false);
     }
   }
-  function update(value: Saved, original?: string) {
+  async function exportFile(document: unknown) {
+    try {
+      const path = await request<string | null>("exportLabelDesign", {
+        document,
+      });
+      if (path) {
+        warn("");
+        tell(t("Datei gespeichert in ", "File saved to ") + path);
+      }
+    } catch (reason) {
+      warn(String(reason));
+    }
+  }
+  async function loadFile(file: File) {
+    if (busy) return;
+    setReading(true);
+    try {
+      if (file.size > 2 * 1024 * 1024)
+        throw new Error(
+          t(
+            "Die Datei darf höchstens 2 MB groß sein.",
+            "Choose a file up to 2 MB.",
+          ),
+        );
+      const imported = importDesign(JSON.parse(await file.text()), library);
+      if (imported.design.logo) {
+        const image = new Image();
+        image.src = imported.design.logo;
+        await image.decode();
+      }
+      await update(imported);
+    } catch (reason) {
+      warn(
+        reason instanceof SyntaxError
+          ? t(
+              "Die Datei enthält kein gültiges JSON.",
+              "This file does not contain valid JSON.",
+            )
+          : String(reason),
+      );
+    } finally {
+      setReading(false);
+    }
+  }
+  async function update(value: Saved, original?: string) {
     const next = original
       ? library.map((entry) => (entry.name === original ? value : entry))
       : [value, ...library];
     const wasDefault =
       original !== undefined && favorite === "saved:" + original;
-    if (!store(next, wasDefault ? designKey(value) : favorite)) return;
+    if (!(await store(next, wasDefault ? designKey(value) : favorite))) return;
     if (!original || chosen === "saved:" + original || edited)
       select(designKey(value));
     setManage(undefined);
@@ -175,14 +294,14 @@ export default function LabelStudio({
     mark(false);
     tell(t(`„${value.name}“ gespeichert.`, `Saved “${value.name}”.`));
   }
-  function remove(d: Saved) {
+  async function remove(d: Saved) {
     const key = designKey(d);
     const next = key === favorite ? designKey(fallback) : favorite;
     if (
-      !store(
+      !(await store(
         library.filter((entry) => entry !== d),
         next,
-      )
+      ))
     )
       return;
     if (chosen === key) select(next);
@@ -267,8 +386,8 @@ export default function LabelStudio({
             }
             aria-pressed={active}
             icon={active ? <Star20Filled /> : <Star20Regular />}
-            onClick={() => {
-              if (store(library, id)) {
+            onClick={async () => {
+              if (await store(library, id)) {
                 select(id);
                 tell(
                   t(
@@ -307,6 +426,12 @@ export default function LabelStudio({
                     {t("Duplizieren", "Duplicate")}
                   </MenuItem>
                   <MenuItem
+                    icon={<ArrowExport20Regular />}
+                    onClick={() => exportFile({ version: 1, template: draft })}
+                  >
+                    {t("Design exportieren …", "Export design …")}
+                  </MenuItem>
+                  <MenuItem
                     icon={<Delete20Regular />}
                     onClick={() => manageDesign("Löschen")}
                   >
@@ -320,21 +445,8 @@ export default function LabelStudio({
       </article>
     );
   }
-  if (failed)
-    return (
-      <div className="empty" role="alert">
-        {t(
-          "Die Schriften konnten nicht geladen werden. Öffne den Bereich erneut.",
-          "The fonts could not be loaded. Open this section again.",
-        )}
-      </div>
-    );
-  if (!metrics)
-    return (
-      <Spinner label={t("Etiketten werden geladen …", "Loading labels …")} />
-    );
   return (
-    <section className="labelEditor">
+    <section className="labelEditor" inert={busy} aria-busy={busy}>
       {(error || message) && (
         <div role={error ? "alert" : "status"} className="labelNote">
           {error || message}
@@ -386,33 +498,68 @@ export default function LabelStudio({
               >
                 <Print20Regular />
                 {t("Druckauftrag", "Print job")}
-                <span className="jobCount">{number(job?.ids.length ?? 0)}</span>
+                <span className="jobCount">{number(job.ids.length)}</span>
               </button>
             </div>
             {!printing && (
-              <Button
-                appearance="primary"
-                icon={<Add20Regular />}
-                onClick={() => open(builtin("Leere Fläche"))}
-              >
-                {t("Neues Design", "New design")}
-              </Button>
+              <>
+                <input
+                  ref={importFile}
+                  hidden
+                  type="file"
+                  accept=".json,application/json"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = "";
+                    if (file) void loadFile(file);
+                  }}
+                />
+                <Button
+                  appearance="subtle"
+                  icon={<ArrowImport20Regular />}
+                  onClick={() => importFile.current?.click()}
+                  title={t("Design importieren …", "Import design …")}
+                  aria-label={t("Design importieren …", "Import design …")}
+                >
+                  <span className="importDesignText">
+                    {t("Importieren", "Import")}
+                  </span>
+                </Button>
+                <Button
+                  appearance="primary"
+                  icon={<Add20Regular />}
+                  onClick={() => open(builtin("Leere Fläche"))}
+                >
+                  {t("Neues Design", "New design")}
+                </Button>
+              </>
             )}
             {printing && jobReady && (
               <Button appearance="subtle" onClick={collection}>
-                {t("Auswahl ändern", "Change selection")}
+                {t("Stufen hinzufügen", "Add specimens")}
               </Button>
             )}
           </div>
           {!printing && (
             <div className="designLibrary scroll">
+              {unreadable.length > 0 && (
+                <div role="alert" className="labelNote">
+                  {t(
+                    "Einige gespeicherte Designs sind nicht lesbar. Die Originaldaten bleiben erhalten.",
+                    "Some saved designs are unreadable. The original data is preserved.",
+                  )}
+                  <Button onClick={() => exportFile({ unreadable })}>
+                    {t("Originaldaten sichern …", "Save original data …")}
+                  </Button>
+                </div>
+              )}
               {library.length === 0 && (
                 <div className="firstDesign">
                   <h2>{t("Meine Designs", "My designs")}</h2>
                   <p>
                     {t(
-                      "Starte mit einer leeren Fläche oder passe eine Vorlage an. Deine Designs bleiben auf diesem Gerät.",
-                      "Start with a blank canvas or customize a template. Your designs stay on this device.",
+                      "Starte mit einer leeren Fläche oder passe eine Vorlage an. Deine Designs werden mit der Sammlung gesichert.",
+                      "Start with a blank canvas or customize a template. Your designs are backed up with your collection.",
                     )}
                   </p>
                 </div>
@@ -451,8 +598,8 @@ export default function LabelStudio({
               </h2>
               <p>
                 {t(
-                  "Markiere Stufen in der Sammlung oder grenze die Treffer mit der Suche ein. Wähle anschließend „Etiketten“.",
-                  "Select specimens in Collection or use search to narrow the results. Then choose “Labels”.",
+                  "Markiere Stufen in der Sammlung oder grenze die Treffer ein. Wähle anschließend „Zur Etikettenliste“.",
+                  "Select specimens in Collection or narrow the results. Then choose “Add to label list”.",
                 )}
               </p>
               <Button appearance="primary" onClick={collection}>
@@ -466,10 +613,13 @@ export default function LabelStudio({
         <Activity mode={printing && !edited ? "visible" : "hidden"}>
           <PrintSetup
             job={job}
+            changeJob={setJob}
+            warn={warn}
             draft={selected}
             designs={designs}
             select={select}
             order={order}
+            initialId={initialId}
             keep={keep}
             edit={(index, size) =>
               open(
@@ -493,8 +643,8 @@ export default function LabelStudio({
           <Confirm
             title={t("Design löschen?", "Delete design?")}
             text={t(
-              `„${manage.draft.name}“ wird von diesem Gerät entfernt.`,
-              `“${manage.draft.name}” will be removed from this device.`,
+              `„${manage.draft.name}“ wird aus der Sammlung entfernt.`,
+              `“${manage.draft.name}” will be removed from this collection.`,
             )}
             cancel={() => setManage(undefined)}
             accept={() => remove(manage.draft)}
@@ -506,7 +656,7 @@ export default function LabelStudio({
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!nameIssue)
-                  update(
+                  void update(
                     { ...manage.draft, name: name.trim() },
                     manage.action === "Umbenennen"
                       ? manage.draft.name

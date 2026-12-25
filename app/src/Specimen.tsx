@@ -25,6 +25,7 @@ import {
   ChevronLeft20Regular,
   ChevronRight20Regular,
   Location20Regular,
+  Tag20Regular,
   Dismiss16Regular,
   Warning16Regular,
 } from "@fluentui/react-icons";
@@ -45,6 +46,12 @@ import { Acquisition, Confirm, Crumb, Facts } from "./shared";
 import { language, t } from "./i18n.ts";
 import { AtlasLink, PlaceAtlas } from "./Atlas";
 import { mineralAtlasUrl } from "./minerals";
+import {
+  labelInput,
+  labelValue,
+  SpecimenLabelFields,
+  sizeText,
+} from "./labels/SpecimenLabelFields";
 import { SpecimenPhotos } from "./SpecimenPhotos";
 import { PlaceResults } from "./PlaceResults";
 import { coordinateLabel } from "./coordinates";
@@ -100,6 +107,7 @@ type DetailProps = {
   total: number;
   step: (direction: -1 | 1) => void;
   moveToTrash: () => void;
+  labels: () => void;
   edit: () => void;
   map: () => void;
   countryTotal?: Country;
@@ -119,6 +127,7 @@ export function Specimen({
   total,
   step,
   moveToTrash,
+  labels,
   edit,
   map,
   countryTotal,
@@ -200,6 +209,11 @@ export function Specimen({
         <Button icon={<Edit20Regular />} onClick={edit}>
           {t("Bearbeiten", "Edit")}
         </Button>
+        {prefs.labelsEnabled && (
+          <Button appearance="subtle" icon={<Tag20Regular />} onClick={labels}>
+            {t("Zur Etikettenliste", "Add to label list")}
+          </Button>
+        )}
         {prefs.mapEnabled && place && (
           <Button
             appearance="subtle"
@@ -248,6 +262,12 @@ export function Specimen({
                 [searchFieldLabel("form")]:
                   highlights.field("form", f.form) || "—",
                 [t("Nummer", "Number")]: code,
+                [t("Dosengröße", "Box size")]:
+                  prefs.labelsEnabled &&
+                  data.label?.size &&
+                  sizeText(data.label.size),
+                [t("Vorbesitz", "Previous owner")]:
+                  prefs.labelsEnabled && data.label?.provenance,
               }}
             />
           </article>
@@ -349,10 +369,40 @@ type Props = {
   data?: Detail;
   meta: Meta;
   back: () => void;
-  saved: (id: number) => void;
+  saved: (id: number, queued: boolean) => void;
+  labelsEnabled: boolean;
   dirty: () => void;
 };
-export function Editor({ data, meta, back, saved, dirty }: Props) {
+export function Editor({
+  data,
+  meta,
+  back,
+  saved,
+  dirty,
+  labelsEnabled,
+}: Props) {
+  const [label, setLabel] = useState(() => labelInput(data?.label));
+  const labelData = labelsEnabled ? labelValue(label) : undefined;
+  const labelFields = labelsEnabled && (
+    <details className="specimenLabel" onToggle={revealFields}>
+      <summary>
+        {t("Etikett", "Label")}
+        {labelData === undefined && (
+          <Caution>{t("Maße prüfen", "Check dimensions")}</Caution>
+        )}
+      </summary>
+      <div className="form">
+        <SpecimenLabelFields
+          isNew={!data}
+          value={label}
+          change={(next) => {
+            setLabel(next);
+            dirty();
+          }}
+        />
+      </div>
+    </details>
+  );
   const first = !data && meta.count === 0;
   const defaults = first ? firstEntry : empty;
   const [f, set] = useState(data?.fields ?? defaults);
@@ -407,7 +457,12 @@ export function Editor({ data, meta, back, saved, dirty }: Props) {
     meta.valueLimit != null &&
     cents > meta.valueLimit * (f.currency === "DM" ? 1.95583 : 1);
   const blocked =
-    saving || checking || !f.mineral.trim() || invalid || invalidYear;
+    saving ||
+    checking ||
+    !f.mineral.trim() ||
+    invalid ||
+    invalidYear ||
+    (labelsEnabled && !labelData);
   async function save(confirmed: boolean) {
     if (blocked) return;
     setSaving(true);
@@ -416,10 +471,11 @@ export function Editor({ data, meta, back, saved, dirty }: Props) {
       const id = await request<number>("save", {
         id: data?.id,
         fields: { ...f, cents },
+        label: labelData,
         confirmed,
         paths,
       });
-      saved(id);
+      saved(id, !!labelData?.enqueue);
     } catch (e) {
       setError(String(e));
       setSaving(false);
@@ -693,6 +749,7 @@ export function Editor({ data, meta, back, saved, dirty }: Props) {
                 </summary>
                 <div className="form">{acquisition}</div>
               </details>
+              {labelFields}
             </div>
           </div>
         ) : (
@@ -703,6 +760,7 @@ export function Editor({ data, meta, back, saved, dirty }: Props) {
               {mineralField}
               {placeField}
               {description}
+              {labelFields}
             </article>
             <div className="stack">
               <article className="form">

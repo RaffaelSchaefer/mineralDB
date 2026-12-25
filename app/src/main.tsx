@@ -76,6 +76,7 @@ import OdsImport from "./OdsImport";
 import Tutorial from "./Tutorial";
 import { getPrefs } from "./preferences";
 import type { Order } from "./labels/order";
+import { migrateDesigns } from "./labels/migrate";
 import { TitleBar } from "./TitleBar";
 import "./style.css";
 
@@ -172,6 +173,16 @@ function App() {
     };
   }, []);
   useEffect(() => {
+    void migrateDesigns().catch((reason) =>
+      message({
+        intent: "warning",
+        text:
+          t(
+            "Etikettendesigns konnten nicht übernommen werden. ",
+            "Could not migrate label designs. ",
+          ) + String(reason),
+      }),
+    );
     // ponytail: nur beim Start nachsehen. Ohne Netz bleibt es still.
     if (isTauri())
       void invoke<string | null>("check_update").then(offer, () => null);
@@ -254,7 +265,7 @@ function App() {
     const next = travel(current, direction);
     if (next !== current) guard(() => display(next));
   }
-  function navigate(to: Page, site?: Place, print = false) {
+  function navigate(to: Page, focusId: number | null = null, print = false) {
     if (busy || !pageEnabled(to, prefs)) return;
     if (
       to === "Sammlung" &&
@@ -265,7 +276,7 @@ function App() {
       go(-1);
       return;
     }
-    if (to === page && !site) {
+    if (to === page && focusId === null) {
       if (id) guard(() => display(travel(snapshot(), -1)));
       else if (editing) guard(() => edit(false));
       return;
@@ -274,10 +285,8 @@ function App() {
       display(
         visit(snapshot(), {
           page: to,
-          ...(to === "Etiketten" && page === "Sammlung" && !id && ids && m
-            ? { job: labelJob(ids, m.count, history.current.selection), print }
-            : {}),
-          focus: site?.id ?? null,
+          print: to === "Etiketten" && print,
+          focus: focusId,
           scroll: 0,
           filter: {
             ...initial,
@@ -286,6 +295,35 @@ function App() {
         }),
       ),
     );
+  }
+  async function addLabels(entries: number[]) {
+    if (!prefs.labelsEnabled || busy) return;
+    if (!entries.length) {
+      navigate("Etiketten", null, true);
+      return;
+    }
+    working(t("Etikettenliste wird ergänzt …", "Adding to the label list …"));
+    try {
+      const added = await request<number>("changeLabelQueue", {
+        ids: entries,
+        remove: false,
+      });
+      navigate("Etiketten", entries[0], true);
+      notify(
+        added
+          ? t(
+              number(added) +
+                (added === 1 ? " Stufe hinzugefügt." : " Stufen hinzugefügt."),
+              number(added) +
+                (added === 1 ? " specimen added." : " specimens added."),
+            )
+          : t("Bereits in der Etikettenliste.", "Already in the label list."),
+      );
+    } catch (reason) {
+      notify(String(reason), true);
+    } finally {
+      working("");
+    }
   }
   function open(idToOpen: number) {
     const current = snapshot();
@@ -512,9 +550,10 @@ function App() {
         <Editor
           data={d}
           meta={m}
+          labelsEnabled={prefs.labelsEnabled}
           dirty={() => mark(true)}
           back={() => guard(() => edit(false))}
-          saved={(newId) => {
+          saved={(newId, queued) => {
             mark(false);
             if (d) edit(false);
             else {
@@ -529,7 +568,14 @@ function App() {
               );
             }
             refresh();
-            notify(t("Stufe gespeichert.", "Specimen saved."));
+            notify(
+              queued
+                ? t(
+                    "Stufe gespeichert und zur Etikettenliste hinzugefügt.",
+                    "Specimen saved and added to the label list.",
+                  )
+                : t("Stufe gespeichert.", "Specimen saved."),
+            );
           }}
         />
       );
@@ -550,11 +596,12 @@ function App() {
           total={ids?.length ?? 0}
           step={step}
           moveToTrash={moveToTrash}
+          labels={() => addLabels([d.id])}
           edit={() => {
             message(undefined);
             edit(true);
           }}
-          map={() => navigate("Fundstellenkarte", place)}
+          map={() => navigate("Fundstellenkarte", place?.id)}
           countryTotal={countries.get(d.country)}
           related={related}
           notify={notify}
@@ -571,10 +618,10 @@ function App() {
           }
         >
           <LabelStudio
-            job={history.current.job}
             order={order}
             keep={keepOrder}
             print={!!history.current.print}
+            initialId={focus}
             collection={() => navigate("Sammlung")}
             mark={mark}
             guard={guard}
@@ -652,7 +699,11 @@ function App() {
               current: { ...h.current, selection },
             }))
           }
-          labels={() => navigate("Etiketten", undefined, true)}
+          labels={() =>
+            addLabels(
+              labelJob(ids ?? [], m.count, history.current.selection).ids,
+            )
+          }
           anchor={anchor}
           open={open}
           add={() => edit(true)}

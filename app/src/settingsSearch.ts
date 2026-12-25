@@ -174,11 +174,11 @@ const groups: Section[] = [
         id: "labelsEnabled",
         title: ["Etiketten", "Labels"],
         hint: [
-          "Erstelle eigene Designs und drucke Etiketten für ausgewählte Stufen.",
-          "Design and print labels for selected specimens.",
+          "Sammle Stufen in der Etikettenliste, gestalte und drucke Etiketten.",
+          "Add specimens to the label list, design and print labels.",
         ],
         keywords:
-          "Drucken Druck PDF Vorlage Design Beschriftung template printing",
+          "Drucken Druck PDF Vorlage Design Dosengröße Dosenformat Vorbesitz Blattprofil QR-Code template printing box size previous owner paper profile",
       },
       {
         id: "excelEnabled",
@@ -292,8 +292,8 @@ const groups: Section[] = [
         id: "backup",
         title: ["Sammlung sichern", "Back up collection"],
         hint: [
-          "Enthält alle Stufen, den Papierkorb, Fundorte und Fotopfade. Sichere die Fotodateien separat.",
-          "Includes all specimens, trash, localities and photo paths. Back up photo files separately.",
+          "Enthält Stufen, Papierkorb, Fundorte, Fotopfade, Etikettenliste und Designs. Sichere die Fotodateien separat.",
+          "Includes specimens, trash, localities, photo paths, the label list and designs. Back up photo files separately.",
         ],
         keywords: "Jetzt sichern Backup Sicherheitskopie SQLite Datenbank",
       },

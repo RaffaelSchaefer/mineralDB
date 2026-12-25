@@ -1,6 +1,8 @@
 import fontkit from "@pdf-lib/fontkit";
 import Sans from "dejavu-fonts-ttf/ttf/DejaVuSans.ttf?url";
 import SansBold from "dejavu-fonts-ttf/ttf/DejaVuSans-Bold.ttf?url";
+import Condensed from "dejavu-fonts-ttf/ttf/DejaVuSansCondensed.ttf?url";
+import CondensedBold from "dejavu-fonts-ttf/ttf/DejaVuSansCondensed-Bold.ttf?url";
 import Serif from "dejavu-fonts-ttf/ttf/DejaVuSerif.ttf?url";
 import SerifBold from "dejavu-fonts-ttf/ttf/DejaVuSerif-Bold.ttf?url";
 import Mono from "dejavu-fonts-ttf/ttf/DejaVuSansMono.ttf?url";
@@ -12,6 +14,8 @@ import type { Face, Measure } from "./design";
 const urls = {
   Sans,
   SansBold,
+  Condensed,
+  CondensedBold,
   Serif,
   SerifBold,
   Mono,
@@ -22,7 +26,7 @@ const urls = {
 export type Metrics = {
   bytes: Record<Face, Uint8Array>;
   measure: Measure;
-  missing: (face: Face, text: string) => string | undefined;
+  missing: (face: Face, text: string) => string[];
 };
 
 async function load(): Promise<Metrics> {
@@ -46,7 +50,7 @@ async function load(): Promise<Metrics> {
       return total / font.unitsPerEm;
     },
     missing(face, text) {
-      return Array.from(text).find(
+      return Array.from(text).filter(
         (char) => !fonts[face].hasGlyphForCodePoint(char.codePointAt(0)!),
       );
     },

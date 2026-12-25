@@ -1,13 +1,5 @@
 import { t } from "../i18n.ts";
-// Nur das gerasterte Logo landet in der Vorlage, der Vorschau und der PDF.
-export async function readLogo(file: File): Promise<string> {
-  if (!file.name.toLowerCase().endsWith(".svg") || !file.size)
-    throw new Error(
-      t(
-        "Wähle eine SVG-Datei mit einem Logo aus.",
-        "Choose an SVG file containing a logo.",
-      ),
-    );
+async function svgBlob(file: File) {
   if (file.size > 1024 * 1024)
     throw new Error(
       t(
@@ -82,6 +74,43 @@ export async function readLogo(file: File): Promise<string> {
   svg.setAttribute("width", String(w));
   svg.setAttribute("height", String(h));
 
+  return new Blob([new XMLSerializer().serializeToString(svg)], {
+    type: "image/svg+xml",
+  });
+}
+
+async function rasterBlob(file: File) {
+  if (file.size > 8 * 1024 * 1024)
+    throw new Error(
+      t(
+        "Das Bild darf höchstens 8 MB groß sein.",
+        "The image must be no larger than 8 MB.",
+      ),
+    );
+  const bytes = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+  const png =
+    /\.png$/iu.test(file.name) &&
+    [137, 80, 78, 71, 13, 10, 26, 10].every((n, i) => bytes[i] === n);
+  const jpg =
+    /\.jpe?g$/iu.test(file.name) &&
+    bytes[0] === 255 &&
+    bytes[1] === 216 &&
+    bytes[2] === 255;
+  if (!png && !jpg)
+    throw new Error(
+      t(
+        "Wähle ein Logo als SVG, PNG oder JPEG.",
+        "Choose an SVG, PNG or JPEG logo.",
+      ),
+    );
+  return new Blob([file], { type: png ? "image/png" : "image/jpeg" });
+}
+
+// Nur das gerasterte Logo landet in der Vorlage, der Vorschau und im PDF.
+export async function readLogo(file: File): Promise<string> {
+  const blob = await (/\.svg$/iu.test(file.name)
+    ? svgBlob(file)
+    : rasterBlob(file));
   // Als Bild dekodieren. Niemals das SVG in die Oberfläche einsetzen.
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d");
@@ -93,22 +122,23 @@ export async function readLogo(file: File): Promise<string> {
       ),
     );
   const image = new Image();
-  image.src = URL.createObjectURL(
-    new Blob([new XMLSerializer().serializeToString(svg)], {
-      type: "image/svg+xml",
-    }),
-  );
+  image.src = URL.createObjectURL(blob);
   try {
     await image.decode().catch(() => {
       throw new Error(
         t(
-          "Das SVG konnte nicht als Bild geladen werden.",
-          "The SVG could not be loaded as an image.",
+          "Das Logo konnte nicht als Bild geladen werden.",
+          "The logo could not be loaded as an image.",
         ),
       );
     });
-    // Verläufe erzeugen große PNGs. Das Logo passend zum Speicherbudget
-    // der lokalen Vorlagen direkt aus dem SVG neu zeichnen.
+    const scale = Math.min(
+      1,
+      1200 / Math.max(image.naturalWidth, image.naturalHeight),
+    );
+    const w = image.naturalWidth * scale,
+      h = image.naturalHeight * scale;
+    // Bei großen Verläufen das Original in kleinerer Auflösung neu zeichnen.
     for (const factor of [1, 0.75, 0.5, 0.375, 0.25]) {
       canvas.width = Math.round(w * factor);
       canvas.height = Math.round(h * factor);
@@ -117,11 +147,11 @@ export async function readLogo(file: File): Promise<string> {
       const png = canvas.toDataURL("image/png");
       if (png.length > 512 * 1024) continue;
       const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
-      if (!pixels.data.some(Boolean))
+      if (!pixels.data.some((value, i) => i % 4 === 3 && value > 0))
         throw new Error(
           t(
-            "Das SVG enthält kein sichtbares Logo.",
-            "The SVG does not contain a visible logo.",
+            "Das Bild enthält kein sichtbares Logo.",
+            "The image does not contain a visible logo.",
           ),
         );
       return png;
@@ -131,8 +161,8 @@ export async function readLogo(file: File): Promise<string> {
   }
   throw new Error(
     t(
-      "Das Logo braucht zu viel Speicherplatz. Vereinfache das SVG.",
-      "The logo takes up too much storage space. Simplify the SVG.",
+      "Das Logo braucht zu viel Speicherplatz. Verkleinere das Bild.",
+      "The logo takes up too much storage space. Reduce the image size.",
     ),
   );
 }

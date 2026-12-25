@@ -1,5 +1,6 @@
 import { t } from "./i18n";
 import LanguagePicker from "./LanguagePicker";
+import { migrateDesigns } from "./labels/migrate";
 import { useEffect, useRef, useState } from "react";
 import {
   Button,
@@ -110,6 +111,8 @@ export default function Settings({
         );
         return;
       }
+      // Auch eine sofort nach dem Start erstellte Sicherung enthält die bisherigen Designs.
+      if (action === "backup" || action === "restore") await migrateDesigns();
       const path = await request<string | null>(action);
       if (!path) return;
       if (action === "restore" || action === "chooseFolder")
@@ -532,8 +535,8 @@ export default function Settings({
         <Confirm
           title={t("Sammlung wiederherstellen?", "Restore collection?")}
           text={t(
-            "Die ausgewählte Sicherung ersetzt alle aktuellen Stufen und Fotopfade. Vorher wird die bisherige Datenbank im Datenordner gesichert.",
-            "The selected backup will replace all current specimens and photo paths. The current database will first be backed up in the data folder.",
+            "Die Sicherung ersetzt alle Stufen, Fotopfade, Etikettendesigns und die Etikettenliste. Ältere Sicherungen enthalten keine Etikettendaten. Vorher wird die aktuelle Datenbank im Datenordner gesichert.",
+            "The backup will replace all specimens, photo paths, label designs and the label list. Older backups contain no label data. The current database will be backed up in the data folder first.",
           )}
           action={t("Sicherung auswählen …", "Select backup…")}
           accept={() => run("restore")}

@@ -11,6 +11,7 @@ fn collection(folder: &Path) -> Result<Store> {
     let mut store = Store::new(folder.into())?;
     for (n, place) in ["A", "A", "B", "C", "D"].into_iter().enumerate() {
         store.execute(Request::Save {
+            label: None,
             id: None,
             fields: catalog::Fields {
                 mineral: "Quarz".into(),

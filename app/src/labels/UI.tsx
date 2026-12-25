@@ -1,4 +1,4 @@
-import { locale, t } from "../i18n.ts";
+import { t } from "../i18n.ts";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Button } from "@fluentui/react-components";
 import {
@@ -6,8 +6,8 @@ import {
   ChevronRight20Regular,
 } from "@fluentui/react-icons";
 import { number } from "../api";
-import type { Specimen, Mark } from "./design";
-import { pt } from "./design";
+import type { Specimen } from "./design";
+import { smallMarks, type Drawing } from "./preflight";
 
 export const sample = (): Specimen => ({
   code: "M-2043",
@@ -21,27 +21,23 @@ export const sample = (): Specimen => ({
   form: t("Würfel", "Cube"),
   year: "2018",
   formula: "CaF₂",
+  provenance: "",
+  system: t("kubisch", "cubic"),
+  strunz: "3.AB.25",
+  lapis: "III/A.08-010",
 });
 
-export function TinyText({ labels }: { labels: { marks: Mark[] }[] }) {
-  const size = labels.reduce(
-    (lowest, label) =>
-      label.marks.reduce(
-        (n, mark) => (mark.kind === "text" ? Math.min(n, mark.size * pt) : n),
-        lowest,
-      ),
-    Infinity,
-  );
-  return size < 4 ? (
+export function TinyText({ labels }: { labels: Drawing[] }) {
+  const reasons = smallMarks(labels);
+  return reasons.length ? (
     <output
       className="labelTiny"
       title={t(
-        "Vergrößere das Feld oder das Etikett, wenn der Text beim Probedruck schwer zu lesen ist.",
-        "Enlarge the field or the label if the text is difficult to read on a test print.",
+        "Prüfe die Lesbarkeit beim Probedruck oder vergrößere das Feld.",
+        "Check readability on a test print or enlarge the field.",
       )}
     >
-      {t("Kleine Schrift", "Small text")} ·{" "}
-      {size.toLocaleString(locale(), { maximumFractionDigits: 1 })} pt
+      {reasons.join(" · ")}
     </output>
   ) : null;
 }

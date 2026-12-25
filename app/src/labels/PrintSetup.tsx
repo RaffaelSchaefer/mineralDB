@@ -1,33 +1,50 @@
 import { t } from "../i18n.ts";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Button, Spinner } from "@fluentui/react-components";
+import { Button, Spinner, Select } from "@fluentui/react-components";
 import {
-  DocumentPdf20Regular,
-  Print20Regular,
+  Delete20Regular,
+  Add20Regular,
   Edit20Regular,
   Settings20Regular,
   Dismiss16Regular,
   ZoomIn20Regular,
   TableSimple20Regular,
 } from "@fluentui/react-icons";
-import { number, useQuery, type Row } from "../api";
-import type { LabelJob } from "../navigation";
+import { number, request, useQuery, type LabelRow } from "../api";
 import { Confirm } from "../shared";
 import { Artwork, PrintPreview } from "./Artwork";
 import { BoxSize, Numeric, PaperControls, mm } from "./Controls";
 import { drawLabel } from "./design";
 import type { Metrics } from "./fonts";
-import { output, labelLayouts, specimen } from "./output";
+import { labelLayouts } from "./preflight";
+import { specimen } from "./specimen";
+import { rulerMarks } from "./cuts";
+import { PrintActions } from "./PrintActions";
+import { PaperProfiles } from "./PaperProfiles";
 import { planSheet, type Packing } from "./packing";
-import { boxSizes, type SheetLayout } from "./sheet";
+import { type SheetLayout } from "./sheet";
 import { SizeList } from "./SizeList";
 import { designKey, designName, type Draft } from "./templates";
-import { Pager, Modal, TinyText } from "./UI";
-
-import { orderSheet, restoreSizes, type Size, type Order } from "./order";
+import { Pager, TinyText } from "./UI";
+import {
+  orderSheet,
+  formats,
+  printPreferences,
+  savePreferences,
+  sameSize,
+  validSettings,
+  validSize,
+  restoreSizes,
+  type Size,
+  type Order,
+  type Job,
+} from "./order";
 
 type Props = {
-  job: LabelJob;
+  job: Job;
+  initialId: number | null;
+  changeJob: (job: Job) => void;
+  warn: (message: string) => void;
   draft: Draft;
   designs: Draft[];
   select: (key: string) => void;
@@ -56,7 +73,10 @@ function locate(layout: SheetLayout, active: number, page: number) {
 }
 
 export default function PrintSetup({
-  job: { ids, selected },
+  job,
+  initialId,
+  changeJob,
+  warn,
   order,
   keep,
   draft,
@@ -70,54 +90,85 @@ export default function PrintSetup({
     paper: t("Papier sparen", "Save paper"),
     manual: t("Vorgestanzter Bogen", "Pre-cut sheet"),
   } as const;
-  const [sheet, setSheet] = useState(order?.sheet ?? orderSheet);
-  const [marks, setMarks] = useState(order?.marks ?? draft.marks);
-  const [mode, setMode] = useState<Packing>(order?.mode ?? "cut");
-  const [sizes, setSizes] = useState(() => restoreSizes(ids, order));
+  const { ids } = job;
+  const [prefs] = useState(printPreferences);
+  const initial = order ?? prefs.last;
+  const [sheet, setSheet] = useState(initial.sheet);
+  const [marks, setMarks] = useState(initial.marks);
+  const [ruler, setRuler] = useState(initial.ruler);
+  const [mode, setMode] = useState<Packing>(initial.mode);
+  const [profiles, setProfiles] = useState(prefs.profiles);
+  const [savedSizes, saveSizes] = useState(prefs.sizes);
+  const [uniform, setUniform] = useState(false);
+  const saved = useMemo(() => restoreSizes(ids, job), [ids, job]);
+  const sizes = useMemo(
+    () => (mode === "manual" && uniform ? new Map<number, Size>() : saved),
+    [mode, uniform, saved],
+  );
+  const [writing, setWriting] = useState(false);
+  const [remove, askRemove] = useState<number[]>();
   const [active, focus] = useState(() =>
-    order ? Math.max(0, ids.indexOf(order.activeId)) : 0,
+    Math.max(0, ids.indexOf(initialId ?? order?.activeId ?? ids[0])),
   );
   const [page, setPage] = useState(0);
   const [zoom, setZoom] = useState(false);
   const [custom, setCustom] = useState(
-    !boxSizes.some(([w, h]) => sheet.width === w && sheet.height === h),
+    !formats(savedSizes).some((item) => sameSize(sheet, item)),
   );
-  const [settings, showSettings] = useState(order?.mode === "manual");
+  const [settings, showSettings] = useState(initial.mode === "manual");
   const [clear, askClear] = useState(false);
   const [reset, askReset] = useState(false);
-  const [confirm, askPrint] = useState(false);
   const [notice, setNotice] = useState<{ error: boolean; message: string }>();
-  const [progress, setProgress] = useState("");
-  const abort = useRef<AbortController | null>(null);
+  const pending = useRef(false);
+  function report(message: string, error = false) {
+    setNotice(message ? { message, error } : undefined);
+  }
   const manual = mode === "manual";
   const template = useMemo(
-    () => ({ sheet, design: draft.design, marks }),
-    [sheet, draft, marks],
+    () => ({ sheet, design: draft.design, marks, ruler }),
+    [sheet, draft, marks, ruler],
   );
   const plans = useMemo(
     () => ({
-      cut: planSheet(sheet, ids.length, "cut", sizes),
-      paper: planSheet(sheet, ids.length, "paper", sizes),
+      cut: planSheet(sheet, ids.length, "cut", saved),
+      paper: planSheet(sheet, ids.length, "paper", saved),
       manual: planSheet(sheet, ids.length, "manual", sizes),
     }),
-    [ids, sheet, sizes],
+    [ids, sheet, sizes, saved],
   );
   const layout = plans[mode];
-  const byId = useMemo(
-    () => new Map(Array.from(sizes, ([i, size]) => [ids[i], size])),
-    [ids, sizes],
+  const printSettings = useMemo(
+    () => ({ sheet, mode, marks, ruler }),
+    [sheet, mode, marks, ruler],
   );
+  const lastValid = useRef(prefs.last);
+  useEffect(() => {
+    if (validSettings(printSettings)) lastValid.current = printSettings;
+    try {
+      savePreferences({ last: lastValid.current, profiles, sizes: savedSizes });
+    } catch {
+      warn(
+        t(
+          "Druckeinstellungen konnten auf diesem Gerät nicht gespeichert werden.",
+          "Could not save print settings on this device.",
+        ),
+      );
+    }
+  }, [printSettings, profiles, savedSizes, warn]);
   useEffect(() => {
     if (layout.error === null)
       keep({
-        sheet,
-        mode,
-        marks,
+        ...printSettings,
         design: designKey(draft),
         activeId: ids[active],
-        byId,
       });
-  }, [sheet, mode, marks, draft, active, ids, byId, keep, layout]);
+  }, [printSettings, draft, active, ids, keep, layout]);
+  const canMeasure =
+    layout.error === null && rulerMarks(sheet, layout).length > 0;
+  const content = (field: "provenance" | "caption") =>
+    draft.design.items.find((i) => i.visible && i.field === field)?.text.trim();
+  const owner = content("provenance");
+  const footer = content("caption");
   const savings =
     plans.cut.error === null && plans.paper.error === null
       ? plans.cut.pages - plans.paper.pages
@@ -133,8 +184,8 @@ export default function PrintSetup({
   const first = zoom ? active : (slots[0]?.index ?? 0);
   const last = zoom ? active : (slots.at(-1)?.index ?? 0);
   const visible = ids.slice(first, last + 1);
-  const { data, error } = useQuery<Row[]>(
-    "rows",
+  const { data, error } = useQuery<LabelRow[]>(
+    "labelRows",
     layout.error ? null : { ids: visible },
   );
   const previewError =
@@ -159,68 +210,54 @@ export default function PrintSetup({
     });
   }, [data, template, metrics, sizes, sheet, first, previewError]);
   const currentSize = sizes.get(active) ?? sheet;
-  const disabled =
-    !!previewError ||
-    !labels.length ||
-    !draft.design.items.some((i) => i.visible);
-  const changeSize = (width: number, height: number) => {
+  const previewMode = zoom
+    ? t("Bogen", "Sheet")
+    : t("Einzelansicht", "Single label");
+  const selectedOwner = !previewError && data?.[active - first]?.provenance;
+  const uniformPossible =
+    manual &&
+    !uniform &&
+    !!saved.size &&
+    layout.error !== null &&
+    planSheet(sheet, ids.length, "manual").error === null;
+  const disabled = writing || !!previewError || !labels.length;
+  const changeSize = (width: number, height: number) =>
     setSheet({ ...sheet, width, height, start: 1 });
-    if (sizes.size)
-      setSizes(
-        new Map(
-          [...sizes].filter(
-            ([, size]) => size.width !== width || size.height !== height,
-          ),
-        ),
-      );
-  };
-  function assign(i: number, size: Size) {
-    const next = new Map(sizes);
-    if (size.width === sheet.width && size.height === sheet.height)
-      next.delete(i);
-    else next.set(i, size);
-    setSizes(next);
-    focus(i);
-  }
-  async function exportPdf(action: "save" | "open") {
-    if (layout.error !== null || disabled || abort.current) return;
-    const controller = new AbortController();
-    abort.current = controller;
-    askPrint(false);
-    setNotice(undefined);
-    setProgress(t("Etiketten werden vorbereitet …", "Preparing labels …"));
+  async function changeEntries(
+    entries: number[],
+    size: Size | null | "remove",
+  ) {
+    if (!entries.length || pending.current) return;
+    pending.current = true;
+    setWriting(true);
     try {
-      const result = await output(
-        action,
-        ids,
-        template,
-        layout,
-        metrics,
-        controller.signal,
-        setProgress,
-      );
-      if (result !== "cancelled")
-        setNotice({
-          error: false,
-          message:
-            result === "saved"
-              ? t("PDF gespeichert.", "PDF saved.")
-              : result === "printed"
-                ? t("Druckauftrag übergeben.", "Print job submitted.")
-                : t(
-                    "PDF geöffnet. Wähle im Druckdialog „Tatsächliche Größe“ oder 100 %.",
-                    "PDF opened. Choose “Actual size” or 100% in the print dialog.",
-                  ),
-        });
-    } catch (e) {
-      if (!controller.signal.aborted)
-        setNotice({
-          error: true,
-          message: e instanceof Error ? e.message : String(e),
-        });
+      const byId = new Map(job.byId);
+      if (size === "remove") {
+        await request("changeLabelQueue", { ids: entries, remove: true });
+        const removed = new Set(entries);
+        const remaining = ids.filter((id) => !removed.has(id));
+        for (const id of entries) byId.delete(id);
+        const position = remaining.indexOf(ids[active]);
+        focus(
+          position >= 0
+            ? position
+            : Math.max(0, Math.min(active, remaining.length - 1)),
+        );
+        changeJob({ ids: remaining, byId });
+      } else {
+        await request("assignLabelSize", { ids: entries, size });
+        for (const id of entries) {
+          if (size) byId.set(id, size);
+          else byId.delete(id);
+        }
+        changeJob({ ids, byId });
+      }
+      report("");
+    } catch (reason) {
+      report(String(reason), true);
     } finally {
-      abort.current = null;
-      setProgress("");
+      pending.current = false;
+      setWriting(false);
     }
   }
   const total = ids.length * sheet.copies;
@@ -249,7 +286,7 @@ export default function PrintSetup({
             <div className="designChoice">
               <label className="labelSize">
                 Design
-                <select
+                <Select
                   value={designKey(draft)}
                   onChange={(e) => select(e.target.value)}
                 >
@@ -258,7 +295,7 @@ export default function PrintSetup({
                       {designName(d)}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
               <Button
                 icon={<Edit20Regular />}
@@ -269,12 +306,32 @@ export default function PrintSetup({
                 onClick={() => edit(active, currentSize)}
               />
             </div>
+            {(owner !== undefined || footer) && (
+              <div className="printContent">
+                {owner !== undefined && (
+                  <div data-fixed={!!owner || undefined}>
+                    <strong>
+                      {owner
+                        ? t("Vorbesitz für alle", "Owner on all labels")
+                        : t("Vorbesitz", "Previous owner")}
+                    </strong>{" "}
+                    {owner || selectedOwner || t("je Stufe", "per specimen")}
+                  </div>
+                )}
+                {footer && (
+                  <div>
+                    <strong>{t("Fußzeile", "Footer")}</strong> {footer}
+                  </div>
+                )}
+              </div>
+            )}
             <label className="labelSize">
               {t("Anordnung", "Layout")}
-              <select
+              <Select
                 value={mode}
                 onChange={(e) => {
                   setMode(e.target.value as Packing);
+                  setUniform(false);
                   showSettings(e.target.value === "manual");
                   setZoom(false);
                 }}
@@ -290,7 +347,7 @@ export default function PrintSetup({
                     </option>
                   );
                 })}
-              </select>
+              </Select>
             </label>
             <div className="sheetChoice">
               <span>
@@ -315,18 +372,81 @@ export default function PrintSetup({
               </Button>
             </div>
           </div>
+          {ruler && !settings && !canMeasure && layout.error === null && (
+            <div className="labelGroup">
+              <small role="alert">
+                {t(
+                  "Kein Rand für den 50-mm-Kontrollstrich.",
+                  "No room for the 50 mm scale check.",
+                )}
+              </small>
+            </div>
+          )}
+          {settings && (
+            <PaperProfiles
+              settings={printSettings}
+              profiles={profiles}
+              change={setProfiles}
+              apply={(profile) => {
+                setSheet(profile.sheet);
+                setMode(profile.mode);
+                setMarks(profile.marks);
+                setRuler(profile.ruler);
+                setUniform(false);
+                setCustom(
+                  !formats(savedSizes).some((item) =>
+                    sameSize(profile.sheet, item),
+                  ),
+                );
+                setPage(0);
+              }}
+            />
+          )}
           {settings && (
             <PaperControls
+              sizes={savedSizes}
+              canMeasure={canMeasure}
               template={template}
               manual={manual}
               change={(patch) => {
                 if (patch.sheet) setSheet(patch.sheet);
                 if (patch.marks !== undefined) setMarks(patch.marks);
+                if (patch.ruler !== undefined) setRuler(patch.ruler);
               }}
             />
           )}
           {settings && (
             <div className="labelGroup">
+              {savedSizes.length > 0 && (
+                <>
+                  <h2>{t("Eigene Dosenformate", "Custom box sizes")}</h2>
+                  {savedSizes.map((item, i) => (
+                    <div className="sheetChoice" key={i}>
+                      {mm(item.width)} × {mm(item.height)} mm
+                      <Button
+                        size="small"
+                        appearance="subtle"
+                        icon={<Delete20Regular />}
+                        title={t(
+                          "Aus den Formaten entfernen",
+                          "Remove from saved sizes",
+                        )}
+                        aria-label={
+                          t("Format entfernen", "Remove size") +
+                          " " +
+                          mm(item.width) +
+                          " × " +
+                          mm(item.height)
+                        }
+                        onClick={() => {
+                          saveSizes(savedSizes.filter((a) => a !== item));
+                          if (sameSize(item, sheet)) setCustom(true);
+                        }}
+                      />
+                    </div>
+                  ))}
+                </>
+              )}
               <Button appearance="subtle" onClick={() => askReset(true)}>
                 {t("Druckeinstellungen zurücksetzen", "Reset print settings")}
               </Button>
@@ -350,6 +470,7 @@ export default function PrintSetup({
               <div className="labelGroup sizeGroup">
                 <div className="sizeDefaults">
                   <BoxSize
+                    sizes={savedSizes}
                     label={t("Standardgröße", "Default size")}
                     sheet={sheet}
                     resize={(w, h) => {
@@ -392,6 +513,26 @@ export default function PrintSetup({
                     />
                   </div>
                 )}
+                {custom &&
+                  validSize(sheet) &&
+                  !formats(savedSizes).some((item) =>
+                    sameSize(item, sheet),
+                  ) && (
+                    <Button
+                      size="small"
+                      appearance="subtle"
+                      icon={<Add20Regular />}
+                      onClick={() => {
+                        saveSizes([
+                          ...savedSizes,
+                          { width: sheet.width, height: sheet.height },
+                        ]);
+                        setCustom(false);
+                      }}
+                    >
+                      {t("Als Dosenformat speichern", "Save as box size")}
+                    </Button>
+                  )}
                 <div className="tools">
                   <h2>{t("Größe je Stufe", "Size by specimen")}</h2>
                   {sizes.size > 0 && (
@@ -405,16 +546,34 @@ export default function PrintSetup({
                   )}
                 </div>
               </div>
-              <SizeList
-                ids={ids}
-                sheet={sheet}
-                sizes={sizes}
-                assign={assign}
-                active={active}
-                focus={focus}
-              />
             </>
           )}
+          {manual && uniform && (
+            <div className="labelGroup">
+              <small>
+                {t(
+                  "Alle Stufen verwenden nur für diesen Bogen das Rastermaß. Gespeicherte Formate bleiben erhalten.",
+                  "All specimens use this sheet’s slot size. Saved sizes are unchanged.",
+                )}
+              </small>
+              <Button size="small" onClick={() => setUniform(false)}>
+                {t("Gespeicherte Größen verwenden", "Use saved sizes")}
+              </Button>
+            </div>
+          )}
+          <SizeList
+            key={ids.length}
+            ids={ids}
+            sheet={sheet}
+            sizes={sizes}
+            savedSizes={savedSizes}
+            manual={manual}
+            writing={writing}
+            assign={changeEntries}
+            remove={askRemove}
+            active={active}
+            focus={focus}
+          />
         </aside>
         <div className="labelWork">
           <div className="labelBar printBar">
@@ -423,37 +582,35 @@ export default function PrintSetup({
               appearance="subtle"
               size="small"
               disabled={!!previewError}
+              aria-label={previewMode}
+              title={previewMode}
               icon={zoom ? <TableSimple20Regular /> : <ZoomIn20Regular />}
               onClick={() => setZoom(!zoom)}
             >
-              {zoom ? t("Bogen", "Sheet") : t("Einzelansicht", "Single label")}
+              <span className="previewModeText">{previewMode}</span>
             </Button>
-            <Button
+            <PrintActions
+              layout={layout}
+              ids={ids}
+              template={template}
+              metrics={metrics}
               disabled={disabled}
-              icon={<DocumentPdf20Regular />}
-              onClick={() => exportPdf("save")}
-            >
-              {t("PDF speichern", "Save PDF")}
-            </Button>
-            <Button
-              appearance="primary"
-              icon={<Print20Regular />}
-              disabled={disabled}
-              onClick={() =>
-                layout.error === null && layout.pages > 5
-                  ? askPrint(true)
-                  : exportPdf("open")
-              }
-            >
-              {t("Drucken …", "Print …")}
-            </Button>
+              jump={(indexToShow) => {
+                focus(indexToShow);
+                setZoom(true);
+              }}
+              report={report}
+            />
           </div>
           {previewError || layout.error !== null ? (
             <div className="empty" role="alert">
               {previewError}
-              {manual && sizes.size > 0 ? (
-                <Button onClick={() => askClear(true)}>
-                  {t("Einzelgrößen zurücksetzen", "Reset individual sizes")}
+              {uniformPossible ? (
+                <Button onClick={() => setUniform(true)}>
+                  {t(
+                    "Nur für diesen Bogen vereinheitlichen",
+                    "Use one size for this sheet only",
+                  )}
                 </Button>
               ) : (
                 !manual &&
@@ -534,12 +691,9 @@ export default function PrintSetup({
               <div className="labelSummary" aria-live="polite">
                 <span>
                   {number(ids.length)}{" "}
-                  {selected
-                    ? t("ausgewählt", "selected")
-                    : t(
-                        "Treffer",
-                        ids.length === 1 ? "result" : "results",
-                      )}{" "}
+                  {ids.length === 1
+                    ? t("Stufe", "specimen")
+                    : t("Stufen", "specimens")}{" "}
                   ·{" "}
                   {layout.mixed
                     ? t("Gemischte Anordnung", "Mixed layout")
@@ -587,6 +741,8 @@ export default function PrintSetup({
             });
             setPage(0);
             setMarks(true);
+            setRuler(false);
+            setUniform(false);
             showSettings(false);
           }}
         />
@@ -595,41 +751,46 @@ export default function PrintSetup({
         <Confirm
           title={t("Einzelgrößen zurücksetzen?", "Reset individual sizes?")}
           text={t(
-            `Alle Stufen erhalten die Standardgröße ${mm(sheet.width)} × ${mm(sheet.height)} mm.`,
-            `All specimens will use the default size of ${mm(sheet.width)} × ${mm(sheet.height)} mm.`,
+            `Die gespeicherten Dosenmaße aller Stufen in dieser Liste werden gelöscht. Sie verwenden dann die Standardgröße ${mm(sheet.width)} × ${mm(sheet.height)} mm.`,
+            `Saved box sizes for every specimen in this list will be cleared. They will use the default size of ${mm(sheet.width)} × ${mm(sheet.height)} mm.`,
           )}
           action={t("Zurücksetzen", "Reset")}
           accept={() => {
-            setSizes(new Map());
+            void changeEntries(ids, null);
             askClear(false);
           }}
           cancel={() => askClear(false)}
         />
       )}
-      {confirm && layout.error === null && (
+      {remove && (
         <Confirm
-          title={t("Großen Druckauftrag öffnen?", "Open a large print job?")}
-          text={t(
-            `${number(total)} Etiketten auf ${number(layout.pages)} Blättern. Prüfe im Druckdialog die gewünschte Seitenzahl.`,
-            `${number(total)} labels on ${pagesText(layout.pages)}. Check the page count in the print dialog.`,
-          )}
-          action={t("Zum Druckdialog", "Open print dialog")}
-          accept={() => exportPdf("open")}
-          cancel={() => askPrint(false)}
+          title={
+            remove.length === ids.length
+              ? t("Etikettenliste leeren?", "Clear label list?")
+              : t(
+                  "Aus der Etikettenliste entfernen?",
+                  "Remove from label list?",
+                )
+          }
+          text={
+            number(remove.length) +
+            " " +
+            (remove.length === 1
+              ? t("Stufe", "specimen")
+              : t("Stufen", "specimens")) +
+            " · " +
+            t(
+              "Stufen und gespeicherte Maße bleiben in der Sammlung.",
+              "Specimens and saved box sizes stay in your collection.",
+            )
+          }
+          action={t("Entfernen", "Remove")}
+          cancel={() => askRemove(undefined)}
+          accept={() => {
+            void changeEntries(remove, "remove");
+            askRemove(undefined);
+          }}
         />
-      )}
-      {progress && (
-        <Modal
-          label={t("PDF wird erstellt", "Creating PDF")}
-          close={() => abort.current?.abort()}
-        >
-          <Spinner label={progress} />
-          <div className="tools">
-            <Button onClick={() => abort.current?.abort()}>
-              {t("Abbrechen", "Cancel")}
-            </Button>
-          </div>
-        </Modal>
       )}
     </>
   );

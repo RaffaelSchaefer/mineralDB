@@ -37,6 +37,8 @@ test("search across tabs accepts German spellings, case and synonyms", () => {
   assert.deepEqual(ids("backup laden"), ["restore"]);
   assert.deepEqual(new Set(ids("Sicherung")), new Set(["backup", "restore"]));
   assert.ok(ids("etikett").includes("labelsEnabled"));
+  for (const word of ["Dosengröße", "Blattprofil", "previous owner", "QR-Code"])
+    assert.deepEqual(ids(word), ["labelsEnabled"], word);
   for (const word of [
     "Lapis",
     "Raumgruppe",

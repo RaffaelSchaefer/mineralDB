@@ -213,12 +213,6 @@ button.designOpen.plain {
   }
 }
 @container workspace (max-width:560px) {
-  .printBar h2 {
-    display: none;
-  }
-  .printBar > button:first-of-type {
-    margin-right: auto;
-  }
   .labelPosition {
     font-size: 12px;
   }
@@ -288,8 +282,8 @@ button.designOpen.plain {
   gap: 3px;
   flex-shrink: 0;
 }
-.labelTools .labelFont select {
-  width: 125px;
+.labelTools .labelFont .fui-Select {
+  width: clamp(125px, calc(100cqw - 498px), 205px);
 }
 .labelTools .labelNumber {
   width: 69px;
@@ -323,17 +317,8 @@ button.designOpen.plain {
   font-size: 13px;
   gap: 6px;
 }
-.inlineGuides select,
-.guideMenu .gridStep select {
-  font-size: 13px;
-  font-family: inherit;
-  background: var(--base);
-  color: inherit;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  height: 30px;
-  width: 75px;
-  padding-inline: 5px;
+.gridStep .fui-Select {
+  width: 84px;
 }
 .app .guideMenu {
   display: grid;
@@ -376,7 +361,7 @@ button.designOpen.plain {
     gap: 3px;
     padding-inline: 8px;
   }
-  .labelTools .labelFont select {
+  .labelTools .labelFont .fui-Select {
     width: 105px;
   }
   .labelTools .labelFont {
@@ -396,7 +381,7 @@ button.designOpen.plain {
   .labelTools strong {
     display: none;
   }
-  .labelTools .labelFont select {
+  .labelTools .labelFont .fui-Select {
     width: 92px;
   }
   .labelTools .labelNumber > span {
@@ -425,5 +410,133 @@ button.designOpen.plain {
   }
   .labelPosition .labelNumber > span {
     width: 56px;
+  }
+}
+.labelPanel .fui-Select {
+  width: 100%;
+  min-width: 0;
+}
+.labelPanel .fui-Select select,
+.labelTools .fui-Select select {
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.variableText {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+.variableText input {
+  min-width: 0;
+}
+.printContent {
+  font-size: 0.9em;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  display: grid;
+  gap: 2px;
+}
+.printContent strong {
+  margin-right: 4px;
+  color: var(--colorNeutralForeground1);
+}
+.printContent [data-fixed] strong {
+  color: var(--colorStatusWarningForeground1);
+}
+.labelReview.confirm {
+  width: min(590px, 90vw);
+  max-height: 85vh;
+}
+.labelReview.confirm[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.labelReview.confirm p {
+  margin: 0;
+}
+.labelReview.confirm ul {
+  padding: 0;
+  margin: 0;
+  border-block: 1px solid var(--line);
+  overflow-y: auto;
+  min-height: 0;
+  list-style: none;
+}
+.labelReview li + li {
+  border-top: 1px solid var(--line);
+}
+.labelReview li button.plain {
+  width: 100%;
+  padding: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  gap: 12px;
+}
+.labelReview li button > span {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.labelReview .reviewTitle {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.labelReview .reviewTitle strong {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.labelReview .reviewTitle small {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.labelReview li button > svg {
+  flex-shrink: 0;
+}
+.labelReview li button:hover {
+  background: var(--chosen);
+}
+.labelReview [data-blocked] strong {
+  color: var(--colorStatusDangerForeground1);
+}
+@container (max-width:760px) {
+  .importDesignText {
+    display: none;
+  }
+  .studioHeading {
+    gap: 10px;
+  }
+  .studioHeading > .fui-Button {
+    min-width: 32px;
+    padding-inline: 6px;
+  }
+}
+@container workspace (max-width:680px) {
+  .labelCheckText,
+  .printBar > h2 {
+    display: none;
+  }
+}
+
+@container workspace (max-width: 520px) {
+  .printBar .previewModeText {
+    display: none;
+  }
+  .printBar > button:nth-of-type(-n + 2) {
+    min-width: 32px;
+    padding-inline: 5px;
+  }
+  .printBar > button:nth-of-type(-n + 2) .fui-Button__icon {
+    margin: 0;
   }
 }

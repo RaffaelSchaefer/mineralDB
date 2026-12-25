@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cutMarks } from "../src/labels/cuts.ts";
+import { cutMarks, rulerMarks } from "../src/labels/cuts.ts";
 import { cropMarks } from "../src/labels/design.ts";
 import { defaultSheet, layoutSheet } from "../src/labels/sheet.ts";
 
@@ -145,4 +145,26 @@ test("10,000 adjoining labels need just 101 cuts in each direction", () => {
     y: 4 * slot.y,
   }));
   assert.equal(lines(spaced, 450, 450).length, 400);
+});
+
+test("the 50 mm scale check uses a free margin and clears the crop marks", () => {
+  const paper = { width: 210, height: 297 };
+  const flush = { ...defaultSheet, top: 0, bottom: 0, left: 0, right: 0 };
+  assert.deepEqual(rulerMarks(flush, paper), []);
+  assert.deepEqual(rulerMarks(defaultSheet, { width: 55, height: 55 }), []);
+  for (const margin of ["top", "bottom", "left", "right"]) {
+    const [line, caption] = rulerMarks({ ...flush, [margin]: 9 }, paper);
+    assert.equal(line.scale, 1);
+    const horizontal = margin === "top" || margin === "bottom";
+    assert.ok(line.d.startsWith(horizontal ? "M0 0H50" : "M0 0V50"));
+    if (horizontal) {
+      assert.equal(caption.text, "50 mm");
+      assert.equal(line.y, margin === "top" ? 5 : 292);
+      assert.ok(line.x > 0 && line.x + 50 < paper.width);
+    } else {
+      assert.equal(caption, undefined);
+      assert.equal(line.x, margin === "left" ? 5 : 205);
+      assert.ok(line.y > 0 && line.y + 50 < paper.height);
+    }
+  }
 });

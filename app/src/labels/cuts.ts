@@ -83,3 +83,48 @@ export function cutMarks(
     });
   return marks;
 }
+
+// An beiden Enden der 50-mm-Strecke liegen Querstriche. Zwei Millimeter
+// gehören bereits den Schnittmarken. Kleine Ränder bleiben ganz frei.
+export function rulerMarks(
+  sheet: Sheet,
+  layout: Pick<SheetLayout, "width" | "height">,
+): Mark[] {
+  const { width, height } = layout;
+  const horizontal = width >= 60 && (sheet.top >= 9 || sheet.bottom >= 9);
+  const vertical = height >= 60 && (sheet.left >= 9 || sheet.right >= 9);
+  if (!horizontal && !vertical) return [];
+  const annotated = horizontal && width >= 76;
+  const x = horizontal
+    ? (width - (annotated ? 60 : 50)) / 2
+    : sheet.left >= 9
+      ? sheet.left - 4
+      : width - sheet.right + 4;
+  const y = horizontal
+    ? sheet.top >= 9
+      ? sheet.top - 4
+      : height - sheet.bottom + 4
+    : (height - 50) / 2;
+  let d = horizontal ? "M0 0H50" : "M0 0V50";
+  for (let i = 0; i <= 50; i += 5) {
+    const n = i === 0 || i === 50 ? 1.5 : i % 10 === 0 ? 1 : 0.5;
+    d += horizontal
+      ? "M" + i + " " + -n + "V" + n
+      : "M" + -n + " " + i + "H" + n;
+  }
+  const color = "#434343";
+  const result: Mark[] = [
+    { kind: "path", x, y, d, scale: 1, stroke: 0.15, color },
+  ];
+  if (annotated)
+    result.push({
+      kind: "text",
+      text: "50 mm",
+      x: x + 52,
+      y: y + 0.7,
+      face: "Sans",
+      size: 2,
+      color,
+    });
+  return result;
+}

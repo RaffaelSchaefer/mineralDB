@@ -76,8 +76,8 @@ export function tutorialSteps(
       target: "labels",
       title: t("Stufen für Etiketten wählen", "Choose specimens for labels"),
       text: t(
-        "Markiere Stufen oder grenze die Treffer ein. „Etiketten“ übernimmt sie in Listenreihenfolge. Zeigt die Liste alle Stufen und ist keine markiert, bleibt der Druckauftrag bei 0.",
-        "Select specimens or narrow your results. “Labels” keeps the list order. When all specimens are listed and none are selected, the print job stays empty.",
+        "Markiere Stufen oder grenze die Treffer ein. „Zur Etikettenliste“ fügt sie in Listenreihenfolge hinzu. Die Liste bleibt auch nach einer neuen Suche und einem Neustart erhalten.",
+        "Select specimens or narrow your results. “Add to label list” adds them in order. The list survives new searches and restarts.",
       ),
     });
   if (prefs.galleryEnabled)
@@ -112,8 +112,8 @@ export function tutorialSteps(
       target: "Etiketten",
       title: t("Gestalten und drucken", "Design and print"),
       text: t(
-        "Passe unter „Designs“ eine Vorlage an. Das „?“ im Editor erklärt die Bedienung. Im Druckauftrag kannst du Größen mischen und Abstände einstellen. Drucke mit 100 %, damit die Maße stimmen.",
-        "Customize a template in Designs. The “?” in the editor explains the controls. Mix sizes and set spacing in the print job. Print at 100% for accurate dimensions.",
+        "Passe unter „Designs“ eine Vorlage an. Markiere im Druckauftrag mehrere Stufen und weise ihnen eine Dosengröße zu. „Prüfen“ zeigt Hinweise für alle Blätter. Drucke mit 100 %.",
+        "Customize a template in Designs. Select multiple specimens in the print job to assign a box size. Choose “Check” to review every sheet. Print at 100% for accurate dimensions.",
       ),
       position: "right",
     });
@@ -121,8 +121,8 @@ export function tutorialSteps(
     target: "Einstellungen",
     title: t("Deine Sammlung sichern", "Back up your collection"),
     text: t(
-      "Die Suche findet Einstellungen in allen Bereichen. Unter „Funktionen“ passt du die Seitenleiste an. „Daten & Sicherung“ sichert Stufen, Fundorte und Fotopfade. Sichere die Fotos separat.",
-      "Search across all settings. Customize the sidebar in Features. Data & backup saves specimens, localities and photo paths. Back up photo files separately.",
+      "Die Suche findet Einstellungen in allen Bereichen. Unter „Funktionen“ passt du die Seitenleiste an. „Daten & Sicherung“ sichert auch die Etikettenliste und deine Designs. Sichere die Fotos separat.",
+      "Search across all settings. Customize the sidebar in Features. Data & backup also saves the label list and your designs. Back up photo files separately.",
     ),
     position: "right",
   });
