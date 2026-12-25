@@ -9,10 +9,9 @@ import {
   designName,
   nameError,
   unusedName,
-  savedTemplates,
-  storeTemplates,
-  defaultKey,
-  setDefaultKey,
+  legacyLibrary,
+  readLibrary,
+  importDesign,
 } from "../src/labels/templates.ts";
 import { planSheet } from "../src/labels/packing.ts";
 
@@ -95,37 +94,75 @@ test("design names are unique even when users change case, trim, or copy a desig
   assert.equal(unusedName(long, [{ name: long }]).length, 70);
 });
 
-test("the design library recovers a previous draft once and remembers a separate default", (t) => {
-  const old = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
-  const store = new Map();
-  Object.defineProperty(globalThis, "localStorage", {
-    configurable: true,
-    value: {
-      setItem: (k, v) => store.set(k, v),
-      getItem: (k) => store.get(k),
-      removeItem: (k) => store.delete(k),
-    },
-  });
-  t.after(() => {
-    if (old) Object.defineProperty(globalThis, "localStorage", old);
-    else delete globalThis.localStorage;
-  });
+test("migrate the old library, draft and default together, retaining unreadable data", () => {
   const own = { ...builtin("Inventar"), name: "Archiv" };
-  storeTemplates([own]);
-  setDefaultKey(designKey(own));
-  assert.equal(defaultKey(), "saved:Archiv");
   const unsaved = builtin("Sammlungsdose");
   unsaved.design.items.find((i) => i.field === "provenance").text = "Freitext";
-  store.set("labels.draft.v1", JSON.stringify(unsaved));
-  const library = savedTemplates();
+  const library = legacyLibrary([
+    JSON.stringify([own, { name: "defekt" }, null]),
+    JSON.stringify(unsaved),
+    designKey(own),
+  ]);
   assert.deepEqual(
-    library.map((d) => d.name),
+    library.templates.map((d) => d.name),
     ["Letzter Entwurf", "Archiv"],
   );
-  storeTemplates(library);
-  assert.deepEqual(savedTemplates(), library);
-  store.set("labels.draft.v1", "{");
-  assert.deepEqual(savedTemplates(), library);
-  storeTemplates([]);
-  assert.deepEqual(savedTemplates(), []);
+  assert.deepEqual(library.unreadable, [{ name: "defekt" }, null]);
+  assert.equal(library.favorite, "saved:Archiv");
+  assert.deepEqual(readLibrary(JSON.parse(JSON.stringify(library))), library);
+  assert.deepEqual(legacyLibrary(["{", "}", null]).unreadable, ["{", "}"]);
+  assert.equal(legacyLibrary([null, null, null]), undefined);
+  assert.deepEqual(
+    legacyLibrary([JSON.stringify([own]), JSON.stringify(own), null]).templates,
+    [own],
+  );
+  assert.throws(
+    () => readLibrary({ version: 2, templates: [] }),
+    /nicht lesbar/,
+  );
+});
+
+test("old designs gain only hidden fields and imported designs never overwrite an existing one", () => {
+  const draft = { ...builtin("Systematik"), name: "Test" };
+  draft.design.items = draft.design.items.filter(
+    (i) => !["strunz", "system", "lapis"].includes(i.field),
+  );
+  const file = { version: 1, template: draft };
+  const imported = importDesign(file, [draft]);
+  assert.equal(imported.name, "Test 2");
+  assert.deepEqual(
+    imported.design.items.slice(-3).map((i) => [i.field, i.visible]),
+    [
+      ["system", false],
+      ["strunz", false],
+      ["lapis", false],
+    ],
+  );
+  assert.equal(draft.name, "Test");
+  for (const change of [
+    { logo: "https://example.invalid/logo.png" },
+    { logo: "data:image/png;base64,abc" },
+    { paper: "url(http://example.invalid)" },
+    { items: [null] },
+    { items: [{ ...draft.design.items[0], field: "source" }] },
+    { items: [{ ...draft.design.items[0], box: { x: -1, y: 0, w: 1, h: 1 } }] },
+  ]) {
+    assert.throws(() =>
+      importDesign(
+        {
+          version: 1,
+          template: { ...draft, design: { ...draft.design, ...change } },
+        },
+        [],
+      ),
+    );
+  }
+  for (const invalid of [
+    {},
+    null,
+    [],
+    { version: 2, template: draft },
+    { version: 1, template: { name: "" } },
+  ])
+    assert.throws(() => importDesign(invalid, []));
 });

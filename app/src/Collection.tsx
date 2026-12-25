@@ -360,22 +360,24 @@ export default function Collection({
                 title={
                   selection.size
                     ? t(
-                        "Etikettengrößen für die Auswahl festlegen",
-                        "Set label sizes for the selection",
+                        "Auswahl zur Etikettenliste hinzufügen und drucken",
+                        "Add selected specimens to the label list and print",
                       )
                     : ids && ids.length < meta.count
                       ? t(
-                          "Etikettengrößen für die Treffer festlegen",
-                          "Set label sizes for the results",
+                          "Treffer zur Etikettenliste hinzufügen und drucken",
+                          "Add results to the label list and print",
                         )
                       : t(
-                          "Leeren Druckauftrag öffnen. Markiere zuerst Stufen oder grenze die Liste ein.",
-                          "Open an empty print job. Select specimens or narrow down the list first.",
+                          "Druckauftrag öffnen. Zum Hinzufügen Stufen markieren oder Treffer eingrenzen.",
+                          "Open the print job. Select specimens or narrow down the results to add labels.",
                         )
                 }
                 onClick={labels}
               >
-                {t("Etiketten", "Labels")}
+                {selection.size || (ids && ids.length < meta.count)
+                  ? t("Zur Etikettenliste", "Add to label list")
+                  : t("Etiketten", "Labels")}
               </Button>
             )}
           </div>

@@ -1,5 +1,4 @@
 .studioHeading {
-  gap: 30px;
   padding: 0 24px;
   flex-shrink: 0;
 }
@@ -26,29 +25,58 @@
 .designLibrary h2 {
   font-size: 18px;
 }
-.designLibrary p {
-  margin: 4px 0 0;
+.designLibrary p,
+.emptyPrint p {
   color: var(--muted);
+}
+.designLibrary .libraryPreview {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 22px;
+}
+.libraryPreview strong {
+  color: var(--colorNeutralForeground1);
+}
+.libraryStart {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 22px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid var(--line);
+}
+.libraryStart p,
+.libraryHint {
+  margin-top: 5px;
+}
+.libraryStart .fui-Button {
+  flex-shrink: 0;
 }
 .designCards {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 18px;
+  grid-template-columns: repeat(auto-fill, minmax(254px, 1fr));
+  gap: 16px;
   margin: 16px 0 30px;
 }
 .designCard {
   padding: 0;
+  box-shadow: none;
   min-width: 0;
   background: var(--base);
   border: 1px solid var(--line);
   border-radius: 8px;
   overflow: hidden;
-  box-shadow: var(--shadow2);
 }
 .designCard:hover,
 .designCard:focus-within {
   border-color: var(--colorNeutralStroke1Hover);
   box-shadow: var(--shadow4);
+}
+.designCard[data-current] {
+  border-color: var(--accent);
 }
 button.designOpen.plain {
   width: 100%;
@@ -57,39 +85,44 @@ button.designOpen.plain {
 .designThumb {
   display: grid;
   place-items: center;
-  height: clamp(166px, 17cqw, 210px);
+  height: clamp(182px, 17.5cqw, 226px);
   container-type: size;
-  background:
-    radial-gradient(var(--line) 0.9px, transparent 1px) 50% 50% / 14px 14px,
-    var(--panel);
-  border-bottom: 1px solid var(--line);
+  padding: 22px;
+  background: var(--desk);
 }
 .designThumb .labelPaper {
-  box-shadow:
-    0 1px 4px #12263926,
-    0 6px 12px #12263912;
+  box-shadow: var(--paper-shadow);
 }
 .designTitle {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 12px 14px 6px;
+  padding: 14px 14px 6px;
   font-size: 1.08em;
 }
-.designTitle strong {
+.designTitle small {
+  white-space: nowrap;
+  margin-left: auto;
+}
+.designTitle strong,
+button.emptyPreview.plain > span {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .designActions.tools {
-  flex-wrap: nowrap;
-  gap: 2px;
-  padding: 0 6px 8px;
+  gap: 3px;
+  padding: 2px 6px 8px;
 }
 .designActions.tools > button {
-  min-width: 24px;
-  padding-inline: 4px;
+  min-width: 28px;
+  min-height: 30px;
+  padding-inline: 5px;
   white-space: nowrap;
+}
+.designActions.tools > button:nth-child(2) {
+  color: var(--accent);
+  font-weight: 600;
 }
 .favoriteDesign {
   margin-left: auto;
@@ -97,260 +130,61 @@ button.designOpen.plain {
 .favoriteDesign[aria-pressed="true"] svg {
   color: var(--accent);
 }
-.labelEditor .confirm form h2 {
-  margin-bottom: 16px;
+.emptyPrint {
+  display: grid;
+  place-items: center;
+  padding: 24px;
 }
-.labelEditor .labelPanel.scroll {
-  display: block;
-}
-.labelBody.printBody {
-  grid-template-columns: clamp(290px, 32cqw, 354px) minmax(0, 1fr);
-}
-.printBody .labelGroup {
-  padding: 14px 16px;
-  gap: 10px;
-}
-.designChoice,
-.sheetChoice,
-.previewNavigation {
-  display: flex;
+.emptyPrintContent {
+  display: grid;
+  grid-template-columns: minmax(195px, 0.8fr) minmax(290px, 1fr);
+  gap: clamp(28px, 5cqw, 60px);
   align-items: center;
-  gap: 8px;
+  max-width: 790px;
+  margin-bottom: 5vh;
 }
-.designChoice {
-  align-items: flex-end;
+button.emptyPreview.plain {
+  min-width: 0;
+  border-radius: 8px;
+  background: var(--desk);
 }
-.designChoice label {
-  flex: 1;
+.emptyPreview .designThumb {
+  border-radius: 8px;
+  height: clamp(160px, 24cqw, 265px);
+  padding: clamp(18px, 3cqw, 32px) clamp(18px, 3cqw, 32px) 10px;
 }
-.sheetChoice,
-.previewNavigation {
-  justify-content: space-between;
-  flex-wrap: wrap;
-  font-size: 0.94em;
-  font-variant-numeric: tabular-nums;
+button.emptyPreview.plain > span {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  padding: 10px 12px 20px;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
-.printBody .sizeGroup {
-  padding-bottom: 8px;
+.emptyPreview:hover span {
+  color: var(--accent);
 }
-.printBody .sizeGroup .tools {
-  justify-content: space-between;
-  min-height: 28px;
+.emptyPrintContent h2 {
+  font-size: clamp(20px, 2.4cqw, 26px);
+  line-height: 1.26;
+  letter-spacing: -0.4px;
 }
-.printBar {
-  flex-wrap: wrap;
-  gap: 8px;
-  padding-block: 8px;
+.emptyPrintContent p {
+  margin: 12px 0 20px;
+  line-height: 1.55;
 }
-.printBar > button:first-of-type {
-  margin-right: auto;
-}
-.previewNavigation {
-  padding: 10px 20px 0;
-  gap: 4px;
-}
-.previewNavigation .labelPager {
-  gap: 4px;
-}
-.printBody .labelStage {
-  margin: 14px 24px 20px;
-}
-.labelTarget {
-  cursor: pointer;
-  fill: transparent;
-  vector-effect: non-scaling-stroke;
-}
-.labelTarget:hover,
-.labelTarget.selected {
-  stroke: #0f6cbd;
-  stroke-width: 2px;
-}
-.labelTarget:hover {
-  fill: #0f6cbd14;
-}
-.labelSummary {
-  gap: 8px;
-}
-.labelSummary small {
-  color: var(--muted);
-}
-.labelBoxes .labelPager {
-  justify-content: space-between;
-  margin-left: 0;
-  gap: 4px;
-  font-size: 13px;
-}
-.labelBoxes:empty {
-  display: none;
-}
-.labelEditor .labelPanel small[role="alert"],
-.labelEditor .confirm small[role="alert"] {
-  color: var(--colorStatusDangerForeground1);
-}
-@container (max-width:980px) {
-  .studioHeading {
-    gap: 20px;
-    padding-inline: 16px;
-  }
+@container studio (max-width:860px) {
   .designLibrary {
     padding: 18px;
   }
-  .printBar,
-  .previewNavigation {
-    padding-inline: 10px;
-  }
-  .printBar {
-    gap: 4px;
-  }
-  .printBody .labelStage {
-    margin: 12px 14px;
-  }
-  .printBody .labelGroup {
-    padding-inline: 12px;
-  }
-  .labelSummary {
-    font-size: 13px;
-  }
-}
-@container workspace (max-width:560px) {
-  .printBar h2 {
-    display: none;
-  }
-  .printBar > button:first-of-type {
-    margin-right: auto;
-  }
-  .labelPosition {
-    font-size: 12px;
-  }
-}
-@container (max-width:715px) {
-  .studioHeading {
-    gap: 12px;
-  }
-  .studioHeading .labelTabs {
-    gap: 12px;
-  }
-  .studioHeading .labelTabs svg {
-    display: none;
-  }
-  .labelBody.printBody {
-    grid-template-columns: 270px minmax(0, 1fr);
-  }
-  .printBar > button:first-of-type {
-    margin-right: 0;
-  }
-  .labelPosition .labelNumber > span {
-    width: 64px;
-  }
-  .labelBar {
-    flex-wrap: wrap;
-  }
-  .labelStage {
-    margin-inline: 8px;
-  }
-}
-
-.firstDesign {
-  margin-bottom: 26px;
-}
-@container (max-width: 1030px) {
   .designCards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@container (min-width: 1450px) {
-  .designCards {
-    grid-template-columns: repeat(auto-fill, minmax(315px, 1fr));
-  }
-}
-.sizeDefaults {
-  display: grid;
-  grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
-  gap: 12px;
-}
-.labelWork {
-  container: workspace / inline-size;
-}
-.labelWork .labelTools {
-  flex-wrap: nowrap;
-  gap: 5px;
-  padding: 8px 12px;
-  overflow-x: auto;
-  scrollbar-width: thin;
-}
-.labelTools strong,
-.labelTools .labelHint {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.labelTools .labelFont {
-  gap: 3px;
-  flex-shrink: 0;
-}
-.labelTools .labelFont select {
-  width: 125px;
-}
-.labelTools .labelNumber {
-  width: 69px;
-}
-.labelTools .labelText {
-  min-width: 88px;
-  flex-shrink: 1;
-}
-.labelTools .fui-Checkbox {
-  white-space: nowrap;
-}
-.labelTools .moreGuides,
-.inlineGuides {
-  margin-left: auto;
-}
-.labelTools .moreGuides {
-  flex-shrink: 0;
-}
-.inlineGuides,
-.gridStep {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-}
-.inlineGuides {
-  flex-shrink: 0;
-  border-left: 1px solid var(--line);
-  padding-left: 10px;
-}
-.gridStep {
-  font-size: 13px;
-  gap: 6px;
-}
-.inlineGuides select,
-.guideMenu .gridStep select {
-  font-size: 13px;
-  font-family: inherit;
-  background: var(--base);
-  color: inherit;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  height: 30px;
-  width: 75px;
-  padding-inline: 5px;
-}
-.app .guideMenu {
-  display: grid;
-  gap: 6px;
-  padding: 12px;
-}
-.guideMenu .gridStep {
-  padding-left: 6px;
-  justify-content: space-between;
-}
-.app .guideMenu button {
-  justify-content: flex-start;
-}
-.inlineGuides [aria-pressed="true"],
-.guideMenu [aria-pressed="true"] {
-  color: var(--accent);
-  background: var(--chosen);
+.labelEditor .confirm form h2 {
+  margin-bottom: 16px;
 }
 .labelHelp {
   max-height: calc(100vh - 148px);
@@ -371,59 +205,549 @@ button.designOpen.plain {
 .labelHelp p {
   color: var(--muted);
 }
-@container workspace (max-width:620px) {
-  .labelWork .labelTools {
-    gap: 3px;
-    padding-inline: 8px;
-  }
-  .labelTools .labelFont select {
-    width: 105px;
-  }
-  .labelTools .labelFont {
-    gap: 1px;
-  }
-  .labelTools .labelNumber {
-    width: 61px;
-  }
-  .labelTools .labelText {
-    width: 100px;
-  }
-  .labelTools .labelUpload {
-    font-size: 12px;
-  }
+.labelPanel .fui-Select {
+  width: 100%;
+  min-width: 0;
 }
-@container workspace (max-width:495px) {
-  .labelTools strong {
+.labelPanel .fui-Select select,
+.canvasBar .fui-Select select {
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.variableText {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+.variableText input {
+  min-width: 0;
+}
+.printContent {
+  font-size: 0.9em;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  display: grid;
+  gap: 2px;
+}
+.printContent strong {
+  margin-right: 4px;
+  color: var(--colorNeutralForeground1);
+}
+.printContent [data-fixed] strong {
+  color: var(--colorStatusWarningForeground1);
+}
+.labelReview.confirm {
+  width: min(590px, 90vw);
+  max-height: 85vh;
+}
+.labelReview.confirm[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.labelReview.confirm p {
+  margin: 0;
+}
+.labelReview.confirm ul {
+  padding: 0;
+  margin: 0;
+  border-block: 1px solid var(--line);
+  overflow-y: auto;
+  min-height: 0;
+  list-style: none;
+}
+.labelReview li + li {
+  border-top: 1px solid var(--line);
+}
+.labelReview li button.plain {
+  width: 100%;
+  padding: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  gap: 12px;
+}
+.labelReview li button > span {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.labelReview .reviewTitle {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.labelReview .reviewTitle strong {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.labelReview .reviewTitle small {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.labelReview li button > svg {
+  flex-shrink: 0;
+}
+.labelReview li button:hover {
+  background: var(--chosen);
+}
+.labelReview [data-blocked] strong {
+  color: var(--colorStatusDangerForeground1);
+}
+
+.labelEditor {
+  --desk: color-mix(in srgb, var(--colorNeutralBackground3) 93%, var(--accent));
+  --paper-shadow: 0 1px 3px #152b4230, 0 6px 16px #152b421a;
+  container-name: studio;
+}
+.dark .labelEditor {
+  --desk: #191b1e;
+  --paper-shadow: 0 2px 6px #0005, 0 8px 18px #0002;
+}
+.labelWork {
+  container: workspace / inline-size;
+  background: var(--desk);
+}
+.labelWork .labelPaper {
+  box-shadow: var(--paper-shadow);
+}
+.labelHeading.studioHeading {
+  gap: 24px;
+}
+.labelEditor .labelPanel small[role="alert"],
+.labelEditor .confirm small[role="alert"] {
+  color: var(--colorStatusDangerForeground1);
+}
+.labelBody.printBody {
+  grid-template-columns: clamp(280px, 25.5cqw, 350px) minmax(0, 1fr) clamp(
+      270px,
+      24.5cqw,
+      314px
+    );
+}
+.printOptions {
+  border-left: 1px solid var(--line);
+  border-right: 0;
+}
+.printBar,
+.designChoice,
+.sheetChoice,
+.previewNavigation,
+.paperTitle,
+.uniformNote,
+.studioSwitch,
+.studioSwitch button.plain,
+button.sheetLink.plain {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.printBar {
+  gap: 6px;
+  flex-shrink: 0;
+}
+.printBar .fui-Button {
+  white-space: nowrap;
+}
+.previewNavigation {
+  min-height: 54px;
+  justify-content: space-between;
+  padding: 0 14px;
+  background: var(--base);
+  border-bottom: 1px solid var(--line);
+  font-size: 0.93em;
+}
+.labelPager {
+  gap: 4px;
+  white-space: nowrap;
+}
+.labelPager .fui-Button {
+  min-width: 28px;
+  height: 30px;
+}
+.studioSwitch {
+  flex-shrink: 0;
+  gap: 2px;
+  border-radius: 6px;
+  background: var(--colorNeutralBackground3);
+  padding: 3px;
+  line-height: 1.15;
+}
+.studioSwitch button.plain {
+  flex: 1;
+  gap: 6px;
+  min-height: 28px;
+  justify-content: center;
+  white-space: nowrap;
+  padding: 3px 10px;
+  border-radius: 4px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.studioSwitch button.plain:hover {
+  color: var(--accent);
+}
+.studioSwitch button[aria-pressed="true"] {
+  box-shadow: var(--shadow2);
+  background: var(--base);
+  color: var(--accent);
+  font-weight: 600;
+}
+.studioSwitch button.plain:disabled {
+  color: var(--colorNeutralForegroundDisabled);
+  cursor: default;
+}
+.printWork .labelStage {
+  margin: 24px;
+}
+.labelTarget {
+  cursor: pointer;
+  fill: transparent;
+  vector-effect: non-scaling-stroke;
+}
+.labelTarget:hover,
+.labelTarget.selected {
+  stroke: #0f6cbd;
+  stroke-width: 2px;
+}
+.labelTarget:hover {
+  fill: #0f6cbd14;
+}
+.labelSummary {
+  padding: 8px 14px;
+  min-height: 44px;
+  gap: 4px 10px;
+  font-size: 0.94em;
+}
+.labelSummary small {
+  font-size: 0.95em;
+  color: var(--muted);
+}
+.labelSummary strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.labelSummary .fui-Button {
+  color: var(--accent);
+}
+.labelSummary .labelTiny {
+  flex-basis: 100%;
+}
+.uniformNote {
+  background: var(--base);
+  padding: 10px 14px;
+  flex-wrap: wrap;
+  font-size: 0.9em;
+}
+.printBody .labelGroup {
+  padding: 16px;
+  gap: 12px;
+}
+.printOptions .labelSize {
+  gap: 5px;
+}
+.printOptions .labelSize strong {
+  font-size: 1.14em;
+}
+.designChoice {
+  align-items: end;
+  gap: 6px;
+}
+.designChoice label {
+  flex: 1;
+}
+.designChoice .fui-Button {
+  flex-shrink: 0;
+}
+.sheetChoice {
+  justify-content: space-between;
+}
+.sizeDefaults {
+  display: grid;
+  grid-template-columns: minmax(0, 1.58fr) minmax(0, 1fr);
+  gap: 10px;
+}
+.paperTitle {
+  min-height: 54px;
+  border-bottom: 1px solid var(--line);
+  padding: 0 12px;
+}
+button.sheetLink.plain {
+  padding: 10px;
+  margin: -5px;
+  border-radius: 6px;
+  gap: 12px;
+}
+button.sheetLink.plain > span {
+  display: grid;
+  gap: 3px;
+  flex: 1;
+}
+.sheetLink span span {
+  font-size: 0.92em;
+  color: var(--muted);
+}
+button.sheetLink.plain:hover {
+  background: var(--colorNeutralBackground1Hover);
+}
+button.liveDesign.plain {
+  display: grid;
+  place-items: center;
+  position: relative;
+  container-type: size;
+  padding: 16px;
+  height: clamp(135px, 21vh, 196px);
+  border-radius: 6px;
+  background: var(--desk);
+  cursor: zoom-in;
+}
+button.liveDesign.plain > svg {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  color: var(--muted);
+  opacity: 0;
+}
+button.liveDesign.plain:is(:hover, :focus-visible) > svg {
+  opacity: 1;
+}
+.liveDesign .labelPaper {
+  box-shadow: var(--paper-shadow);
+}
+.compactOptions {
+  display: none;
+}
+@container studio (max-width:1020px) {
+  .labelBody.printBody {
+    grid-template-columns: clamp(270px, 35cqw, 316px) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .compactOptions {
+    display: block;
+    padding: 10px 12px;
+    grid-column: 1;
+    grid-row: 1;
+    border-right: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    font-size: 0.9em;
+  }
+  .compactOptions .studioSwitch button.plain {
+    padding-inline: 6px;
+  }
+  .queuePanel,
+  .printOptions {
+    grid-column: 1;
+    grid-row: 2;
+    border-left: 0;
+    border-right: 1px solid var(--line);
+  }
+  .printBody[data-options] .queuePanel,
+  .printBody:not([data-options]) .printOptions {
     display: none;
   }
-  .labelTools .labelFont select {
-    width: 92px;
+  .printWork {
+    grid-column: 2;
+    grid-row: 1/-1;
   }
-  .labelTools .labelNumber > span {
-    padding-inline: 4px;
+  .labelHeading.studioHeading {
+    gap: 16px;
+    padding-inline: 16px;
   }
-  .labelPosition {
-    gap: 5px;
+  .studioHeading .labelTabs {
+    gap: 14px;
   }
-  .labelPosition label {
-    gap: 3px;
+  .printBody .labelGroup {
+    padding: 12px;
   }
-  .labelPosition .labelNumber > span {
-    width: 58px;
-    padding-inline: 4px;
+  .printWork .labelStage {
+    margin: 16px;
   }
 }
-@container workspace (max-width: 400px) {
-  .labelWork .labelTools,
-  .labelPosition {
-    padding-inline: 4px;
-    gap: 2px;
+@container studio (max-width:895px) {
+  .labelCheckText {
+    display: none;
   }
-  .labelTools .labelColor input {
-    width: 26px;
-    height: 26px;
+  .printBar .fui-Button:first-child {
+    min-width: 32px;
+    padding-inline: 5px;
   }
-  .labelPosition .labelNumber > span {
-    width: 56px;
+  .printBar .fui-Button:first-child .fui-Button__icon {
+    margin: 0;
   }
+}
+@container studio (max-width:800px) {
+  .labelHeading.studioHeading {
+    gap: 12px;
+    padding-inline: 12px;
+  }
+  .studioHeading .labelTabs svg,
+  .importDesignText {
+    display: none;
+  }
+  .studioHeading .fui-Button {
+    min-width: 32px;
+    padding-inline: 8px;
+  }
+  .studioHeading .fui-Button:has(.importDesignText) .fui-Button__icon {
+    margin: 0;
+  }
+  .labelHeading.studioHeading h1 {
+    font-size: 20px;
+  }
+  .printBar {
+    gap: 4px;
+  }
+}
+@container studio (max-width:735px) {
+  .printBar .outputText {
+    display: none;
+  }
+  .printBar .fui-Button .fui-Button__icon {
+    margin: 0;
+  }
+  .compactOptions .studioSwitch svg {
+    display: none;
+  }
+}
+@container workspace (max-width:515px) {
+  .previewNavigation {
+    padding: 0 10px;
+    gap: 4px;
+  }
+  .previewNavigation .studioSwitch button {
+    padding: 3px 6px;
+    gap: 4px;
+  }
+  .previewNavigation .labelPager {
+    gap: 0;
+  }
+  .previewNavigation .labelPager .fui-Button {
+    min-width: 24px;
+  }
+  .labelSummary {
+    font-size: 0.89em;
+    padding: 6px 10px;
+  }
+}
+@container workspace (max-width:445px) {
+  .previewNavigation .studioSwitch span {
+    display: none;
+  }
+  .previewNavigation .studioSwitch button {
+    padding-inline: 10px;
+  }
+}
+@media (max-height: 700px) {
+  .printWork .labelStage {
+    margin: 14px;
+  }
+  .paperTitle,
+  .previewNavigation {
+    min-height: 46px;
+  }
+  .compactOptions {
+    padding-block: 6px;
+  }
+  .labelSummary {
+    min-height: 38px;
+  }
+  .printBody .labelGroup {
+    gap: 9px;
+    padding-block: 12px;
+  }
+}
+
+.labelReview .reviewHeading {
+  font-size: 19px;
+}
+.reviewBlock,
+.labelReview [data-blocked] svg:first-child {
+  color: var(--colorStatusDangerForeground1);
+}
+.labelReview li:not([data-blocked]) button > svg:first-child {
+  color: var(--colorStatusWarningForeground1);
+}
+.reviewSuccess,
+.previewIssue,
+.previewIssue button.plain,
+button.openSpecimen.plain {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.labelReview.confirm .reviewSuccess {
+  padding: 12px;
+  background: var(--colorStatusSuccessBackground1);
+  border-radius: 5px;
+  color: var(--colorStatusSuccessForeground1);
+}
+button.openSpecimen.plain {
+  color: var(--accent);
+  min-width: 0;
+  min-height: 28px;
+  max-width: 66%;
+  gap: 3px;
+}
+.previewIssue {
+  flex-basis: 100%;
+  min-width: 0;
+  color: var(--colorStatusWarningForeground1);
+  overflow-wrap: anywhere;
+  max-height: 5.5em;
+  overflow: auto;
+}
+.previewIssue[data-blocked] {
+  color: var(--colorStatusDangerForeground1);
+}
+.previewIssue > svg {
+  flex-shrink: 0;
+}
+.previewIssue button.plain {
+  min-height: 28px;
+  min-width: 0;
+  justify-content: space-between;
+  flex: 1;
+}
+.previewIssue button span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.previewIssue button:hover span,
+button.openSpecimen.plain:hover strong {
+  text-decoration: underline;
+}
+
+button.sheetLocator.plain {
+  padding: 12px 14px 34px;
+  cursor: pointer;
+}
+.sheetLocator rect {
+  stroke: #98aabd;
+  stroke-width: 1;
+  fill: #edf1f6;
+}
+.sheetLocator rect[data-current] {
+  fill: #0f6cbd;
+  stroke: #0f6cbd;
+}
+.sheetLocator > span {
+  position: absolute;
+  bottom: 7px;
+  inset-inline: 6px;
+  text-align: center;
+  font-size: 0.91em;
+  color: var(--muted);
+}
+.sheetLocator:hover > span {
+  color: var(--accent);
 }

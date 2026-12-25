@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { alignField } from "../src/labels/alignment.ts";
+import { alignField, corners, nudge } from "../src/labels/alignment.ts";
 
 const box = { x: 10, y: 12.4, w: 20, h: 10 };
 const axes = { axes: true, grid: 0, snap: true };
@@ -82,4 +82,60 @@ test("alignment never moves a field beyond the label or below the minimum size",
     h: 2,
   });
   assert.deepEqual(drag(0, 0).box, box);
+});
+
+test("all four corner handles keep the opposite corner fixed, also at the edges", () => {
+  assert.deepEqual(corners, ["nw", "ne", "sw", "se"]);
+  const initial = { x: 20, y: 25, w: 40, h: 30 };
+  for (const corner of corners) {
+    const west = corner.includes("w"),
+      north = corner.includes("n");
+    for (const delta of [15, -15, -500, 500]) {
+      const { box: after } = drag(delta, delta, {
+        resizing: corner,
+        box: initial,
+        alt: true,
+      });
+      assert.equal(west ? after.x + after.w : after.x, west ? 60 : 20);
+      assert.equal(north ? after.y + after.h : after.y, north ? 55 : 25);
+      assert.ok(
+        after.x >= 0 &&
+          after.y >= 0 &&
+          after.x + after.w <= 100 &&
+          after.y + after.h <= 100,
+      );
+      assert.ok(after.w >= 2 && after.h >= 2);
+      if (delta === 15) {
+        assert.equal(after.w, west ? 37 : 43);
+        assert.equal(after.h, north ? 24 : 36);
+      }
+    }
+  }
+  const aligned = drag(-98, -61, { resizing: "nw", box: initial });
+  assert.deepEqual(aligned.box, { x: 0, y: 0, w: 60, h: 55 });
+  assert.equal(aligned.vertical, 0);
+  assert.equal(aligned.horizontal, 0);
+});
+
+test("arrow keys move a tenth of a millimeter, Shift moves one, and neither can cross an edge", () => {
+  for (const sheet of [
+    { width: 25, height: 25 },
+    { width: 55, height: 37 },
+    { width: 123.4, height: 56.7 },
+  ]) {
+    for (const large of [true, false]) {
+      const after = nudge(box, sheet, 1, -1, large);
+      const step = large ? 1 : 0.1;
+      assert.ok(
+        Math.abs(((after.x - box.x) * sheet.width) / 100 - step) < 1e-10,
+      );
+      assert.ok(
+        Math.abs(((box.y - after.y) * sheet.height) / 100 - step) < 1e-10,
+      );
+      assert.equal(after.w, box.w);
+      assert.equal(after.h, box.h);
+    }
+    const edge = { x: 0, y: 85, w: 20, h: 15 };
+    assert.deepEqual(nudge(edge, sheet, -1, 1, true), edge);
+  }
 });
