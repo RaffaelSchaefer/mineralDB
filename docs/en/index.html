@@ -20,8 +20,8 @@
   <meta property="og:image:alt" content="Titanite from Bellerberg in the Eifel, photographed by Klaus Schäfer">
   <link rel="icon" href="../assets/crystal-journey.svg" type="image/svg+xml">
   <link rel="preload" as="font" type="font/woff2" href="../assets/manrope.woff2" crossorigin>
-  <link rel="stylesheet" href="../site.css">
-  <script defer src="../site.js"></script>
+  <link rel="stylesheet" href="../site.css?v=2">
+  <script defer src="../site.js?v=2"></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -30,15 +30,16 @@
     </symbol>
     <symbol id="chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
     <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="camera" viewBox="0 0 24 24">
+      <path d="M3 6.5h3.5L9 3.5h6l2.5 3H21a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1Z"/>
+      <circle cx="12" cy="13" r="4"/>
+    </symbol>
     <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></symbol>
     <symbol id="windows" viewBox="0 0 24 24">
       <path fill="currentColor" stroke="none" d="M1 1h10v10H1zm12 0h10v10H13zM1 13h10v10H1zm12 0h10v10H13z"/>
     </symbol>
     <symbol id="apple" viewBox="0 0 24 24">
       <path fill="currentColor" stroke="none" d="M17.3.4a5.4 5.4 0 0 1-1.26 4.04 4.55 4.55 0 0 1-3.74 1.77 5.1 5.1 0 0 1 1.33-3.9A5.84 5.84 0 0 1 17.3.4ZM21.2 8.3a5.34 5.34 0 0 0-2.54 4.5 5.23 5.23 0 0 0 3.13 4.82 13.27 13.27 0 0 1-1.62 3.32c-.98 1.44-1.99 2.87-3.59 2.87-1.56 0-2.08-.92-3.92-.92-1.85 0-2.48.94-3.93.94-1.54 0-2.7-1.6-3.69-3.02-2.04-2.94-3.6-8.28-1.5-11.9a5.67 5.67 0 0 1 4.8-2.95c1.51-.03 2.92 1 3.88 1 .93 0 2.66-1.24 4.49-1.06a5.6 5.6 0 0 1 4.49 2.4Z"/>
-    </symbol>
-    <symbol id="github" viewBox="0 0 24 24">
-      <path fill="currentColor" stroke="none" d="M12 .5a11.8 11.8 0 0 0-3.73 23c.6.1.82-.25.82-.57v-2.2c-3.36.74-4.06-1.42-4.06-1.42-.55-1.4-1.34-1.77-1.34-1.77-1.09-.75.08-.74.08-.74 1.2.09 1.85 1.24 1.85 1.24 1.07 1.84 2.81 1.3 3.5.99.11-.78.42-1.3.76-1.6-2.67-.3-5.48-1.34-5.48-5.99 0-1.33.47-2.41 1.23-3.26-.12-.31-.53-1.54.12-3.21 0 0 1.01-.32 3.31 1.24a11.57 11.57 0 0 1 6.03 0c2.29-1.56 3.3-1.24 3.3-1.24.66 1.67.25 2.9.13 3.21a4.67 4.67 0 0 1 1.23 3.26c0 4.66-2.83 5.68-5.52 5.98.43.37.82 1.12.82 2.26v3.25c0 .32.22.68.83.57A11.8 11.8 0 0 0 12 .5Z"/>
     </symbol>
   </svg>
   <a class="skip" href="#inhalt">Skip to content</a>
@@ -55,13 +56,10 @@
         <a href="#einblicke">App tour</a>
         <a href="#download">Download</a>
         <a href="#fragen">FAQ</a>
-        <a class="github" href="https://github.com/RaffaelSchaefer/mineralDB">
-          <svg aria-hidden="true"><use href="#github"/></svg>GitHub<svg aria-hidden="true"><use href="#external"/></svg>
-        </a>
       </nav>
       <div class="languages" role="group" aria-label="Language">
-        <a lang="de" hreflang="de" href="../" aria-label="Deutsch">DE</a>
-        <a lang="en" hreflang="en" href="./" aria-label="English" aria-current="page">EN</a>
+        <a lang="de" hreflang="de" href="../" aria-label="Deutsch">De<span>utsch</span></a>
+        <a lang="en" hreflang="en" href="./" aria-label="English" aria-current="page">En<span>glish</span></a>
       </div>
     </header>
     <section class="wrap hero" id="inhalt" tabindex="-1" aria-labelledby="hero-title">
@@ -158,67 +156,77 @@
             <input id="details" aria-describedby="details-text" type="radio" name="ansicht" checked>
             <label for="details">Mineral properties <svg aria-hidden="true"><use href="#chevron"/></svg></label>
             <p id="details-text">Choose what appears beside the photo. Formula, hardness and Lapis, Strunz and Dana classification numbers are available offline for many minerals.</p>
-            <a class="screen" href="../screenshots/en/details.webp" aria-label="Enlarge screenshot of mineral properties">
-              <img src="../screenshots/en/details.webp" width="2560" height="1600" loading="lazy" alt="Titanite from Bellerberg with a photomicrograph, formula and classification numbers">
-              <svg aria-hidden="true"><use href="#expand"/></svg>
-            </a>
+            <figure>
+              <a class="screen" href="../screenshots/en/details.webp" aria-label="Enlarge screenshot of mineral properties">
+                <img src="../screenshots/en/details.webp" width="2560" height="1600" loading="lazy" alt="Titanite from Bellerberg with a photomicrograph, formula and classification numbers">
+                <svg aria-hidden="true"><use href="#expand"/></svg>
+              </a>
+              <figcaption class="credits">
+                <span>Sample collection</span>
+                <span><svg aria-hidden="true"><use href="#camera"/></svg>Photomicrographs © <a href="https://github.com/RaffaelSchaefer/mineralDB/tree/main/docs#bildnachweise">Klaus Schäfer</a></span>
+              </figcaption>
+            </figure>
           </div>
           <div class="view">
             <input id="photos" aria-describedby="photos-text" type="radio" name="ansicht">
             <label for="photos">Photo gallery <svg aria-hidden="true"><use href="#chevron"/></svg></label>
             <p id="photos-text">View photos at full size and mark your favourites. Open the corresponding specimen directly from any photo.</p>
-            <a class="screen" href="../screenshots/en/photos.webp" aria-label="Enlarge screenshot of photo gallery">
-              <img src="../screenshots/en/photos.webp" width="2484" height="2046" loading="lazy" alt="Photos of titanite, mullite, wollastonite and quartz from Bellerberg">
-              <svg aria-hidden="true"><use href="#expand"/></svg>
-            </a>
+            <figure>
+              <a class="screen" href="../screenshots/en/photos.webp" aria-label="Enlarge screenshot of photo gallery">
+                <img src="../screenshots/en/photos.webp" width="2484" height="2046" loading="lazy" alt="Photos of titanite, mullite, wollastonite and quartz from Bellerberg">
+                <svg aria-hidden="true"><use href="#expand"/></svg>
+              </a>
+              <figcaption class="credits">
+                <span>Sample collection</span>
+                <span><svg aria-hidden="true"><use href="#camera"/></svg>Photomicrographs © <a href="https://github.com/RaffaelSchaefer/mineralDB/tree/main/docs#bildnachweise">Klaus Schäfer</a></span>
+              </figcaption>
+            </figure>
           </div>
           <div class="view">
             <input id="collection" aria-describedby="collection-text" type="radio" name="ansicht">
             <label for="collection">Collection and search <svg aria-hidden="true"><use href="#chevron"/></svg></label>
             <p id="collection-text">Search by mineral or locality. Select individual specimens to export to Excel or send straight to a label print job.</p>
-            <a class="screen" href="../screenshots/en/collection.webp" aria-label="Enlarge screenshot of collection and search">
-              <img src="../screenshots/en/collection.webp" width="2560" height="1600" loading="lazy" alt="Four selected specimens from Bellerberg with actions for Excel and labels">
-              <svg aria-hidden="true"><use href="#expand"/></svg>
-            </a>
+            <figure>
+              <a class="screen" href="../screenshots/en/collection.webp" aria-label="Enlarge screenshot of collection and search">
+                <img src="../screenshots/en/collection.webp" width="2560" height="1600" loading="lazy" alt="Four selected specimens from Bellerberg with actions for Excel and labels">
+                <svg aria-hidden="true"><use href="#expand"/></svg>
+              </a>
+            </figure>
           </div>
           <div class="view">
             <input id="map" aria-describedby="map-text" type="radio" name="ansicht">
             <label for="map">Locality map <svg aria-hidden="true"><use href="#chevron"/></svg></label>
             <p id="map-text">Select a place on the map to see every specimen from that locality. The app matches place names against an offline gazetteer.</p>
-            <a class="screen" href="../screenshots/en/map.webp" aria-label="Enlarge screenshot of locality map">
-              <img src="../screenshots/en/map.webp" width="2560" height="1600" loading="lazy" alt="Locality map of the Eifel with Bellerberg near Ettringen selected">
-              <svg aria-hidden="true"><use href="#expand"/></svg>
-            </a>
+            <figure>
+              <a class="screen" href="../screenshots/en/map.webp" aria-label="Enlarge screenshot of locality map">
+                <img src="../screenshots/en/map.webp" width="2560" height="1600" loading="lazy" alt="Locality map of the Eifel with Bellerberg near Ettringen selected">
+                <svg aria-hidden="true"><use href="#expand"/></svg>
+              </a>
+            </figure>
           </div>
           <div class="view">
             <input id="labels" aria-describedby="labels-text" type="radio" name="ansicht">
             <label for="labels">Label designer <svg aria-hidden="true"><use href="#chevron"/></svg></label>
             <p id="labels-text">Combine specimen fields, fonts and your own SVG artwork. Align elements to the grid and save your design as a reusable template.</p>
-            <a class="screen" href="../screenshots/en/labels.webp" aria-label="Enlarge screenshot of label designer">
-              <img src="../screenshots/en/labels.webp" width="2560" height="1600" loading="lazy" alt="Label designer with a custom template for titanite">
-              <svg aria-hidden="true"><use href="#expand"/></svg>
-            </a>
+            <figure>
+              <a class="screen" href="../screenshots/en/labels.webp" aria-label="Enlarge screenshot of label designer">
+                <img src="../screenshots/en/labels.webp" width="2560" height="1600" loading="lazy" alt="Label designer with a custom template for titanite">
+                <svg aria-hidden="true"><use href="#expand"/></svg>
+              </a>
+            </figure>
           </div>
           <div class="view">
             <input id="print" aria-describedby="print-text" type="radio" name="ansicht">
             <label for="print">Print sheets and PDF <svg aria-hidden="true"><use href="#chevron"/></svg></label>
             <p id="print-text">Set a size for each box. Arrange the sheet for straight cuts or to save paper, then print it or save a PDF.</p>
-            <a class="screen" href="../screenshots/en/print.webp" aria-label="Enlarge screenshot of print sheets and pdf">
-              <img src="../screenshots/en/print.webp" width="2560" height="1600" loading="lazy" alt="Ten labels in two sizes with crop marks on a landscape A5 sheet">
-              <svg aria-hidden="true"><use href="#expand"/></svg>
-            </a>
-          </div>
-          <div class="view">
-            <input id="settings" aria-describedby="settings-text" type="radio" name="ansicht">
-            <label for="settings">Language and settings <svg aria-hidden="true"><use href="#chevron"/></svg></label>
-            <p id="settings-text">Switch between English and German and adjust the font size. Search settings to show or hide the map, photos and labels.</p>
-            <a class="screen" href="../screenshots/en/settings.webp" aria-label="Enlarge screenshot of language and settings">
-              <img src="../screenshots/en/settings.webp" width="2560" height="1600" loading="lazy" alt="Searchable settings for language, colour scheme and font size">
-              <svg aria-hidden="true"><use href="#expand"/></svg>
-            </a>
+            <figure>
+              <a class="screen" href="../screenshots/en/print.webp" aria-label="Enlarge screenshot of print sheets and pdf">
+                <img src="../screenshots/en/print.webp" width="2560" height="1600" loading="lazy" alt="Ten labels in two sizes with crop marks on a landscape A5 sheet">
+                <svg aria-hidden="true"><use href="#expand"/></svg>
+              </a>
+            </figure>
           </div>
         </fieldset>
-        <p class="credits">Sample collection with photomicrographs by <a href="https://github.com/RaffaelSchaefer/mineralDB/tree/main/docs#bildnachweise">Klaus Schäfer</a></p>
       </div>
     </section>
 
@@ -260,7 +268,7 @@
       <div>
         <details>
           <summary>What’s new in version 1.0?</summary>
-          <p>Design your own labels, combine several box sizes on one sheet and save it as a PDF. Choose which mineral properties and classification numbers to display across your collection. You can now search settings, switch the interface to English and take an optional guided tour.</p>
+          <p>Design your own labels, combine several box sizes on one sheet and save it as a PDF. Choose which mineral properties and classification numbers to display across your collection. An optional guided tour helps you get started.</p>
         </details>
         <details>
           <summary>How do I add my first specimen?</summary>

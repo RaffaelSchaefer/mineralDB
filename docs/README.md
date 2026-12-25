@@ -4,6 +4,8 @@ GitHub Pages veröffentlicht die [Projektseite](https://raffaelschaefer.github.i
 
 [Deutsch](index.html) und [Englisch](en/index.html) sind eigenständige HTML-Seiten und teilen sich [site.css](site.css) und [site.js](site.js). Der Sprachwechsel bleibt auch auf kleinen Bildschirmen zugänglich. Die Navigation, die Auswahl der App-Ansicht und die Downloadlinks funktionieren auch ohne JavaScript.
 
+Bei Änderungen an CSS oder JavaScript den Versionsparameter `?v=` der geänderten Datei in beiden HTML-Seiten erhöhen. So laden Browser auch bei einem erneuten Besuch die passende Version.
+
 [site.js](site.js) fragt beim Aufruf das neueste stabile GitHub-Release ab und aktualisiert beide Links, die Version und die Dateigrößen zusammen, wenn beide Installer vorliegen. Bei einer neuen Version in beiden HTML-Dateien die statischen Links, die Versionsnummer und die Dateigrößen aktualisieren.
 
 ## Bildnachweise
