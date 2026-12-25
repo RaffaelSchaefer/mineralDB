@@ -128,7 +128,7 @@
   overflow-wrap: anywhere;
 }
 .themeOptions,
-.sizeOptions {
+.fontSizeOptions {
   display: grid;
   width: 366px;
   flex-shrink: 0;
@@ -138,7 +138,7 @@
   gap: 12px;
 }
 .themeOptions label,
-.sizeOptions label {
+.fontSizeOptions label {
   position: relative;
   display: flex;
   align-items: center;
@@ -220,43 +220,43 @@
 .scheme-system .schemeWindow::before {
   background: linear-gradient(90deg, #535f6f 52%, #eee 52%);
 }
-.sizeOptions {
+.fontSizeOptions {
   padding: 3px;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 7px;
 }
-.sizeOptions input {
+.fontSizeOptions input {
   position: absolute;
   left: 4px;
   opacity: 0;
 }
-.sizeOptions span {
+.fontSizeOptions span {
   width: 100%;
   text-align: center;
   padding: 6px 4px;
   border-radius: 4px;
   line-height: 22px;
 }
-.sizeOptions label:first-child span {
+.fontSizeOptions label:first-child span {
   font-size: 13px;
 }
-.sizeOptions label:nth-child(2) span {
+.fontSizeOptions label:nth-child(2) span {
   font-size: 14px;
 }
-.sizeOptions label:last-child span {
+.fontSizeOptions label:last-child span {
   font-size: 17px;
 }
-.sizeOptions label:hover span {
+.fontSizeOptions label:hover span {
   background: var(--colorNeutralBackground1Hover);
 }
-.sizeOptions input:checked + span {
+.fontSizeOptions input:checked + span {
   background: var(--base);
   color: var(--accent);
   font-weight: 600;
   box-shadow: var(--shadow4);
 }
-.sizeOptions input:focus-visible + span,
+.fontSizeOptions input:focus-visible + span,
 .themeOptions label:has(:focus-visible) .schemePreview {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -308,7 +308,7 @@
   }
   .settingsTitle .fui-SearchBox,
   .themeOptions,
-  .sizeOptions {
+  .fontSizeOptions {
     width: 100%;
   }
 }

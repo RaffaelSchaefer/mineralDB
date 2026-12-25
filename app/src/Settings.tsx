@@ -197,7 +197,7 @@ export default function Settings({
       case "size":
         return (
           <div
-            className="sizeOptions"
+            className="fontSizeOptions"
             role="radiogroup"
             aria-label={title}
             aria-describedby="hint-size"
