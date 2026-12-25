@@ -28,6 +28,10 @@ export type Setting = {
     | "chooseFolder"
     | "indexPhotos"
     | "showHidden"
+    | "mcp"
+    | "mcpAcquisition"
+    | "mcpConfig"
+    | "mcpCommand"
     | "saveUnassigned"
     | "backup"
     | "restore"
@@ -45,7 +49,8 @@ type Group = {
   rows: Setting[];
   note?: string;
 };
-type Context = Pick<Meta, "count" | "unassigned"> & Pick<Prefs, "mapEnabled">;
+type Context = Pick<Meta, "count" | "unassigned"> &
+  Pick<Prefs, "mapEnabled"> & { mcp: boolean };
 
 export const themes = () => ({
   light: t("Hell", "Light"),
@@ -230,6 +235,62 @@ const groups: Section[] = [
           "Start a local search of Wikidata, GeoNames and OpenStreetMap on demand. Saved positions stay in place.",
         ],
         keywords: "Fundorte automatisch erkennen suggest locations",
+      },
+    ],
+  },
+  {
+    tab: "Funktionen",
+    title: ["KI-Assistenten", "AI assistants"],
+    note: [
+      "Das Ausschalten gilt sofort. Ausgeblendete Fotos, Dateipfade und der Papierkorb bleiben immer privat.",
+      "Turning access off takes effect immediately. Hidden photos, file paths and the trash always stay private.",
+    ],
+    rows: [
+      {
+        id: "mcp",
+        title: [
+          "Zugriff auf die Sammlung erlauben",
+          "Allow access to the collection",
+        ],
+        hint: [
+          "Ein Assistent wie Claude kann Stufen, Fundorte und verkleinerte Fotos lesen, aber nichts ändern. Was er abfragt, geht an seinen Anbieter.",
+          "An assistant such as Claude can read specimens, localities and reduced-size photos but cannot change anything. Whatever it looks up is sent to its provider.",
+        ],
+        keywords:
+          "MCP Server Model Context Protocol Claude KI AI künstliche Intelligenz Datenschutz privacy",
+      },
+      {
+        id: "mcpAcquisition",
+        available: ({ mcp }) => mcp,
+        title: ["Erwerb und Wert einbeziehen", "Include acquisition and value"],
+        hint: [
+          "Gibt auch Erwerbsart, Quelle, Jahr, Preis und Wert frei.",
+          "Also share acquisition type, source, year, price and value.",
+        ],
+        keywords: "MCP Claude KI AI Datenschutz privacy",
+      },
+      {
+        id: "mcpConfig",
+        available: ({ mcp }) => mcp,
+        title: [
+          "Claude Desktop und andere Programme",
+          "Claude Desktop and other programs",
+        ],
+        hint: [
+          "Öffne in Claude Desktop „Einstellungen → Entwickler → Konfiguration bearbeiten“, füge den Eintrag ein und starte Claude neu. Gibt es „mcpServers“ dort schon, ergänze darin nur „crystal-journey“.",
+          "In Claude Desktop, open Settings → Developer → Edit Config, add this entry and restart Claude. If the file already contains “mcpServers”, add only “crystal-journey” to it.",
+        ],
+        keywords: "MCP KI AI verbinden einrichten connect setup JSON",
+      },
+      {
+        id: "mcpCommand",
+        available: ({ mcp }) => mcp,
+        title: ["Claude Code", "Claude Code"],
+        hint: [
+          "Führe diesen Befehl einmal im Terminal aus.",
+          "Run this command once in your terminal.",
+        ],
+        keywords: "MCP KI AI verbinden einrichten connect setup",
       },
     ],
   },

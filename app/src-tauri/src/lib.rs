@@ -6,6 +6,7 @@ pub mod files;
 pub mod import;
 pub mod index;
 mod locations;
+pub mod mcp;
 pub mod suggestions;
 pub mod trash;
 
@@ -142,6 +143,11 @@ pub enum Request {
     ShowHidden {
         show: bool,
     },
+    /// Freigaben für den KI-Assistenten, siehe `mcp`.
+    AllowMcp {
+        enabled: bool,
+        acquisition: bool,
+    },
     ChoosePhotos,
     ChooseFolder,
     IndexPhotos,
@@ -167,8 +173,19 @@ pub enum Request {
     },
 }
 
+const DATABASE: &str = "Mineralien.sqlite";
 const SHOW_HIDDEN: &str = "AusgeblendeteFotos.anzeigen";
 const ONBOARDING: &str = "Einrichtung.offen";
+
+/// Geräteeinstellungen liegen als leere Dateien neben der Datenbank.
+fn mark(path: &Path, on: bool) -> Result<()> {
+    if on {
+        fs::write(path, [])?;
+    } else if path.try_exists()? {
+        fs::remove_file(path)?;
+    }
+    Ok(())
+}
 
 fn choose_workbook(name: &str, lang: Language) -> Option<PathBuf> {
     let path = rfd::FileDialog::new()
@@ -188,7 +205,7 @@ fn choose_workbook(name: &str, lang: Language) -> Option<PathBuf> {
 impl Store {
     pub fn new(folder: PathBuf) -> Result<Self> {
         std::fs::create_dir_all(&folder)?;
-        let path = folder.join("Mineralien.sqlite");
+        let path = folder.join(DATABASE);
         // Auch eine leere Datenbank aus einer früheren Version gilt als eingerichtet.
         if !path.try_exists()? {
             fs::write(folder.join(ONBOARDING), [])?;
@@ -207,12 +224,7 @@ impl Store {
         })
     }
     pub fn photo_path(&self, id: i64) -> Result<PathBuf> {
-        let path: String =
-            self.db
-                .query_row("SELECT path FROM visible_photo WHERE id=?", [id], |r| {
-                    r.get(0)
-                })?;
-        Ok(path.into())
+        catalog::photo_path(&self.db, id)
     }
     /// Übernimmt die native Dateiauswahl. Der Webview erhält nur die Zusammenfassung.
     pub fn select_table(&mut self, path: &Path) -> Result<Value> {
@@ -278,6 +290,11 @@ impl Store {
                     json!(meta["count"] == 0 && meta["trashed"] == 0 && pending.is_file());
                 meta["folder"] = json!(fs::read_to_string(&setting).ok());
                 meta["unassigned"] = json!(self.unassigned.len());
+                meta["mcp"] = json!({
+                    "enabled": self.folder.join(mcp::ENABLED).is_file(),
+                    "acquisition": self.folder.join(mcp::ACQUISITION).is_file(),
+                    "command": mcp::command(),
+                });
                 meta
             }
             Find { filter } => json!(catalog::find(db, filter)?),
@@ -378,13 +395,16 @@ impl Store {
                 Value::Null
             }
             ShowHidden { show } => {
-                let setting = self.folder.join(SHOW_HIDDEN);
-                if show {
-                    fs::write(setting, [])?;
-                } else if setting.try_exists()? {
-                    fs::remove_file(setting)?;
-                }
+                mark(&self.folder.join(SHOW_HIDDEN), show)?;
                 db.execute("UPDATE photo_preferences SET show_hidden=?", [show])?;
+                Value::Null
+            }
+            AllowMcp {
+                enabled,
+                acquisition,
+            } => {
+                mark(&self.folder.join(mcp::ENABLED), enabled)?;
+                mark(&self.folder.join(mcp::ACQUISITION), acquisition)?;
                 Value::Null
             }
             ChoosePhotos => {

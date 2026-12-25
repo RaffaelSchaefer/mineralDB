@@ -1,10 +1,12 @@
 use anyhow::{bail, ensure, Result};
-use rusqlite::{functions::FunctionFlags, params, Connection, OptionalExtension, Transaction};
+use rusqlite::{
+    functions::FunctionFlags, params, Connection, OpenFlags, OptionalExtension, Transaction,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
     collections::{BTreeMap, HashMap},
-    path::Path,
+    path::{Path, PathBuf},
     sync::LazyLock,
 };
 
@@ -13,6 +15,34 @@ pub(crate) const SCHEMA_VERSION: i64 = 6;
 pub fn open(path: &Path) -> Result<Connection> {
     let db = Connection::open(path)?;
     db.execute_batch("PRAGMA foreign_keys=ON; PRAGMA trusted_schema=OFF;")?;
+    if db.query_row("PRAGMA user_version", [], |row| row.get::<_, i64>(0))? == 0 {
+        let tx = db.unchecked_transaction()?;
+        tx.execute_batch(include_str!("schema.sql"))?;
+        tx.commit()?;
+    }
+    migrate(&db)?;
+    prepare(&db)?;
+    Ok(db)
+}
+
+/// Für Abfragen neben der laufenden App. Legt keine Datenbank an, ändert kein Schema und leert
+/// keinen Papierkorb. Ausgeblendete Fotos bleiben hier immer unsichtbar.
+pub fn open_read_only(path: &Path) -> Result<Connection> {
+    let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let version: i64 = db.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+    ensure!(
+        version == SCHEMA_VERSION,
+        "Datenbankversion {version} statt {SCHEMA_VERSION}."
+    );
+    db.execute_batch("PRAGMA trusted_schema=OFF;")?;
+    prepare(&db)?;
+    // Erst nach den temporären Ansichten, sonst scheitern auch sie.
+    db.execute_batch("PRAGMA query_only=ON;")?;
+    Ok(db)
+}
+
+/// Funktionen und Ansichten für alle Abfragen. Sie gehören zur Verbindung, nicht zur Datei.
+fn prepare(db: &Connection) -> Result<()> {
     // SQLite lower() kennt nur ASCII. Auch Feldfilter sollen z. B. „HÄMATIT“ finden.
     db.create_scalar_function(
         "lower_unicode",
@@ -20,20 +50,14 @@ pub fn open(path: &Path) -> Result<Connection> {
         FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
         |ctx| Ok(ctx.get_raw(0).as_str()?.to_lowercase()),
     )?;
-    if db.query_row("PRAGMA user_version", [], |row| row.get::<_, i64>(0))? == 0 {
-        let tx = db.unchecked_transaction()?;
-        tx.execute_batch(include_str!("schema.sql"))?;
-        tx.commit()?;
-    }
-    migrate(&db)?;
-    crate::countries::register(&db)?;
+    crate::countries::register(db)?;
     db.execute_batch(
         "CREATE TEMP TABLE photo_preferences(show_hidden INTEGER NOT NULL);
          INSERT INTO photo_preferences VALUES(0);
          CREATE TEMP VIEW visible_photo AS SELECT * FROM active_photo
          WHERE hidden=0 OR (SELECT show_hidden FROM photo_preferences);",
     )?;
-    Ok(db)
+    Ok(())
 }
 
 /// Bestehende Sammlungen und wiederhergestellte Sicherungen durchlaufen dieselben Schritte.
@@ -346,6 +370,13 @@ pub struct Filter {
     pub photos: bool,
     pub sort: String,
     pub desc: bool,
+    /// Teil des Fundortnamens.
+    #[serde(skip)]
+    pub place_name: String,
+    /// Wörter aus `q` dürfen nicht nur im Erwerb vorkommen, sonst verriete ihn der Treffer.
+    /// `q` kennt keine Ausschlüsse. Ausgeschlossener Text aus `rules` bliebe ungeprüft.
+    #[serde(skip)]
+    pub hide_acquisition: bool,
 }
 
 /// Pro Feld und Wert entscheidet das letzte Vorzeichen. Bei „enthält“
@@ -472,6 +503,10 @@ pub fn find(db: &Connection, f: Filter) -> Result<Vec<i64>> {
     if !exclude.is_empty() {
         clauses.push(text_clause(&exclude, TextMatch::None, &mut args)?);
     }
+    if !f.place_name.is_empty() {
+        clauses.push("instr(lower_unicode(coalesce(p.name,'')), ?) > 0".into());
+        args.push(f.place_name.to_lowercase());
+    }
     // Die Suche steht vorn, damit SQLite den Index nur einmal befragt.
     let from = if !words.is_empty() || exclude.iter().any(|w| w.chars().count() < 3) {
         "search CROSS JOIN active_specimen s ON s.id=search.rowid"
@@ -480,7 +515,12 @@ pub fn find(db: &Connection, f: Filter) -> Result<Vec<i64>> {
     };
     // Nach Relevanz ordnet die Liste nur, solange keine Spalte gewählt ist.
     let ranked = f.sort == "rank" && !words.is_empty();
-    let terms = if ranked { "terms" } else { "''" };
+    let hide_acquisition = f.hide_acquisition && !words.is_empty();
+    let terms = if ranked || hide_acquisition {
+        "terms"
+    } else {
+        "''"
+    };
     for ((field, exclude), values) in groups {
         // Fehlende Zuordnungen bleiben bei Ausschlüssen erhalten, außer wenn
         // ausdrücklich der leere Wert ("Ohne Angabe") ausgeschlossen wird.
@@ -563,6 +603,13 @@ pub fn find(db: &Connection, f: Filter) -> Result<Vec<i64>> {
             ))
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
+    if hide_acquisition {
+        hits.retain_mut(|(_, terms, _)| {
+            // Der Erwerb steht im Suchtext zuletzt.
+            terms.truncate(terms.rfind(SEPARATOR).unwrap_or(0));
+            words.iter().all(|word| terms.contains(word.as_str()))
+        });
+    }
     if ranked {
         // Stabil: Gleich gute Treffer bleiben in der Reihenfolge des Katalogs.
         hits.sort_by_cached_key(|(_, terms, starred)| {
@@ -608,6 +655,13 @@ pub fn detail(db: &Connection, id: i64) -> Result<Value> {
         .collect::<rusqlite::Result<Vec<_>>>()?;
     data["photos"] = json!(photos);
     Ok(data)
+}
+
+pub fn photo_path(db: &Connection, id: i64) -> Result<PathBuf> {
+    let path: String = db.query_row("SELECT path FROM visible_photo WHERE id=?", [id], |r| {
+        r.get(0)
+    })?;
+    Ok(path.into())
 }
 
 pub fn meta(db: &Connection) -> Result<Value> {

@@ -17,6 +17,8 @@ export interface Place {
 export interface Meta {
   undoLocations: number;
   showHidden: boolean;
+  /** Freigaben für KI-Assistenten und der Programmpfad für deren Einrichtung. */
+  mcp: { enabled: boolean; acquisition: boolean; command: string };
   count: number;
   onboarding: boolean;
   trashed: number;

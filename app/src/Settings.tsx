@@ -15,6 +15,7 @@ import {
   ArrowImport20Regular,
   ArrowSync20Regular,
   BookOpen20Regular,
+  Copy20Regular,
   Database20Regular,
   FolderOpen20Regular,
   History20Regular,
@@ -58,6 +59,18 @@ const featureIcons: Partial<Record<Setting["id"], typeof Map20Regular>> = {
   excelEnabled: ArrowExportLtr20Regular,
 };
 
+// Der Assistent startet das Programm selbst und spricht über stdin und stdout mit ihm.
+const mcpSetup = {
+  mcpConfig: (command: string) =>
+    JSON.stringify(
+      { mcpServers: { "crystal-journey": { command, args: ["--mcp"] } } },
+      null,
+      2,
+    ),
+  mcpCommand: (command: string) =>
+    `claude mcp add --scope user crystal-journey -- "${command}" --mcp`,
+};
+
 type Props = {
   view?: SettingsView;
   setView: (view: SettingsView) => void;
@@ -86,15 +99,42 @@ export default function Settings({
   const [confirm, set] = useState(false);
   const [pending, setPending] = useState<string>();
   const busy = !!pending;
-  async function showHidden(show: boolean) {
-    setPending("showHidden");
+  // Diese Schalter liest auch das Programm selbst. Sie stehen nicht in den Prefs.
+  const device = {
+    showHidden: meta.showHidden,
+    mcp: meta.mcp.enabled,
+    mcpAcquisition: meta.mcp.acquisition,
+  };
+  async function setDevice(id: keyof typeof device, on: boolean) {
+    setPending(id);
     try {
-      await request("showHidden", { show });
+      if (id === "showHidden") await request(id, { show: on });
+      else {
+        const next = { ...device, [id]: on };
+        await request("allowMcp", {
+          enabled: next.mcp,
+          acquisition: next.mcpAcquisition,
+        });
+      }
       refresh(false);
     } catch (e) {
       notify(String(e), true);
     } finally {
       setPending(undefined);
+    }
+  }
+  async function copy(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      notify(t("In die Zwischenablage kopiert.", "Copied to the clipboard."));
+    } catch {
+      notify(
+        t(
+          "Kopieren nicht möglich. Markiere den Text und kopiere ihn von Hand.",
+          "Could not copy. Select the text and copy it manually.",
+        ),
+        true,
+      );
     }
   }
   async function run(
@@ -143,6 +183,7 @@ export default function Settings({
     count: meta.count,
     unassigned: meta.unassigned,
     mapEnabled: prefs.mapEnabled,
+    mcp: meta.mcp.enabled,
   });
   const resultCount = groups.reduce((n, group) => n + group.rows.length, 0);
 
@@ -311,20 +352,39 @@ export default function Settings({
             {t("ODS importieren", "Import ODS")}
           </Button>
         );
+      case "mcpConfig":
+      case "mcpCommand":
+        return (
+          <Button
+            icon={<Copy20Regular />}
+            onClick={() => copy(mcpSetup[id](meta.mcp.command))}
+          >
+            {id === "mcpConfig"
+              ? t("Eintrag kopieren", "Copy entry")
+              : t("Befehl kopieren", "Copy command")}
+          </Button>
+        );
       case "licenses":
         return null;
+      case "showHidden":
+      case "mcp":
+      case "mcpAcquisition":
+        return (
+          <Switch
+            id={"pref-" + id}
+            aria-describedby={"hint-" + id}
+            checked={device[id]}
+            disabled={busy}
+            onChange={(_, d) => setDevice(id, d.checked)}
+          />
+        );
       default:
         return (
           <Switch
             id={"pref-" + id}
             aria-describedby={"hint-" + id}
-            checked={id === "showHidden" ? meta.showHidden : prefs[id]}
-            disabled={id === "showHidden" && busy}
-            onChange={(_, d) =>
-              id === "showHidden"
-                ? showHidden(d.checked)
-                : setPrefs({ ...prefs, [id]: d.checked })
-            }
+            checked={prefs[id]}
+            onChange={(_, d) => setPrefs({ ...prefs, [id]: d.checked })}
           />
         );
     }
@@ -341,7 +401,7 @@ export default function Settings({
       );
     const Icon = featureIcons[id];
     const hasLabel =
-      id === "showHidden" || (id !== "theme" && id !== "size" && id in prefs);
+      id in device || (id !== "theme" && id !== "size" && id in prefs);
     return (
       <div className="settingRow" key={id}>
         <div className="settingInfo">
@@ -373,6 +433,11 @@ export default function Settings({
               )}
             </p>
 
+            {(id === "mcpConfig" || id === "mcpCommand") && (
+              <pre className="settingCode">
+                {mcpSetup[id](meta.mcp.command)}
+              </pre>
+            )}
             {id === "showHidden" && (
               <p>
                 {number(meta.photos)}{" "}

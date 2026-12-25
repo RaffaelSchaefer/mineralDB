@@ -29,6 +29,11 @@ tempfile = "3"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 tauri-plugin-updater = "2"
 tauri-plugin-opener = "2"
+# MCP-Server (`--mcp`). tokio, base64 und dirs stehen über Tauri bereits in Cargo.lock.
+rmcp = { version = "3", default-features = false, features = ["macros", "server", "transport-io"] }
+tokio = { version = "1", features = ["rt"] }
+base64 = "0.23"
+dirs = "7"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # PDFKit druckt die erzeugten PDF-Seiten direkt über den macOS-Druckdialog.

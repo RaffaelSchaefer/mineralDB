@@ -726,6 +726,7 @@ function App() {
   const theme = {
     ...(dark ? webDarkTheme : webLightTheme),
     fontFamilyBase: '"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif',
+    fontFamilyMonospace: "Consolas,ui-monospace,monospace",
     fontSizeBase300: ["13px", "14px", "17px"][prefs.size],
     lineHeightBase300: ["18px", "20px", "23px"][prefs.size],
   };

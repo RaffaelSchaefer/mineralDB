@@ -110,6 +110,21 @@
   max-width: none;
   margin-top: 8px;
 }
+.settingCode {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--borderRadiusMedium);
+  background: var(--panel);
+  font-family: var(--fontFamilyMonospace);
+  font-size: var(--fontSizeBase200);
+  line-height: var(--lineHeightBase300);
+  white-space: pre-wrap;
+}
+.settingInfo:has(.settingCode),
+.settingInfo > :has(.settingCode) {
+  flex: 1;
+}
 .settingRow > .fui-Button,
 .settingRow > .fui-Switch {
   flex-shrink: 0;

@@ -114,6 +114,26 @@ Wähle einen Fundort rechts in der Liste oder über einen Kreis. Klicke dann auf
 
 OpenFreeMap liefert beim Öffnen online die Grundkarte. Daraus kann der Anbieter den angezeigten Kartenausschnitt ableiten. Die App sendet keine Sammlungszeilen, Fotos oder Ortsnamen an einen Geocoding-Dienst. Die manuelle Eingabe bleibt ohne Netz verfügbar.
 
+## KI-Assistenten
+
+Ein KI-Assistent wie Claude kann deine Sammlung auf Wunsch durchsuchen und Fragen dazu beantworten, etwa „Welche Fluorite aus dem Schwarzwald habe ich?“. Die App bringt dafür einen lokalen Server für das [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) mit. Er liest nur und kann nichts ändern.
+
+1. Schalte unter **Einstellungen → Funktionen → KI-Assistenten** den **Zugriff auf die Sammlung** ein. Er ist anfangs ausgeschaltet.
+2. Verbinde den Assistenten.
+   - **Claude Desktop:** Klicke auf **Eintrag kopieren**. Öffne in Claude **Einstellungen → Entwickler → Konfiguration bearbeiten**, füge den Eintrag in die Datei ein und starte Claude neu. Enthält die Datei schon `mcpServers`, ergänze darin nur `crystal-journey`.
+   - **Claude Code:** Klicke auf **Befehl kopieren** und führe ihn einmal im Terminal aus.
+   - **Andere Programme** mit MCP-Unterstützung brauchen denselben Programmpfad und das Argument `--mcp`.
+3. Stelle dem Assistenten eine Frage zu deiner Sammlung. Crystal journey muss dafür nicht geöffnet sein.
+
+**Datenschutz.** Was der Assistent abfragt, geht an seinen Anbieter, bei Claude an Anthropic. Er kann Nummer, Mineral, Paragenese, Ausprägung, Fundort samt Koordinaten und Atlas-Link, die Dateinamen der Fotos und Fotovorschauen mit höchstens 480 Pixeln lesen. Erwerbsart, Quelle, Jahr, Preis und Wert erhält er erst mit **Erwerb und Wert einbeziehen**. Ausgeblendete Fotos, Dateipfade, der Papierkorb und die Originalzeilen des Imports bleiben immer privat. Freitexte liest er so, wie du sie eingetragen hast. Steht in der Ausprägung ein früherer Besitzer („ex. Coll. …“), erfährt er auch diesen Namen. Das Ausschalten gilt sofort. Bereits abgefragte Angaben kann die App nicht zurückholen.
+
+- Starte den Assistenten nach einem Update von Crystal journey neu, damit er die neue Version verwendet.
+- Der Eintrag enthält den Speicherort der App. Ziehe sie auf dem Mac deshalb zuerst nach „Programme“ und öffne sie dort. Wenn du die App oder das AppImage später verschiebst, kopiere den Eintrag erneut.
+- macOS kann beim ersten Foto fragen, ob der Assistent auf den Fotoordner zugreifen darf. Ohne diese Erlaubnis sieht er keine Fotos.
+- Hast du unter Linux `XDG_DATA_HOME` selbst gesetzt, ergänze die Variable im Eintrag unter `env`. Viele Programme geben sie sonst nicht weiter, und der Zugriff gilt als ausgeschaltet.
+
+Der Assistent startet dasselbe Programm mit `--mcp` und spricht über stdin und stdout mit ihm ([`mcp.rs`](app/src-tauri/src/mcp.rs)). Die Datenbank wird dabei nur lesend geöffnet. Die beiden Freigaben liegen als leere Dateien `KI-Zugriff.erlaubt` und `KI-Erwerb.erlaubt` neben der Datenbank und gehören nicht zur Sicherung.
+
 ## Lokale Daten
 
 | System | Datenbank |
@@ -197,7 +217,7 @@ git tag "$tag"
 git push origin "$tag"
 ```
 
-Der Lauf bricht ab, wenn der Tag nicht zur Version passt. Er baut den Windows-Installer, die macOS-App und das Linux-AppImage. Unter Ubuntu 22.04 startet er das AppImage auf einem virtuellen Desktop und prüft, ob Fenster und Datenbank erscheinen. Der Lauf signiert die Update-Pakete und hängt sie samt `latest.json` ([`updater-manifest.mjs`](app/scripts/updater-manifest.mjs)) an das Release. Ein Bindestrich im Tag (`v0.3.0-beta.1`) macht daraus eine Vorabversion. Die erreicht keine installierte App, denn die liest `releases/latest/download/latest.json` (`plugins.updater.endpoints`).
+Der Lauf bricht ab, wenn der Tag nicht zur Version passt. Er baut den Windows-Installer, die macOS-App und das Linux-AppImage. Unter Ubuntu 22.04 startet er das AppImage auf einem virtuellen Desktop und prüft, ob Fenster und Datenbank erscheinen. Auf allen drei Systemen stellt [`test-mcp.mjs`](app/scripts/test-mcp.mjs) dem fertigen Programm Anfragen wie ein KI-Assistent. Der Lauf signiert die Update-Pakete und hängt sie samt `latest.json` ([`updater-manifest.mjs`](app/scripts/updater-manifest.mjs)) an das Release. Ein Bindestrich im Tag (`v0.3.0-beta.1`) macht daraus eine Vorabversion. Die erreicht keine installierte App, denn die liest `releases/latest/download/latest.json` (`plugins.updater.endpoints`).
 
 Das Update übernimmt `tauri-plugin-updater` in Rust (`check_update` und `install_update` in [`main.rs`](app/src-tauri/src/main.rs)). Es prüft jedes Paket gegen `plugins.updater.pubkey`. Der private Schlüssel liegt in `~/.tauri/mineraldb.key`, das Passwort daneben in `mineraldb.key.password`, beides außerdem in den Repository-Secrets `TAURI_SIGNING_PRIVATE_KEY` und `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. **Den Schlüssel sicher aufheben: Geht er verloren, kann keine installierte App mehr aktualisiert werden.** Die Update-Pakete schaltet erst `--config src-tauri/tauri.updater.conf.json` ein, ein lokales `npm run tauri build` braucht den Schlüssel deshalb nicht.
 
