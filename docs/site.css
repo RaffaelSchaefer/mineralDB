@@ -239,8 +239,10 @@ h1 {
 .view label { padding-block: .81em; font-size: clamp(1.03rem, 1.38vw, 1.45rem) }
 .view label svg { width: 1em; height: 1em }
 .view p, .view figure { display: none }
-.view p { margin: -.15em 0 1.4em; font-size: clamp(.97rem, 1.06vw, 1.1rem) }
-.view input:checked + label, .view label:hover, summary:hover, details[open] summary { color: var(--blue) }
+.view input:focus-visible + label { margin-inline: -10px; padding-inline: 10px; outline-offset: -4px; border-radius: 8px }
+.view p { margin: 0 0 1.4em; font-size: clamp(.97rem, 1.06vw, 1.1rem) }
+.view input:checked + label, summary:hover, details[open] summary { color: var(--blue) }
+.view input:not(:checked) + label:hover { color: var(--text) }
 .view input:checked ~ p, .view input:checked ~ figure { display: block }
 .view figure {
   position: absolute;

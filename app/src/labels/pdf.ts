@@ -1,11 +1,13 @@
 import { t } from "../i18n.ts";
 import fontkit from "@pdf-lib/fontkit";
 import {
+  clip,
   concatTransformationMatrix,
   degrees,
   drawImage,
   drawSvgPath,
   drawText,
+  endPath,
   fill,
   PDFDocument,
   PDFName,
@@ -17,9 +19,10 @@ import {
   setFillingColor,
   type PDFFont,
   type PDFImage,
+  type PDFRef,
 } from "pdf-lib";
-import { cutMarks } from "./cuts.ts";
-import type { Face, Mark, Template } from "./design";
+import { cutMarks, rulerMarks } from "./cuts.ts";
+import type { Box, Face, Mark, Template } from "./design";
 import type { SheetLayout, Slot } from "./sheet";
 
 const pt = 72 / 25.4;
@@ -31,7 +34,7 @@ function color(hex: string) {
 }
 
 export async function makePdf(
-  { design, sheet, marks }: Template,
+  { design, sheet, marks, ruler }: Template,
   layout: SheetLayout,
   draw: (index: number, slot: Slot) => Mark[],
   fontData: Record<Face, Uint8Array>,
@@ -50,7 +53,8 @@ export async function makePdf(
   doc.catalog.getOrCreateViewerPreferences().setPrintScaling(PrintScaling.None);
   const fonts = new Map<Face, PDFFont>();
   const paper = setFillingColor(color(design.paper));
-  let logo: PDFImage | undefined;
+  const images = new Map<string, PDFImage>();
+  const opacities = new Map<number, PDFRef>();
   let lastYield = performance.now();
 
   for (let i = 0; i < layout.pages; i++) {
@@ -64,24 +68,70 @@ export async function makePdf(
       content = "";
     }
 
+    // Bildrahmen in mm mit Ursprung links unten, auch im gedrehten Etikett.
+    async function paintImage(
+      layer: "Logo" | "Background",
+      source: string,
+      { x, y, w, h }: Box,
+      opacity = 1,
+      cover = false,
+    ) {
+      if (opacity === 0) return;
+      let image = images.get(source);
+      if (!image) {
+        image = await doc.embedPng(source);
+        images.set(source, image);
+      }
+      const name = PDFName.of(layer);
+      page.node.setXObject(name, image.ref);
+      let graphicsState: PDFName | undefined;
+      if (opacity < 1) {
+        let state = opacities.get(opacity);
+        if (!state) {
+          state = doc.context.register(
+            doc.context.obj({ Type: "ExtGState", ca: opacity }),
+          );
+          opacities.set(opacity, state);
+        }
+        graphicsState = PDFName.of(layer + "Opacity");
+        page.node.setExtGState(graphicsState, state);
+      }
+      const { width, height } = cover
+        ? image.scale(Math.max(w / image.width, h / image.height))
+        : image.scaleToFit(w, h);
+      if (cover) {
+        content +=
+          [
+            pushGraphicsState(),
+            rectangle(x * pt, y * pt, w * pt, h * pt),
+            clip(),
+            endPath(),
+          ].join("\n") + "\n";
+      }
+      content +=
+        drawImage(name, {
+          ...upright,
+          graphicsState,
+          x: (x + (w - width) / 2) * pt,
+          y: (y + (h - height) / 2) * pt,
+          width: width * pt,
+          height: height * pt,
+        }).join("\n") + "\n";
+      if (cover) content += popGraphicsState() + "\n";
+    }
+
     // Der PDF-Ursprung liegt links unten. SVG-Pfade kehrt pdf-lib selbst um.
     async function paint(items: Mark[], left: number, top: number) {
       for (const mark of items) {
         if (mark.kind === "logo") {
           if (!design.logo) continue;
-          logo ??= await doc.embedPng(design.logo);
-          const name = PDFName.of("Logo");
-          page.node.setXObject(name, logo.ref);
           const { x, y, w, h } = mark.box;
-          const { width, height } = logo.scaleToFit(w, h);
-          content +=
-            drawImage(name, {
-              ...upright,
-              x: (left + x + (w - width) / 2) * pt,
-              y: (top - y - (h + height) / 2) * pt,
-              width: width * pt,
-              height: height * pt,
-            }).join("\n") + "\n";
+          await paintImage(
+            "Logo",
+            design.logo,
+            { x: left + x, y: top - y - h, w, h },
+            design.logoOpacity,
+          );
           continue;
         }
         const x = (left + mark.x) * pt;
@@ -140,13 +190,22 @@ export async function makePdf(
         content += [pushGraphicsState(), turn].join("\n") + "\n";
         left = top = 0;
       }
-      const background = rectangle(
+      const paperRect = rectangle(
         left * pt,
         (top - height) * pt,
         width * pt,
         height * pt,
       );
-      content += [paper, background, fill()].join("\n") + "\n";
+      content += [paper, paperRect, fill()].join("\n") + "\n";
+      if (design.background) {
+        await paintImage(
+          "Background",
+          design.background.image,
+          { x: left, y: top - height, w: width, h: height },
+          design.background.opacity,
+          design.background.fit === "cover",
+        );
+      }
       await paint(draw(slot.index, slot), left, top);
       if (slot.rotated) content += popGraphicsState() + "\n";
       if (content.length > 512_000) flush();
@@ -156,6 +215,7 @@ export async function makePdf(
       }
     }
     if (marks) await paint(cutMarks(sheet, layout, i), 0, layout.height);
+    if (ruler) await paint(rulerMarks(sheet, layout), 0, layout.height);
     if (content) flush();
     progress(i + 1);
   }

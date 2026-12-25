@@ -59,7 +59,23 @@ export interface Row extends Omit<Fields, "price"> {
   favorite: boolean;
   hidden: boolean;
 }
+export type LabelRow = Pick<
+  Row,
+  | "id"
+  | "code"
+  | "mineral"
+  | "place"
+  | "country"
+  | "form"
+  | "companions"
+  | "year"
+> & { provenance: string };
+export type SpecimenLabel = {
+  size: { width: number; height: number } | null;
+  provenance: string;
+};
 export interface Detail {
+  label: SpecimenLabel | null;
   id: number;
   reference: boolean;
   fields: Fields;

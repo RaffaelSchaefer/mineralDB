@@ -1,33 +1,53 @@
 import { t } from "../i18n.ts";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Button, Spinner } from "@fluentui/react-components";
 import {
-  DocumentPdf20Regular,
-  Print20Regular,
-  Edit20Regular,
-  Settings20Regular,
   Dismiss16Regular,
   ZoomIn20Regular,
   TableSimple20Regular,
+  Settings20Regular,
+  List20Regular,
+  LeafOne20Regular,
+  Warning20Regular,
+  ErrorCircle20Regular,
+  ChevronRight20Regular,
 } from "@fluentui/react-icons";
-import { number, useQuery, type Row } from "../api";
-import type { LabelJob } from "../navigation";
+import { number, request, useQuery, type LabelRow } from "../api";
 import { Confirm } from "../shared";
-import { Artwork, PrintPreview } from "./Artwork";
-import { BoxSize, Numeric, PaperControls, mm } from "./Controls";
+import { LabelProof, PrintPreview, SheetLocator } from "./Artwork";
+import { mm } from "./Controls";
 import { drawLabel } from "./design";
 import type { Metrics } from "./fonts";
-import { output, labelLayouts, specimen } from "./output";
-import { planSheet, type Packing } from "./packing";
-import { boxSizes, type SheetLayout } from "./sheet";
+import { inspectLabel, labelLayouts } from "./preflight";
+import { specimen } from "./specimen";
+import { PrintActions } from "./PrintActions";
+import { PrintOptions } from "./PrintOptions";
+import { SpecimenPicker } from "./SpecimenPicker";
+import { planSheet } from "./packing";
+import { type SheetLayout } from "./sheet";
 import { SizeList } from "./SizeList";
-import { designKey, designName, type Draft } from "./templates";
-import { Pager, Modal, TinyText } from "./UI";
-
-import { orderSheet, restoreSizes, type Size, type Order } from "./order";
+import { designKey, type Draft } from "./templates";
+import { Pager, pagesText } from "./UI";
+import {
+  orderSheet,
+  printPreferences,
+  savePreferences,
+  validSettings,
+  restoreSizes,
+  type Size,
+  type PrintSettings,
+  type Order,
+  type Job,
+} from "./order";
 
 type Props = {
-  job: LabelJob;
+  navigation: ReactNode;
+  collection: () => void;
+  openSpecimen: (id: number) => void;
+  job: Job;
+  initialId: number | null;
+  changeJob: (job: Job) => void;
+  warn: (message: string) => void;
   draft: Draft;
   designs: Draft[];
   select: (key: string) => void;
@@ -36,13 +56,10 @@ type Props = {
   order?: Order;
   metrics: Metrics;
 };
-const pagesText = (n: number) =>
-  number(n) + (n === 1 ? t(" Blatt", " sheet") : t(" Blätter", " sheets"));
-
 // Eine Stufe kann durch Kopien auf mehreren Seiten liegen. Beim Umblättern
 // die gewählte Seite behalten, sonst zur ersten passenden Seite springen.
 function locate(layout: SheetLayout, active: number, page: number) {
-  const slots = layout.page(page);
+  const slots = page < layout.pages ? layout.page(page) : [];
   if (slots.length && slots[0].index <= active && slots.at(-1)!.index >= active)
     return page;
   let left = 0,
@@ -56,7 +73,13 @@ function locate(layout: SheetLayout, active: number, page: number) {
 }
 
 export default function PrintSetup({
-  job: { ids, selected },
+  navigation,
+  collection,
+  openSpecimen,
+  job,
+  initialId,
+  changeJob,
+  warn,
   order,
   keep,
   draft,
@@ -65,59 +88,98 @@ export default function PrintSetup({
   edit,
   metrics,
 }: Props) {
-  const modes = {
-    cut: t("Gerade Schnitte", "Straight cuts"),
-    paper: t("Papier sparen", "Save paper"),
-    manual: t("Vorgestanzter Bogen", "Pre-cut sheet"),
-  } as const;
-  const [sheet, setSheet] = useState(order?.sheet ?? orderSheet);
-  const [marks, setMarks] = useState(order?.marks ?? draft.marks);
-  const [mode, setMode] = useState<Packing>(order?.mode ?? "cut");
-  const [sizes, setSizes] = useState(() => restoreSizes(ids, order));
+  const { ids } = job;
+  const [prefs] = useState(printPreferences);
+  const [printSettings, setPrintSettings] = useState<PrintSettings>(() => {
+    const initial = order ?? prefs.last;
+    return {
+      sheet: initial.sheet,
+      marks: initial.marks,
+      ruler: initial.ruler,
+      mode: initial.mode,
+    };
+  });
+  const { sheet, mode, marks, ruler } = printSettings;
+  const [profiles, setProfiles] = useState(prefs.profiles);
+  const [savedSizes, saveSizes] = useState(prefs.sizes);
+  const [uniform, setUniform] = useState(false);
+  const saved = useMemo(() => restoreSizes(ids, job), [ids, job]);
+  const sizes = useMemo(
+    () => (mode === "manual" && uniform ? new Map<number, Size>() : saved),
+    [mode, uniform, saved],
+  );
+  const [writing, setWriting] = useState(false);
+  const [remove, askRemove] = useState<number[]>();
   const [active, focus] = useState(() =>
-    order ? Math.max(0, ids.indexOf(order.activeId)) : 0,
+    Math.max(0, ids.indexOf(initialId ?? order?.activeId ?? ids[0])),
   );
   const [page, setPage] = useState(0);
-  const [zoom, setZoom] = useState(false);
-  const [custom, setCustom] = useState(
-    !boxSizes.some(([w, h]) => sheet.width === w && sheet.height === h),
+  const [zoom, setZoom] = useState(
+    !!order?.single && initialId === order.activeId,
   );
-  const [settings, showSettings] = useState(order?.mode === "manual");
+  const [adding, add] = useState(false);
+  const [options, showOptions] = useState(false);
+  const [settings, openPaper] = useState(false);
+  function showSettings(open: boolean) {
+    showOptions(true);
+    openPaper(open);
+  }
+  function apply({
+    sheet: paper,
+    marks: cuts,
+    ruler: scale,
+    mode: next,
+  }: PrintSettings) {
+    setPrintSettings({ sheet: paper, marks: cuts, ruler: scale, mode: next });
+    if (next === "manual") showSettings(true);
+    setPage(0);
+    setUniform(false);
+    setZoom(false);
+  }
   const [clear, askClear] = useState(false);
   const [reset, askReset] = useState(false);
-  const [confirm, askPrint] = useState(false);
   const [notice, setNotice] = useState<{ error: boolean; message: string }>();
-  const [progress, setProgress] = useState("");
-  const abort = useRef<AbortController | null>(null);
+  const pending = useRef(false);
+  function report(message: string, error = false) {
+    setNotice(message ? { message, error } : undefined);
+  }
   const manual = mode === "manual";
   const template = useMemo(
-    () => ({ sheet, design: draft.design, marks }),
-    [sheet, draft, marks],
+    () => ({ sheet, design: draft.design, marks, ruler }),
+    [sheet, draft, marks, ruler],
   );
   const plans = useMemo(
     () => ({
-      cut: planSheet(sheet, ids.length, "cut", sizes),
-      paper: planSheet(sheet, ids.length, "paper", sizes),
+      cut: planSheet(sheet, ids.length, "cut", saved),
+      paper: planSheet(sheet, ids.length, "paper", saved),
       manual: planSheet(sheet, ids.length, "manual", sizes),
     }),
-    [ids, sheet, sizes],
+    [ids, sheet, sizes, saved],
   );
   const layout = plans[mode];
-  const byId = useMemo(
-    () => new Map(Array.from(sizes, ([i, size]) => [ids[i], size])),
-    [ids, sizes],
-  );
+  const lastValid = useRef(prefs.last);
+  useEffect(() => {
+    if (validSettings(printSettings)) lastValid.current = printSettings;
+    try {
+      savePreferences({ last: lastValid.current, profiles, sizes: savedSizes });
+    } catch {
+      warn(
+        t(
+          "Druckeinstellungen konnten auf diesem Gerät nicht gespeichert werden.",
+          "Could not save print settings on this device.",
+        ),
+      );
+    }
+  }, [printSettings, profiles, savedSizes, warn]);
   useEffect(() => {
     if (layout.error === null)
       keep({
-        sheet,
-        mode,
-        marks,
+        ...printSettings,
         design: designKey(draft),
         activeId: ids[active],
-        byId,
+        single: zoom,
       });
-  }, [sheet, mode, marks, draft, active, ids, byId, keep, layout]);
+  }, [printSettings, draft, active, ids, keep, layout, zoom]);
   const savings =
     plans.cut.error === null && plans.paper.error === null
       ? plans.cut.pages - plans.paper.pages
@@ -133,8 +195,8 @@ export default function PrintSetup({
   const first = zoom ? active : (slots[0]?.index ?? 0);
   const last = zoom ? active : (slots.at(-1)?.index ?? 0);
   const visible = ids.slice(first, last + 1);
-  const { data, error } = useQuery<Row[]>(
-    "rows",
+  const { data, error } = useQuery<LabelRow[]>(
+    "labelRows",
     layout.error ? null : { ids: visible },
   );
   const previewError =
@@ -158,77 +220,72 @@ export default function PrintSetup({
       return drawLabel(sized, boxes, specimen(entry), metrics.measure);
     });
   }, [data, template, metrics, sizes, sheet, first, previewError]);
+  const issues = useMemo(() => {
+    return labels
+      .map((label, i) =>
+        inspectLabel(label, job.rows[first + i], metrics, first + i, index),
+      )
+      .filter((issue) => issue !== undefined);
+  }, [labels, job.rows, first, index, metrics]);
+  const issue = issues.find((item) => item.index === active) ?? issues[0];
   const currentSize = sizes.get(active) ?? sheet;
-  const disabled =
-    !!previewError ||
-    !labels.length ||
-    !draft.design.items.some((i) => i.visible);
-  const changeSize = (width: number, height: number) => {
-    setSheet({ ...sheet, width, height, start: 1 });
-    if (sizes.size)
-      setSizes(
-        new Map(
-          [...sizes].filter(
-            ([, size]) => size.width !== width || size.height !== height,
-          ),
-        ),
-      );
-  };
-  function assign(i: number, size: Size) {
-    const next = new Map(sizes);
-    if (size.width === sheet.width && size.height === sheet.height)
-      next.delete(i);
-    else next.set(i, size);
-    setSizes(next);
-    focus(i);
+  function inspect(indexToShow: number) {
+    focus(indexToShow);
+    setZoom(true);
+    showOptions(false);
   }
-  async function exportPdf(action: "save" | "open") {
-    if (layout.error !== null || disabled || abort.current) return;
-    const controller = new AbortController();
-    abort.current = controller;
-    askPrint(false);
-    setNotice(undefined);
-    setProgress(t("Etiketten werden vorbereitet …", "Preparing labels …"));
+  const selectedOwner = previewError
+    ? undefined
+    : data?.[active - first]?.provenance;
+  const uniformPossible =
+    manual &&
+    !uniform &&
+    !!saved.size &&
+    layout.error !== null &&
+    planSheet(sheet, ids.length, "manual").error === null;
+  const disabled = writing || !!previewError || !labels.length;
+  async function changeEntries(
+    entries: number[],
+    size: Size | null | "remove",
+  ) {
+    if (!entries.length || pending.current) return;
+    pending.current = true;
+    setWriting(true);
     try {
-      const result = await output(
-        action,
-        ids,
-        template,
-        layout,
-        metrics,
-        controller.signal,
-        setProgress,
-      );
-      if (result !== "cancelled")
-        setNotice({
-          error: false,
-          message:
-            result === "saved"
-              ? t("PDF gespeichert.", "PDF saved.")
-              : result === "printed"
-                ? t("Druckauftrag übergeben.", "Print job submitted.")
-                : t(
-                    "PDF geöffnet. Wähle im Druckdialog „Tatsächliche Größe“ oder 100 %.",
-                    "PDF opened. Choose “Actual size” or 100% in the print dialog.",
-                  ),
+      const byId = new Map(job.byId);
+      if (size === "remove") {
+        await request("changeLabelQueue", { ids: entries, remove: true });
+        const removed = new Set(entries);
+        const remaining = ids.filter((id) => !removed.has(id));
+        for (const id of entries) byId.delete(id);
+        const position = remaining.indexOf(ids[active]);
+        focus(
+          position >= 0
+            ? position
+            : Math.max(0, Math.min(active, remaining.length - 1)),
+        );
+        changeJob({
+          ids: remaining,
+          byId,
+          rows: job.rows.filter((row) => !removed.has(row.id)),
         });
-    } catch (e) {
-      if (!controller.signal.aborted)
-        setNotice({
-          error: true,
-          message: e instanceof Error ? e.message : String(e),
-        });
+      } else {
+        await request("assignLabelSize", { ids: entries, size });
+        for (const id of entries) {
+          if (size) byId.set(id, size);
+          else byId.delete(id);
+        }
+        changeJob({ ...job, byId });
+      }
+      report("");
+    } catch (reason) {
+      report(String(reason), true);
     } finally {
-      abort.current = null;
-      setProgress("");
+      pending.current = false;
+      setWriting(false);
     }
   }
   const total = ids.length * sheet.copies;
-  const sameGap = Object.is(sheet.gapX, sheet.gapY);
-  const format =
-    sheet.format === "custom"
-      ? t("Eigenes Format", "Custom size")
-      : "DIN " + sheet.format;
   return (
     <>
       {notice && (
@@ -243,221 +300,117 @@ export default function PrintSetup({
           />
         </div>
       )}
-      <div className="labelBody printBody">
-        <aside className="labelPanel scroll">
-          <div className="labelGroup">
-            <div className="designChoice">
-              <label className="labelSize">
-                Design
-                <select
-                  value={designKey(draft)}
-                  onChange={(e) => select(e.target.value)}
-                >
-                  {designs.map((d) => (
-                    <option key={designKey(d)} value={designKey(d)}>
-                      {designName(d)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <Button
-                icon={<Edit20Regular />}
-                appearance="subtle"
-                title={t("Design bearbeiten", "Edit design")}
-                aria-label={t("Design bearbeiten", "Edit design")}
-                disabled={layout.error !== null}
-                onClick={() => edit(active, currentSize)}
-              />
-            </div>
-            <label className="labelSize">
-              {t("Anordnung", "Layout")}
-              <select
-                value={mode}
-                onChange={(e) => {
-                  setMode(e.target.value as Packing);
-                  showSettings(e.target.value === "manual");
-                  setZoom(false);
-                }}
-              >
-                {(["cut", "paper", "manual"] as const).map((key) => {
-                  const plan = plans[key];
-                  return (
-                    <option key={key} value={key}>
-                      {modes[key]}
-                      {plan.error === null && key !== "manual"
-                        ? " · " + pagesText(plan.pages)
-                        : ""}
-                    </option>
-                  );
-                })}
-              </select>
-            </label>
-            <div className="sheetChoice">
-              <span>
-                {format}
-                {layout.error === null
-                  ? " · " +
-                    (layout.width > layout.height
-                      ? t("Querformat", "Landscape")
-                      : t("Hochformat", "Portrait"))
-                  : ""}
-              </span>
-              <Button
-                size="small"
-                appearance="subtle"
-                icon={<Settings20Regular />}
-                aria-expanded={settings}
-                onClick={() => showSettings(!settings)}
-              >
-                {settings
-                  ? t("Schließen", "Close")
-                  : t("Blatt & Druck", "Paper & printing")}
-              </Button>
-            </div>
+      <div className="labelHeading studioHeading">
+        {navigation}
+        <div className="printBar">
+          <PrintActions
+            layout={layout}
+            ids={ids}
+            template={template}
+            metrics={metrics}
+            disabled={disabled}
+            jump={inspect}
+            report={report}
+          />
+        </div>
+      </div>
+      <div className="labelBody printBody" data-options={options || undefined}>
+        <div className="compactOptions">
+          <div className="studioSwitch">
+            <button
+              type="button"
+              className="plain"
+              aria-pressed={!options}
+              onClick={() => showOptions(false)}
+            >
+              <List20Regular />
+              {t("Stufen", "Specimens")}
+            </button>
+            <button
+              type="button"
+              className="plain"
+              aria-pressed={options}
+              onClick={() => showOptions(true)}
+            >
+              <Settings20Regular />
+              {t("Einstellungen", "Settings")}
+            </button>
           </div>
-          {settings && (
-            <PaperControls
-              template={template}
-              manual={manual}
-              change={(patch) => {
-                if (patch.sheet) setSheet(patch.sheet);
-                if (patch.marks !== undefined) setMarks(patch.marks);
-              }}
-            />
-          )}
-          {settings && (
-            <div className="labelGroup">
-              <Button appearance="subtle" onClick={() => askReset(true)}>
-                {t("Druckeinstellungen zurücksetzen", "Reset print settings")}
-              </Button>
-            </div>
-          )}
-          {manual && !settings && (
-            <div className="labelGroup">
-              <h2>
-                {mm(sheet.width)} × {mm(sheet.height)} mm
-              </h2>
-              <p>
-                {t(
-                  "Wähle auf Blatt 1 den ersten freien Platz aus. Für unterschiedliche Größen wechsle zur automatischen Anordnung.",
-                  "Select the first available slot on sheet 1. To use different sizes, switch to an automatic layout.",
-                )}
-              </p>
-            </div>
-          )}
-          {!manual && (
-            <>
-              <div className="labelGroup sizeGroup">
-                <div className="sizeDefaults">
-                  <BoxSize
-                    label={t("Standardgröße", "Default size")}
-                    sheet={sheet}
-                    resize={(w, h) => {
-                      setCustom(false);
-                      changeSize(w, h);
-                    }}
-                    custom={() => setCustom(true)}
-                  />
-                  {sameGap ? (
-                    <Numeric
-                      label={t("Abstand", "Spacing")}
-                      sheet
-                      value={sheet.gapX}
-                      change={(gap) =>
-                        setSheet({ ...sheet, gapX: gap, gapY: gap })
-                      }
-                    />
-                  ) : (
-                    <label className="labelSize">
-                      {t("Abstand", "Spacing")}
-                      <Button onClick={() => showSettings(true)}>
-                        {mm(sheet.gapX)} × {mm(sheet.gapY)} mm
-                      </Button>
-                    </label>
-                  )}
-                </div>
-                {custom && (
-                  <div className="labelPair">
-                    <Numeric
-                      label={t("Breite", "Width")}
-                      sheet
-                      value={sheet.width}
-                      change={(w) => changeSize(w, sheet.height)}
-                    />
-                    <Numeric
-                      label={t("Höhe", "Height")}
-                      sheet
-                      value={sheet.height}
-                      change={(h) => changeSize(sheet.width, h)}
-                    />
-                  </div>
-                )}
-                <div className="tools">
-                  <h2>{t("Größe je Stufe", "Size by specimen")}</h2>
-                  {sizes.size > 0 && (
-                    <Button
-                      size="small"
-                      appearance="subtle"
-                      onClick={() => askClear(true)}
-                    >
-                      {t("Alle zurücksetzen", "Reset all")}
-                    </Button>
-                  )}
-                </div>
-              </div>
-              <SizeList
-                ids={ids}
-                sheet={sheet}
-                sizes={sizes}
-                assign={assign}
-                active={active}
-                focus={focus}
-              />
-            </>
-          )}
+        </div>
+        <aside
+          className="labelPanel queuePanel"
+          aria-label={t("Etikettenliste", "Label list")}
+        >
+          <SizeList
+            key={ids.length}
+            job={job}
+            sheet={sheet}
+            sizes={sizes}
+            savedSizes={savedSizes}
+            manual={manual}
+            writing={writing}
+            assign={changeEntries}
+            remove={askRemove}
+            reset={() => askClear(true)}
+            add={() => add(true)}
+            active={active}
+            focus={focus}
+          />
         </aside>
-        <div className="labelWork">
-          <div className="labelBar printBar">
-            <h2>{t("Druckvorschau", "Print preview")}</h2>
-            <Button
-              appearance="subtle"
-              size="small"
-              disabled={!!previewError}
-              icon={zoom ? <TableSimple20Regular /> : <ZoomIn20Regular />}
-              onClick={() => setZoom(!zoom)}
-            >
-              {zoom ? t("Bogen", "Sheet") : t("Einzelansicht", "Single label")}
-            </Button>
-            <Button
-              disabled={disabled}
-              icon={<DocumentPdf20Regular />}
-              onClick={() => exportPdf("save")}
-            >
-              {t("PDF speichern", "Save PDF")}
-            </Button>
-            <Button
-              appearance="primary"
-              icon={<Print20Regular />}
-              disabled={disabled}
-              onClick={() =>
-                layout.error === null && layout.pages > 5
-                  ? askPrint(true)
-                  : exportPdf("open")
-              }
-            >
-              {t("Drucken …", "Print …")}
-            </Button>
+        <div className="labelWork printWork">
+          <div className="previewNavigation">
+            <div className="studioSwitch">
+              <button
+                type="button"
+                className="plain"
+                aria-pressed={!zoom}
+                aria-label={t("Bogen", "Sheet")}
+                title={t("Bogen", "Sheet")}
+                onClick={() => setZoom(false)}
+              >
+                <TableSimple20Regular />
+                <span>{t("Bogen", "Sheet")}</span>
+              </button>
+              <button
+                type="button"
+                className="plain"
+                aria-pressed={zoom}
+                disabled={!!previewError}
+                aria-label={t("Einzelansicht", "Single label")}
+                title={t("Einzelansicht", "Single label")}
+                onClick={() => setZoom(true)}
+              >
+                <ZoomIn20Regular />
+                <span>{t("Etikett", "Label")}</span>
+              </button>
+            </div>
+            {layout.error === null && (
+              <Pager
+                page={zoom ? active : index}
+                count={zoom ? ids.length : layout.pages}
+                label={zoom ? t("Stufe", "Specimen") : t("Blatt", "Sheet")}
+                go={(n) => {
+                  if (zoom) focus(n);
+                  else {
+                    setPage(n);
+                    focus(layout.page(n)[0].index);
+                  }
+                }}
+              />
+            )}
           </div>
           {previewError || layout.error !== null ? (
             <div className="empty" role="alert">
               {previewError}
-              {manual && sizes.size > 0 ? (
-                <Button onClick={() => askClear(true)}>
-                  {t("Einzelgrößen zurücksetzen", "Reset individual sizes")}
+              {uniformPossible ? (
+                <Button onClick={() => setUniform(true)}>
+                  {t(
+                    "Nur für diesen Bogen vereinheitlichen",
+                    "Use one size for this sheet only",
+                  )}
                 </Button>
               ) : (
-                !manual &&
-                !settings && (
+                (!settings || !options) && (
                   <Button onClick={() => showSettings(true)}>
                     {t("Blatt anpassen", "Adjust sheet")}
                   </Button>
@@ -470,54 +423,14 @@ export default function PrintSetup({
             />
           ) : (
             <>
-              <div className="previewNavigation">
-                <span>
-                  {zoom
-                    ? mm(currentSize.width) +
-                      " × " +
-                      mm(currentSize.height) +
-                      " mm"
-                    : number(total) +
-                      (total === 1
-                        ? t(" Etikett", " label")
-                        : t(" Etiketten", " labels")) +
-                      " · " +
-                      pagesText(layout.pages)}
-                </span>
-                <Pager
-                  page={zoom ? active : index}
-                  count={zoom ? ids.length : layout.pages}
-                  label={zoom ? t("Stufe", "Specimen") : t("Blatt", "Sheet")}
-                  go={(n) => {
-                    if (zoom) focus(n);
-                    else {
-                      setPage(n);
-                      focus(layout.page(n)[0].index);
-                    }
-                  }}
-                />
-              </div>
               {zoom ? (
                 <div className="labelStage">
-                  <div
-                    className="labelPaper"
-                    style={{
-                      width: `min(100cqw, ${(100 * currentSize.width) / currentSize.height}cqh, 780px)`,
-                      aspectRatio: currentSize.width / currentSize.height,
-                      background: draft.design.paper,
-                    }}
-                  >
-                    <svg
-                      viewBox={`0 0 ${currentSize.width} ${currentSize.height}`}
-                      role="img"
-                      aria-label={t("Einzelansicht", "Single label")}
-                    >
-                      <Artwork
-                        marks={labels[0].marks}
-                        logo={draft.design.logo}
-                      />
-                    </svg>
-                  </div>
+                  <LabelProof
+                    size={currentSize}
+                    design={draft.design}
+                    drawing={labels[0]}
+                    label={t("Einzelansicht", "Single label")}
+                  />
                 </div>
               ) : (
                 <PrintPreview
@@ -528,46 +441,179 @@ export default function PrintSetup({
                   labels={labels}
                   active={active}
                   focus={focus}
-                  start={(start) => setSheet({ ...sheet, start })}
+                  inspect={inspect}
+                  start={(start) =>
+                    setPrintSettings({
+                      ...printSettings,
+                      sheet: { ...sheet, start },
+                    })
+                  }
                 />
               )}
               <div className="labelSummary" aria-live="polite">
-                <span>
-                  {number(ids.length)}{" "}
-                  {selected
-                    ? t("ausgewählt", "selected")
-                    : t(
-                        "Treffer",
-                        ids.length === 1 ? "result" : "results",
-                      )}{" "}
-                  ·{" "}
-                  {layout.mixed
-                    ? t("Gemischte Anordnung", "Mixed layout")
-                    : number(layout.capacity) + t(" pro Blatt", " per sheet")}
-                </span>
-                <TinyText labels={labels} />
-                {mode === "cut" && savings > 0 ? (
-                  <Button size="small" onClick={() => setMode("paper")}>
-                    {t(
-                      `${number(savings)} Blatt sparen`,
-                      `Save ${pagesText(savings)}`,
-                    )}
-                  </Button>
+                {zoom ? (
+                  <>
+                    <button
+                      className="plain openSpecimen"
+                      type="button"
+                      onClick={() => openSpecimen(ids[active])}
+                      disabled={writing}
+                      title={t("Stufe öffnen", "Open specimen")}
+                      aria-label={t("Stufe öffnen", "Open specimen")}
+                    >
+                      <strong>
+                        {job.rows[active].mineral} {job.rows[active].code}
+                      </strong>
+                      <ChevronRight20Regular />
+                    </button>
+                    <span>
+                      {mm(currentSize.width)} × {mm(currentSize.height)} mm
+                    </span>
+                  </>
                 ) : (
-                  <small>
-                    {manual
-                      ? t(
-                          "Erster freier Platz auf Blatt 1 per Klick",
-                          "Click the first available slot on sheet 1",
-                        )
-                      : t("Druckgröße 100 %", "Print at 100%")}
-                  </small>
+                  <>
+                    <span>
+                      {number(total)}
+                      {total === 1
+                        ? t(" Etikett", " label")
+                        : t(" Etiketten", " labels")}{" "}
+                      · {pagesText(layout.pages)}
+                    </span>
+                    {mode === "cut" && savings > 0 ? (
+                      <Button
+                        size="small"
+                        appearance="subtle"
+                        icon={<LeafOne20Regular />}
+                        onClick={() =>
+                          apply({ ...printSettings, mode: "paper" })
+                        }
+                      >
+                        {t(
+                          `${number(savings)} Blatt sparen`,
+                          `Save ${pagesText(savings)}`,
+                        )}
+                      </Button>
+                    ) : (
+                      <small>
+                        {manual
+                          ? t(
+                              "Ersten freien Platz auf Blatt 1 anklicken",
+                              "Click the first free slot on sheet 1",
+                            )
+                          : layout.mixed
+                            ? t("Gemischte Anordnung", "Mixed layout")
+                            : number(layout.capacity) +
+                              t(" pro Blatt", " per sheet")}
+                      </small>
+                    )}
+                  </>
+                )}
+                {issue && (
+                  <div
+                    className="previewIssue"
+                    data-blocked={issue.blocked || undefined}
+                  >
+                    {issue.blocked ? (
+                      <ErrorCircle20Regular />
+                    ) : (
+                      <Warning20Regular />
+                    )}
+                    {zoom ? (
+                      <span>{issue.reasons.join(" · ")}</span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="plain"
+                        onClick={() => inspect(issue.index)}
+                      >
+                        <span>
+                          {issues.length === 1
+                            ? issue.name + " · " + issue.reasons[0]
+                            : t(
+                                `${number(issues.length)} Stufen auf diesem Blatt prüfen`,
+                                `Review ${number(issues.length)} specimens on this sheet`,
+                              )}
+                        </span>
+                        <ChevronRight20Regular />
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
             </>
           )}
+          {manual && uniform && (
+            <div className="uniformNote">
+              <span>
+                {t(
+                  "Einheitliche Maße nur für diesen Bogen. Gespeicherte Größen bleiben erhalten.",
+                  "One size for this sheet only. Saved sizes are unchanged.",
+                )}
+              </span>
+              <Button size="small" onClick={() => setUniform(false)}>
+                {t("Gespeicherte Größen verwenden", "Use saved sizes")}
+              </Button>
+            </div>
+          )}
         </div>
+        <PrintOptions
+          draft={draft}
+          designs={designs}
+          select={select}
+          edit={() => edit(active, currentSize)}
+          selectedOwner={selectedOwner}
+          printSettings={printSettings}
+          plans={plans}
+          settings={settings}
+          showSettings={showSettings}
+          profiles={profiles}
+          setProfiles={setProfiles}
+          apply={apply}
+          savedSizes={savedSizes}
+          saveSizes={saveSizes}
+          change={(patch) => setPrintSettings({ ...printSettings, ...patch })}
+          askReset={askReset}
+        >
+          {layout.error === null && zoom ? (
+            <SheetLocator
+              layout={layout}
+              sheet={sheet}
+              index={index}
+              active={active}
+              show={() => setZoom(false)}
+            />
+          ) : (
+            labels[active - first] && (
+              <button
+                className="plain liveDesign"
+                title={t("In Einzelansicht öffnen", "View single label")}
+                aria-label={t("In Einzelansicht öffnen", "View single label")}
+                onClick={() => setZoom(true)}
+              >
+                <LabelProof
+                  size={currentSize}
+                  design={draft.design}
+                  drawing={labels[active - first]}
+                />
+                <ZoomIn20Regular />
+              </button>
+            )
+          )}
+        </PrintOptions>
       </div>
+      {adding && (
+        <SpecimenPicker
+          ids={ids}
+          collection={collection}
+          close={() => add(false)}
+          added={(next, id) => {
+            changeJob(next);
+            focus(Math.max(0, next.ids.indexOf(id)));
+            add(false);
+            report("");
+          }}
+        />
+      )}
       {reset && (
         <Confirm
           title={t("Druckeinstellungen zurücksetzen?", "Reset print settings?")}
@@ -579,14 +625,22 @@ export default function PrintSetup({
           cancel={() => askReset(false)}
           accept={() => {
             askReset(false);
-            setMode("cut");
-            setSheet({
-              ...orderSheet,
-              width: sheet.width > 0 ? sheet.width : orderSheet.width,
-              height: sheet.height > 0 ? sheet.height : orderSheet.height,
+            apply({
+              mode: "cut",
+              marks: true,
+              ruler: false,
+              sheet: {
+                ...orderSheet,
+                width:
+                  sheet.width > 0 && sheet.width <= 5080
+                    ? sheet.width
+                    : orderSheet.width,
+                height:
+                  sheet.height > 0 && sheet.height <= 5080
+                    ? sheet.height
+                    : orderSheet.height,
+              },
             });
-            setPage(0);
-            setMarks(true);
             showSettings(false);
           }}
         />
@@ -595,41 +649,46 @@ export default function PrintSetup({
         <Confirm
           title={t("Einzelgrößen zurücksetzen?", "Reset individual sizes?")}
           text={t(
-            `Alle Stufen erhalten die Standardgröße ${mm(sheet.width)} × ${mm(sheet.height)} mm.`,
-            `All specimens will use the default size of ${mm(sheet.width)} × ${mm(sheet.height)} mm.`,
+            `Die gespeicherten Dosenmaße aller Stufen in dieser Liste werden gelöscht. Sie verwenden dann die Standardgröße ${mm(sheet.width)} × ${mm(sheet.height)} mm.`,
+            `Saved box sizes for every specimen in this list will be cleared. They will use the default size of ${mm(sheet.width)} × ${mm(sheet.height)} mm.`,
           )}
           action={t("Zurücksetzen", "Reset")}
           accept={() => {
-            setSizes(new Map());
+            void changeEntries(ids, null);
             askClear(false);
           }}
           cancel={() => askClear(false)}
         />
       )}
-      {confirm && layout.error === null && (
+      {remove && (
         <Confirm
-          title={t("Großen Druckauftrag öffnen?", "Open a large print job?")}
-          text={t(
-            `${number(total)} Etiketten auf ${number(layout.pages)} Blättern. Prüfe im Druckdialog die gewünschte Seitenzahl.`,
-            `${number(total)} labels on ${pagesText(layout.pages)}. Check the page count in the print dialog.`,
-          )}
-          action={t("Zum Druckdialog", "Open print dialog")}
-          accept={() => exportPdf("open")}
-          cancel={() => askPrint(false)}
+          title={
+            remove.length === ids.length
+              ? t("Etikettenliste leeren?", "Clear label list?")
+              : t(
+                  "Aus der Etikettenliste entfernen?",
+                  "Remove from label list?",
+                )
+          }
+          text={
+            number(remove.length) +
+            " " +
+            (remove.length === 1
+              ? t("Stufe", "specimen")
+              : t("Stufen", "specimens")) +
+            " · " +
+            t(
+              "Stufen und gespeicherte Maße bleiben in der Sammlung.",
+              "Specimens and saved box sizes stay in your collection.",
+            )
+          }
+          action={t("Entfernen", "Remove")}
+          cancel={() => askRemove(undefined)}
+          accept={() => {
+            void changeEntries(remove, "remove");
+            askRemove(undefined);
+          }}
         />
-      )}
-      {progress && (
-        <Modal
-          label={t("PDF wird erstellt", "Creating PDF")}
-          close={() => abort.current?.abort()}
-        >
-          <Spinner label={progress} />
-          <div className="tools">
-            <Button onClick={() => abort.current?.abort()}>
-              {t("Abbrechen", "Cancel")}
-            </Button>
-          </div>
-        </Modal>
       )}
     </>
   );

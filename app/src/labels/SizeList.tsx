@@ -1,327 +1,476 @@
 import { t } from "../i18n.ts";
-import { useLayoutEffect, useRef, useState } from "react";
-import { Button, Spinner } from "@fluentui/react-components";
+import { useMemo, useState, type KeyboardEvent } from "react";
 import {
+  Button,
+  Checkbox,
+  Menu,
+  MenuDivider,
+  MenuItem,
+  MenuList,
+  MenuPopover,
+  MenuTrigger,
+} from "@fluentui/react-components";
+import {
+  Add20Regular,
   ArrowReset20Regular,
   Checkmark16Regular,
-  ChevronLeft20Regular,
-  ChevronRight20Regular,
+  ChevronDown16Regular,
+  Delete20Regular,
   Dismiss16Regular,
-  Edit12Regular,
+  Edit20Regular,
+  MoreHorizontal20Regular,
 } from "@fluentui/react-icons";
-import { number, useQuery, type Row } from "../api";
+import { number } from "../api";
+import {
+  formats,
+  queueMatches,
+  sameSize,
+  toggleGroup,
+  type Job,
+  type Size,
+} from "./order";
 import { mm } from "./Controls";
-import { boxSizes, type Sheet } from "./sheet";
+import { type Sheet } from "./sheet";
+import { CustomSize } from "./SizeDialog";
+import { QueueSearch, useListWindow } from "./QueueTools";
 import "./size-list.css";
 
-type Size = { width: number; height: number };
 type Props = {
-  ids: number[];
+  job: Job;
   sheet: Sheet;
   sizes: ReadonlyMap<number, Size>;
-  assign: (index: number, size: Size) => void;
+  savedSizes: Size[];
+  manual: boolean;
+  writing: boolean;
+  assign: (ids: number[], size: Size | null) => void;
+  remove: (ids: number[]) => void;
+  add: () => void;
+  reset: () => void;
   active: number;
   focus: (index: number) => void;
 };
 
-const pageSize = 10;
-
-function parseMm(value: string) {
-  const text = value.trim().replace(",", ".");
-  const n = /^(?:\d+\.?\d*|\.\d+)$/.test(text) ? Number(text) : NaN;
-  return Number.isFinite(n) && n > 0 ? n : undefined;
+function dimensions(size: Size) {
+  return mm(size.width) + " × " + mm(size.height);
 }
 
-function CustomSize({
+function SizeMenu({
+  label,
   size,
-  apply,
-  close,
+  assigned,
+  sheet,
+  choices,
+  disabled,
+  choose,
+  custom,
 }: {
-  size: Size;
-  apply: (next: Size) => void;
-  close: () => void;
+  label: string;
+  size?: Size;
+  assigned?: boolean;
+  sheet: Sheet;
+  choices: Size[];
+  disabled: boolean;
+  choose: (value: Size | null) => void;
+  custom: () => void;
 }) {
-  const [w, setW] = useState(mm(size.width));
-  const [h, setH] = useState(mm(size.height));
-  const width = parseMm(w),
-    height = parseMm(h);
-  const first = useRef<HTMLInputElement>(null);
-  useLayoutEffect(() => first.current?.focus({ preventScroll: true }), []);
   return (
-    <form
-      className="sizeCustom"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (width && height) apply({ width, height });
-      }}
-    >
-      {[t("Breite", "Width"), t("Höhe", "Height")].map((label, i) => (
-        <label key={i} className="labelNumber">
-          {label}
-          <span>
-            <input
-              ref={i ? undefined : first}
-              inputMode="decimal"
-              aria-label={label + " in mm"}
-              value={i ? h : w}
-              aria-invalid={!(i ? height : width)}
-              onChange={(e) => (i ? setH : setW)(e.target.value)}
-              onFocus={(e) => e.target.select()}
-              onKeyDown={(e) => {
-                if (e.key === "Escape") {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  close();
-                }
-              }}
-            />
-            mm
-          </span>
-        </label>
-      ))}
-      <Button
-        type="submit"
-        size="small"
-        appearance="primary"
-        icon={<Checkmark16Regular />}
-        disabled={!width || !height}
-        title={t("Maße übernehmen", "Apply dimensions")}
-        aria-label={t("Maße übernehmen", "Apply dimensions")}
-      />
-      <Button
-        type="button"
-        size="small"
-        appearance="subtle"
-        icon={<Dismiss16Regular />}
-        title={t("Abbrechen", "Cancel")}
-        aria-label={t("Eigene Maße abbrechen", "Cancel custom dimensions")}
-        onClick={close}
-      />
-      {(!width || !height) && (
-        <small role="alert">
-          {t(
-            "Breite und Höhe müssen größer als 0 sein.",
-            "Width and height must be greater than 0.",
-          )}
-        </small>
-      )}
-    </form>
+    <Menu>
+      <MenuTrigger disableButtonEnhancement>
+        <button
+          type="button"
+          className="plain sizeChoice"
+          aria-label={label}
+          title={label}
+          disabled={disabled}
+        >
+          <span>{size ? dimensions(size) : t("Größe", "Size")}</span>
+          <ChevronDown16Regular />
+        </button>
+      </MenuTrigger>
+      <MenuPopover>
+        <MenuList>
+          {choices.map((item, i) => (
+            <MenuItem
+              key={i}
+              icon={
+                assigned && size && sameSize(size, item) ? (
+                  <Checkmark16Regular />
+                ) : undefined
+              }
+              secondaryContent={i < 3 ? <kbd>{i + 1}</kbd> : undefined}
+              onClick={() => choose(item)}
+            >
+              {dimensions(item)} mm
+            </MenuItem>
+          ))}
+          <MenuItem icon={<Edit20Regular />} onClick={custom}>
+            {t("Eigene Maße …", "Custom dimensions …")}
+          </MenuItem>
+          <MenuDivider />
+          <MenuItem
+            icon={
+              size && !assigned ? (
+                <Checkmark16Regular />
+              ) : (
+                <ArrowReset20Regular />
+              )
+            }
+            onClick={() => choose(null)}
+          >
+            {t("Standardgröße", "Default size")} ({dimensions(sheet)} mm)
+          </MenuItem>
+        </MenuList>
+      </MenuPopover>
+    </Menu>
   );
 }
 
-export function SizeList({ ids, sheet, sizes, assign, active, focus }: Props) {
-  const pages = Math.ceil(ids.length / pageSize);
-  const page = Math.max(0, Math.min(pages - 1, Math.floor(active / pageSize)));
-  const start = page * pageSize;
-  const visible = ids.slice(start, start + pageSize);
-  const { data: rows, error } = useQuery<Row[]>(
-    "rows",
-    visible.length ? { ids: visible } : null,
+export function SizeList({
+  job,
+  sheet,
+  sizes,
+  savedSizes,
+  manual,
+  writing,
+  assign,
+  remove,
+  add,
+  reset,
+  active,
+  focus,
+}: Props) {
+  const { ids, rows } = job;
+  const [picked, pick] = useState<ReadonlySet<number>>(() => new Set());
+  const [query, search] = useState("");
+  const [custom, edit] = useState<{
+    ids: number[];
+    size: Size;
+    name: string;
+  }>();
+  const choices = formats(savedSizes);
+  const count = picked.size;
+  const filtered = !!query.trim();
+  const matches = useMemo(() => queueMatches(rows, query), [rows, query]);
+  const shown = useMemo(
+    () => (filtered ? matches.map((i) => ids[i]) : ids),
+    [matches, ids, filtered],
   );
-  const [editing, setEditing] = useState<number>();
-  const current = useRef<HTMLLIElement>(null);
-  const custom = useRef<HTMLButtonElement>(null);
-  const previous = useRef(0);
-  if (editing !== undefined && editing !== active) setEditing(undefined);
-  useLayoutEffect(() => {
-    if (
-      current.current &&
-      (previous.current !== active || editing === active)
-    ) {
-      current.current.scrollIntoView({ block: "nearest" });
-      previous.current = active;
-    }
-  }, [active, editing, rows]);
-
-  function close() {
-    setEditing(undefined);
-    custom.current?.focus({ preventScroll: true });
+  const all = shown.length > 0 && shown.every((id) => picked.has(id));
+  const visiblePosition = filtered ? matches.indexOf(active) : active;
+  const list = useListWindow(matches.length, visiblePosition, query);
+  const [lastActive, setLastActive] = useState(active);
+  const activeOutside = filtered && visiblePosition === -1;
+  if (lastActive !== active) {
+    setLastActive(active);
+    if (activeOutside) search("");
   }
-
-  if (!ids.length) return null;
+  function navigate(position: number) {
+    const index = matches[position];
+    if (index === undefined) return;
+    focus(index);
+    requestAnimationFrame(() =>
+      list.ref.current
+        ?.querySelector<HTMLButtonElement>(
+          '[data-index="' + index + '"] .queueName',
+        )
+        ?.focus({ preventScroll: true }),
+    );
+  }
+  function shortcut(event: KeyboardEvent<HTMLElement>) {
+    if (
+      event.altKey ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.nativeEvent.isComposing
+    )
+      return;
+    const target = event.target;
+    if (!(target instanceof HTMLElement)) return;
+    const row = target.closest<HTMLElement>("[data-index]");
+    const index = row ? Number(row.dataset.index) : active;
+    if (row && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+      event.preventDefault();
+      navigate(matches.indexOf(index) + (event.key === "ArrowDown" ? 1 : -1));
+    }
+    if (row && (event.key === "Home" || event.key === "End")) {
+      event.preventDefault();
+      navigate(event.key === "Home" ? 0 : matches.length - 1);
+    }
+    if (
+      manual ||
+      writing ||
+      !["1", "2", "3"].includes(event.key) ||
+      (!row && !count)
+    )
+      return;
+    event.preventDefault();
+    if (!count) focus(index);
+    assign(count ? [...picked] : [ids[index]], choices[Number(event.key) - 1]);
+  }
+  const keys = {
+    onKeyDown: shortcut,
+    "aria-keyshortcuts": manual ? undefined : "1 2 3",
+  };
   return (
-    <div className="sizeList">
-      {pages > 1 && (
-        <div className="sizeJump">
-          <Button
-            size="small"
-            appearance="subtle"
-            icon={<ChevronLeft20Regular />}
-            aria-label={t("Vorherige Stufen", "Previous specimens")}
-            disabled={!page}
-            onClick={() => focus(start - pageSize)}
-          />
-          <label>
-            {t("Seite", "Page")}
-            <input
-              key={page}
-              defaultValue={page + 1}
-              inputMode="numeric"
-              aria-label={t("Seite der Stufenliste", "Specimen list page")}
-              onFocus={(e) => e.target.select()}
-              onBlur={(e) => {
-                const next = Number(e.currentTarget.value);
-                e.currentTarget.value = String(page + 1);
-                if (
-                  Number.isInteger(next) &&
-                  next >= 1 &&
-                  next <= pages &&
-                  next !== page + 1
-                )
-                  focus((next - 1) * pageSize);
-              }}
-              onKeyDown={(e) => {
-                if (e.key !== "Enter" && e.key !== "Escape") return;
-                e.preventDefault();
-                if (e.key === "Escape")
-                  e.currentTarget.value = String(page + 1);
-                e.currentTarget.blur();
-              }}
-            />
-            {t("von", "of")} {number(pages)}
-          </label>
-          <Button
-            size="small"
-            appearance="subtle"
-            icon={<ChevronRight20Regular />}
-            aria-label={t("Nächste Stufen", "Next specimens")}
-            disabled={page >= pages - 1}
-            onClick={() => focus(start + pageSize)}
-          />
-        </div>
-      )}
-      {error ? (
-        <div role="alert">{error}</div>
-      ) : !rows ? (
-        <Spinner
+    <div className="sizeList" aria-busy={writing}>
+      <div className="queueHeading">
+        <h2>{t("Stufen", "Specimens")}</h2>
+        <Button
           size="small"
-          label={t("Stufen werden geladen …", "Loading specimens …")}
-        />
-      ) : rows.length !== visible.length ||
-        rows.some((row, i) => row.id !== visible[i]) ? (
-        <div role="alert">
-          {t(
-            "Die Sammlung hat sich geändert. Öffne den Editor erneut.",
-            "The collection has changed. Reopen the editor.",
-          )}
-        </div>
-      ) : (
-        <ul
-          aria-label={t("Etikettengrößen je Stufe", "Label sizes by specimen")}
+          appearance="subtle"
+          icon={<Add20Regular />}
+          disabled={writing}
+          aria-label={t("Stufen hinzufügen", "Add specimens")}
+          onClick={add}
         >
-          {rows.map(({ id, mineral, code }, i) => {
-            const index = start + i;
-            const selected = index === active;
-            const open = selected && editing === index;
-            const size = sizes.get(index) ?? sheet;
-            const preset = boxSizes.findIndex(
-              ([w, h]) => size.width === w && size.height === h,
-            );
-            const name =
-              (mineral || t("Ohne Namen", "Unnamed")) +
-              " · " +
-              (code || t("Ohne Nummer", "No number"));
-            const dimensions = mm(size.width) + "×" + mm(size.height);
-            const title =
-              t("Eigene Maße für ", "Custom dimensions for ") +
-              name +
-              " · " +
-              dimensions +
-              " mm";
-            function choose(next: Size) {
-              setEditing(undefined);
-              assign(index, next);
-            }
-            return (
-              <li
-                key={id}
-                ref={selected ? current : undefined}
-                data-assigned={sizes.has(index) || undefined}
-                aria-current={selected ? "true" : undefined}
-              >
-                <div className="sizeName">
+          {t("Hinzufügen", "Add")}
+        </Button>
+      </div>
+      <QueueSearch
+        label={t("Mineral oder Nummer", "Mineral or number")}
+        value={query}
+        change={search}
+        enter={() => navigate(0)}
+      />
+      <div className="sizeBatch" data-selection={count > 0 || undefined}>
+        <Checkbox
+          {...keys}
+          checked={
+            all ||
+            (count && shown.some((id) => picked.has(id)) ? "mixed" : false)
+          }
+          disabled={!matches.length}
+          aria-label={
+            filtered
+              ? t("Alle Treffer markieren", "Select all results")
+              : t(
+                  "Alle Stufen im Auftrag markieren",
+                  "Select all specimens in job",
+                )
+          }
+          onChange={() => pick(toggleGroup(picked, shown))}
+        />
+        {count ? (
+          <>
+            <output>
+              {t(`${number(count)} markiert`, `${number(count)} selected`)}
+            </output>
+            {!manual && (
+              <SizeMenu
+                label={t(
+                  "Größe für markierte Stufen",
+                  "Size for selected specimens",
+                )}
+                sheet={sheet}
+                choices={choices}
+                disabled={writing}
+                choose={(size) => assign([...picked], size)}
+                custom={() =>
+                  edit({
+                    ids: [...picked],
+                    size: sheet,
+                    name: t(
+                      `${number(count)} markierte Stufen`,
+                      `${number(count)} selected specimens`,
+                    ),
+                  })
+                }
+              />
+            )}
+            <Button
+              size="small"
+              appearance="subtle"
+              icon={<Delete20Regular />}
+              disabled={writing}
+              aria-label={t("Markierte entfernen", "Remove selected")}
+              title={t("Markierte entfernen", "Remove selected")}
+              onClick={() => remove([...picked])}
+            />
+            <Button
+              size="small"
+              appearance="subtle"
+              icon={<Dismiss16Regular />}
+              aria-label={t("Auswahl aufheben", "Deselect all")}
+              title={t("Auswahl aufheben", "Deselect all")}
+              onClick={() => pick(new Set())}
+            />
+          </>
+        ) : (
+          <>
+            <output>
+              {filtered
+                ? t(
+                    `${number(matches.length)} Treffer`,
+                    `${number(matches.length)} matches`,
+                  )
+                : t("Alle", "All") + " (" + number(ids.length) + ")"}
+            </output>
+            <span>{t("Maße (mm)", "Size (mm)")}</span>
+            <Menu>
+              <MenuTrigger disableButtonEnhancement>
+                <Button
+                  size="small"
+                  appearance="subtle"
+                  icon={<MoreHorizontal20Regular />}
+                  aria-label={t("Listenoptionen", "List options")}
+                  title={t("Listenoptionen", "List options")}
+                />
+              </MenuTrigger>
+              <MenuPopover>
+                <MenuList>
+                  {!manual && (
+                    <MenuItem
+                      icon={<ArrowReset20Regular />}
+                      disabled={writing || !sizes.size}
+                      onClick={reset}
+                    >
+                      {t("Alle Größen zurücksetzen", "Reset all sizes")}
+                    </MenuItem>
+                  )}
+                  <MenuItem
+                    icon={<Delete20Regular />}
+                    disabled={writing}
+                    onClick={() => remove(ids)}
+                  >
+                    {t("Liste leeren", "Clear list")}
+                  </MenuItem>
+                </MenuList>
+              </MenuPopover>
+            </Menu>
+          </>
+        )}
+      </div>
+      <div className="queueRows scroll" ref={list.ref} onScroll={list.scroll}>
+        {matches.length === 0 ? (
+          <div className="noQueueMatches">
+            <p>
+              {t(
+                "Keine passende Stufe im Auftrag.",
+                "No matching specimen in the job.",
+              )}
+            </p>
+            <Button onClick={() => search("")}>
+              {t("Alle anzeigen", "Show all")}
+            </Button>
+          </div>
+        ) : (
+          <ul
+            style={list.style}
+            aria-label={t(
+              "Etikettengrößen je Stufe",
+              "Label sizes by specimen",
+            )}
+          >
+            {matches.slice(list.start, list.end).map((index, i) => {
+              const { id, mineral, code } = rows[index];
+              const selected = index === active;
+              const size = sizes.get(index) ?? sheet;
+              const name =
+                (mineral || t("Ohne Namen", "Unnamed")) +
+                " · " +
+                (code || t("Ohne Nummer", "No number"));
+              const dim = dimensions(size) + " mm";
+              const sizeTitle =
+                (sizes.has(index)
+                  ? t("Eigene Größe für ", "Assigned size for ")
+                  : t("Standardgröße für ", "Default size for ")) +
+                name +
+                " · " +
+                dim;
+              return (
+                <li
+                  key={id}
+                  style={list.rowStyle}
+                  data-index={index}
+                  data-assigned={sizes.has(index) || undefined}
+                  aria-posinset={list.start + i + 1}
+                  aria-setsize={matches.length}
+                  aria-current={selected ? "true" : undefined}
+                >
+                  <Checkbox
+                    {...keys}
+                    checked={picked.has(id)}
+                    aria-label={t("Markieren", "Select") + " · " + name}
+                    onChange={() => {
+                      pick(toggleGroup(picked, [id]));
+                      focus(index);
+                    }}
+                  />
                   <button
                     type="button"
-                    className="plain"
-                    title={name}
+                    className="plain queueName"
+                    onMouseEnter={({ currentTarget }) => {
+                      const clipped = Array.from(currentTarget.children).some(
+                        (part) => part.scrollWidth > part.clientWidth,
+                      );
+                      currentTarget.title = clipped ? name : "";
+                    }}
+                    {...keys}
                     onClick={() => focus(index)}
                   >
                     <strong>{mineral || t("Ohne Namen", "Unnamed")}</strong>
                     <span>{code || t("Ohne Nummer", "No number")}</span>
                   </button>
-                  {sizes.has(index) && (
-                    <button
-                      className="plain"
-                      type="button"
-                      title={t(
-                        "Standardgröße wiederherstellen",
-                        "Restore default size",
-                      )}
-                      aria-label={t(
-                        `Standardgröße für ${name} wiederherstellen`,
-                        `Restore default size for ${name}`,
-                      )}
-                      onClick={() =>
-                        choose({ width: sheet.width, height: sheet.height })
-                      }
-                    >
-                      <ArrowReset20Regular />
-                    </button>
+                  {manual ? (
+                    <span className="fixedSize" title={dim}>
+                      {dimensions(size)}
+                    </span>
+                  ) : (
+                    <SizeMenu
+                      label={sizeTitle}
+                      assigned={sizes.has(index)}
+                      size={size}
+                      choices={choices}
+                      sheet={sheet}
+                      disabled={writing}
+                      choose={(next) => {
+                        focus(index);
+                        assign([id], next);
+                      }}
+                      custom={() => {
+                        focus(index);
+                        edit({ ids: [id], size, name });
+                      }}
+                    />
                   )}
-                </div>
-                <fieldset
-                  className="sizeOptions"
-                  aria-label={t(
-                    `Maße für ${name} in mm`,
-                    `Dimensions for ${name} in mm`,
-                  )}
-                >
-                  {boxSizes.map(([width, height], n) => (
-                    <button
-                      type="button"
-                      key={width}
-                      aria-pressed={preset === n}
-                      title={width + " × " + height + " mm"}
-                      onClick={() => choose({ width, height })}
-                    >
-                      {width}×{height}
-                    </button>
-                  ))}
                   <button
                     type="button"
-                    title={title}
-                    aria-label={title}
-                    ref={selected ? custom : undefined}
-                    aria-pressed={preset === -1}
-                    aria-expanded={open}
-                    onClick={() => {
-                      if (open) close();
-                      else {
-                        focus(index);
-                        setEditing(index);
-                      }
-                    }}
+                    className="plain removeEntry"
+                    disabled={writing}
+                    aria-label={t("Entfernen", "Remove") + " · " + name}
+                    title={t(
+                      "Aus der Etikettenliste entfernen",
+                      "Remove from the label list",
+                    )}
+                    onClick={() => remove([id])}
                   >
-                    <span>
-                      {preset === -1 ? dimensions : t("Eigene", "Custom")}
-                    </span>
-                    <Edit12Regular />
+                    <Dismiss16Regular />
                   </button>
-                </fieldset>
-                {open && (
-                  <CustomSize
-                    size={size}
-                    close={close}
-                    apply={(next) => {
-                      close();
-                      assign(index, next);
-                    }}
-                  />
-                )}
-              </li>
-            );
-          })}
-        </ul>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+      {(filtered || count > 0) && (
+        <div className="queueFooter">
+          {t(
+            "Gedruckt wird der gesamte Auftrag.",
+            "All labels in this job will print.",
+          )}
+        </div>
+      )}
+      {custom && (
+        <CustomSize
+          size={custom.size}
+          name={custom.name}
+          close={() => edit(undefined)}
+          apply={(size) => {
+            assign(custom.ids, size);
+            edit(undefined);
+          }}
+        />
       )}
     </div>
   );

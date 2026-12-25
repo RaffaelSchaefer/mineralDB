@@ -706,6 +706,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "unicode-normalization",
+ "windows",
  "zip",
 ]
 

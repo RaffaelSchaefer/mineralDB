@@ -35,6 +35,14 @@ tokio = { version = "1", features = ["rt"] }
 base64 = "0.23"
 dirs = "7"
 
+[target.'cfg(target_os = "windows")'.dependencies]
+# Windows rendert jede PDF-Seite für den im nativen Druckdialog gewählten Drucker.
+windows = { version = "0.62", features = [
+    "Data_Pdf", "Graphics_Imaging", "Storage_Streams",
+    "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Storage_Xps",
+    "Win32_System_Memory", "Win32_System_WinRT", "Win32_UI_Controls_Dialogs",
+] }
+
 [target.'cfg(target_os = "macos")'.dependencies]
 # PDFKit druckt die erzeugten PDF-Seiten direkt über den macOS-Druckdialog.
 objc2 = "0.6"

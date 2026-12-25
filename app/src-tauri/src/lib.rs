@@ -5,6 +5,7 @@ mod feedback;
 pub mod files;
 pub mod import;
 pub mod index;
+pub mod label_data;
 mod locations;
 pub mod mcp;
 mod proposals;
@@ -82,6 +83,27 @@ pub enum Request {
     Rows {
         ids: Vec<i64>,
     },
+    LabelRows {
+        ids: Vec<i64>,
+    },
+    LabelQueue,
+    ChangeLabelQueue {
+        ids: Vec<i64>,
+        remove: bool,
+    },
+    AssignLabelSize {
+        ids: Vec<i64>,
+        size: Option<label_data::Size>,
+    },
+    LabelLibrary,
+    StoreLabelLibrary {
+        document: Value,
+        #[serde(default)]
+        migrate: bool,
+    },
+    ExportLabelDesign {
+        document: Value,
+    },
     Detail {
         id: i64,
     },
@@ -105,6 +127,7 @@ pub enum Request {
     Save {
         id: Option<i64>,
         fields: catalog::Fields,
+        label: Option<label_data::Label>,
         confirmed: bool,
         paths: Vec<String>,
     },
@@ -311,6 +334,27 @@ impl Store {
             Find { filter } => json!(catalog::find(db, filter)?),
             FilterValues { field, term } => json!(catalog::filter_values(db, field, &term)?),
             Rows { ids } => json!(catalog::rows(db, ids)?),
+            LabelRows { ids } => label_data::rows(db, &ids)?,
+            LabelQueue => label_data::queue(db)?,
+            ChangeLabelQueue { ids, remove } => json!(label_data::change_queue(db, &ids, remove)?),
+            AssignLabelSize { ids, size } => {
+                label_data::assign(db, &ids, size)?;
+                Value::Null
+            }
+            LabelLibrary => label_data::library(db)?,
+            StoreLabelLibrary { document, migrate } => {
+                json!(label_data::store_library(db, document, migrate)?)
+            }
+            ExportLabelDesign { document } => {
+                let Some(path) = dialog()
+                    .add_filter("JSON", &["json"])
+                    .set_file_name(lang.t("Etikett.json", "Label.json"))
+                    .save_file()
+                else {
+                    return Ok(Value::Null);
+                };
+                json!(files::save_design(path, &document)?)
+            }
             Detail { id } => catalog::detail(db, id)?,
             MoveToTrash { id } => {
                 trash::move_to_trash(db, id)?;
@@ -332,6 +376,7 @@ impl Store {
             Save {
                 id,
                 fields,
+                label,
                 confirmed,
                 paths,
             } => {
@@ -339,7 +384,7 @@ impl Store {
                     paths.iter().all(|p| self.picked.contains(p)),
                     "Bitte die Fotos erneut auswählen."
                 );
-                let id = catalog::save(db, id, fields, confirmed, &paths)?;
+                let id = catalog::save_with_label(db, id, fields, confirmed, &paths, label)?;
                 self.picked.clear();
                 json!(id)
             }

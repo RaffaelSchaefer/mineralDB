@@ -20,7 +20,7 @@
   <meta property="og:image:alt" content="Titanite from Bellerberg in the Eifel, photographed by Klaus Schäfer">
   <link rel="icon" href="../assets/crystal-journey.svg" type="image/svg+xml">
   <link rel="preload" as="font" type="font/woff2" href="../assets/manrope.woff2" crossorigin>
-  <link rel="stylesheet" href="../site.css?v=3">
+  <link rel="stylesheet" href="../site.css?v=4">
   <script defer src="../site.js?v=3"></script>
 </head>
 <body>
@@ -212,21 +212,21 @@
           <div class="view">
             <input id="labels" aria-describedby="labels-text" type="radio" name="ansicht">
             <label for="labels">Label designer <svg aria-hidden="true"><use href="#chevron"/></svg></label>
-            <p id="labels-text">Combine specimen fields, fonts and your own SVG artwork. Align elements to the grid and save your design as a reusable template.</p>
+            <p id="labels-text">Give each specimen its own QR link. Add a logo and a background image, then adjust their opacity separately.</p>
             <figure>
-              <a class="screen" href="../screenshots/en/labels.webp" aria-label="Enlarge screenshot of label designer">
-                <img src="../screenshots/en/labels.webp" width="2560" height="1600" loading="lazy" alt="Label designer with a custom template for titanite">
+              <a class="screen" href="../screenshots/en/labels.webp?v=1.1" aria-label="Enlarge the label designer">
+                <img src="../screenshots/en/labels.webp?v=1.1" width="2560" height="1600" loading="lazy" alt="Titanite label with a logo and QR code in the editor. Background image opacity is set to 38%.">
                 <svg aria-hidden="true"><use href="#expand"/></svg>
               </a>
             </figure>
           </div>
           <div class="view">
             <input id="print" aria-describedby="print-text" type="radio" name="ansicht">
-            <label for="print">Print sheets and PDF <svg aria-hidden="true"><use href="#chevron"/></svg></label>
-            <p id="print-text">Set a size for each box. Arrange the sheet for straight cuts or to save paper, then print it or save a PDF.</p>
+            <label for="print">Print preview and PDF <svg aria-hidden="true"><use href="#chevron"/></svg></label>
+            <p id="print-text">Mix label sizes on one sheet to fit different boxes. Check every label before you print or save the sheets as a PDF.</p>
             <figure>
-              <a class="screen" href="../screenshots/en/print.webp" aria-label="Enlarge screenshot of print sheets and pdf">
-                <img src="../screenshots/en/print.webp" width="2560" height="1600" loading="lazy" alt="Ten labels in two sizes with crop marks on a landscape A5 sheet">
+              <a class="screen" href="../screenshots/en/print.webp?v=1.1" aria-label="Enlarge the print preview">
+                <img src="../screenshots/en/print.webp?v=1.1" width="2560" height="1600" loading="lazy" alt="Print preview of ten labels in two sizes on a landscape A5 sheet. The list on the left shows the size for each specimen.">
                 <svg aria-hidden="true"><use href="#expand"/></svg>
               </a>
             </figure>
@@ -240,30 +240,30 @@
         <h2 id="download-title">Download</h2>
         <p>Crystal journey is free and available in English and German. Your collection is stored on your computer. No account is required.</p>
         <a class="link" href="https://github.com/RaffaelSchaefer/mineralDB/releases/latest">
-          <span id="release">Version 1.0.1</span> on GitHub <svg aria-hidden="true"><use href="#external"/></svg>
+          <span id="release">Version 1.1.0</span> on GitHub <svg aria-hidden="true"><use href="#external"/></svg>
         </a>
       </div>
       <div class="installers">
         <div class="installer">
           <svg aria-hidden="true"><use href="#windows"/></svg>
-          <div><h3>Windows</h3><p>x64 <span>EXE</span> <span id="windows-size">13.4 MB</span></p></div>
-          <a class="button primary" id="windows-link" aria-label="Download Crystal journey for Windows" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.0.1/Crystal-journey_1.0.1_x64-setup.exe">
+          <div><h3>Windows</h3><p>x64 <span>EXE</span> <span id="windows-size">14.1 MB</span></p></div>
+          <a class="button primary" id="windows-link" aria-label="Download Crystal journey for Windows" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.1.0/Crystal-journey_1.1.0_x64-setup.exe">
             <svg aria-hidden="true"><use href="#download-icon"/></svg>Download
           </a>
           <p>Open the EXE file and follow the setup wizard. Windows SmartScreen may show a warning because the installer is unsigned.</p>
         </div>
         <div class="installer">
           <svg aria-hidden="true"><use href="#apple"/></svg>
-          <div><h3>macOS</h3><p>Apple Silicon <span>DMG</span> <span id="mac-size">15.8 MB</span></p></div>
-          <a class="button primary" id="mac-link" aria-label="Download Crystal journey for macOS" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.0.1/Crystal-journey_1.0.1_aarch64.dmg">
+          <div><h3>macOS</h3><p>Apple Silicon <span>DMG</span> <span id="mac-size">16.4 MB</span></p></div>
+          <a class="button primary" id="mac-link" aria-label="Download Crystal journey for macOS" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.1.0/Crystal-journey_1.1.0_aarch64.dmg">
             <svg aria-hidden="true"><use href="#download-icon"/></svg>Download
           </a>
           <p>Open the DMG file and drag the app into Applications. Apple has not notarised the app, so macOS may block the first launch.</p>
         </div>
         <div class="installer">
           <svg aria-hidden="true"><use href="#linux"/></svg>
-          <div><h3>Linux</h3><p>x86_64 <span>AppImage</span> <span id="linux-size">95.7 MB</span></p></div>
-          <a class="button primary" id="linux-link" aria-label="Download Crystal journey for Linux as an AppImage" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.0.1/Crystal-journey_1.0.1_amd64.AppImage">
+          <div><h3>Linux</h3><p>x86_64 <span>AppImage</span> <span id="linux-size">96.4 MB</span></p></div>
+          <a class="button primary" id="linux-link" aria-label="Download Crystal journey for Linux as an AppImage" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.1.0/Crystal-journey_1.1.0_amd64.AppImage">
             <svg aria-hidden="true"><use href="#download-icon"/></svg>Download
           </a>
           <p>Mark the AppImage as executable in its file properties. Double-click it to start Crystal journey or <a href="#linux-start">run it in a terminal</a>.</p>
@@ -280,8 +280,8 @@
       </div>
       <div>
         <details>
-          <summary>What’s new in version 1.0?</summary>
-          <p>Design your own labels, combine several box sizes on one sheet and save it as a PDF. Choose which mineral properties and classification numbers to display across your collection. An optional guided tour helps you get started.</p>
+          <summary>What’s new in version 1.1?</summary>
+          <p>Your label list and designs are now saved with your collection. You can share templates with images and QR links. Before printing, you can check all sheets for small text and missing QR codes.</p>
         </details>
         <details>
           <summary>How do I add my first specimen?</summary>
@@ -314,8 +314,8 @@
         <details>
           <summary>How do I run the AppImage in a Linux terminal?</summary>
           <p id="linux-start">Open a terminal in the folder where you saved the AppImage. Run these two commands in order.</p>
-          <pre id="linux-commands"><code>chmod +x Crystal-journey_1.0.1_amd64.AppImage</code>
-<code>./Crystal-journey_1.0.1_amd64.AppImage</code></pre>
+          <pre id="linux-commands"><code>chmod +x Crystal-journey_1.1.0_amd64.AppImage</code>
+<code>./Crystal-journey_1.1.0_amd64.AppImage</code></pre>
           <p>If you see a FUSE error, follow the <a href="https://docs.appimage.org/user-guide/troubleshooting/fuse.html">AppImage instructions for your distribution</a>.</p>
         </details>
         <details>

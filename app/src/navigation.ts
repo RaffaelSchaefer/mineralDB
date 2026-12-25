@@ -36,7 +36,6 @@ export type Route = {
   settings?: SettingsView;
   review?: ReviewView;
   selection?: ReadonlySet<number>;
-  job?: LabelJob;
   print?: boolean;
   page: Page;
   filter: Filter;
@@ -98,17 +97,12 @@ export function afterDelete(history: History, id: number): History {
   const previous = travel(history, -1);
   const keep = (entry: Route) => entry.id !== id;
   function remove(route: Route) {
-    if (!route.selection?.has(id) && !route.job?.ids.includes(id)) return route;
+    if (route.page === "Etiketten" && route.focus === id)
+      return { ...route, focus: null };
+    if (!route.selection?.has(id)) return route;
     const selection = new Set(route.selection);
     selection.delete(id);
-    return {
-      ...route,
-      selection,
-      job: route.job && {
-        ...route.job,
-        ids: route.job.ids.filter((i) => i !== id),
-      },
-    };
+    return { ...route, selection };
   }
   return {
     past: previous.past.filter(keep).map(remove),

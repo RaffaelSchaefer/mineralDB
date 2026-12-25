@@ -16,17 +16,25 @@ fn new_file(path: &Path) -> Result<NamedTempFile> {
     )?)
 }
 
-pub fn save_pdf(mut path: PathBuf, bytes: &[u8]) -> Result<()> {
+fn save_bytes(mut path: PathBuf, extension: &str, bytes: &[u8]) -> Result<PathBuf> {
     if !path
         .extension()
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("pdf"))
+        .is_some_and(|ext| ext.eq_ignore_ascii_case(extension))
     {
-        path.add_extension("pdf");
+        path.add_extension(extension);
     }
     let mut file = new_file(&path)?;
     file.write_all(bytes)?;
-    file.persist_noclobber(path)?;
-    Ok(())
+    file.persist_noclobber(&path)?;
+    Ok(path)
+}
+
+pub fn save_pdf(path: PathBuf, bytes: &[u8]) -> Result<()> {
+    save_bytes(path, "pdf", bytes).map(|_| ())
+}
+
+pub fn save_design(path: PathBuf, document: &serde_json::Value) -> Result<PathBuf> {
+    save_bytes(path, "json", &serde_json::to_vec_pretty(document)?)
 }
 
 pub fn backup(db: &Connection, path: &Path) -> Result<()> {
@@ -61,6 +69,9 @@ pub fn restore(db: &mut Connection, path: &Path, folder: &Path) -> Result<PathBu
     }
     if version >= 6 {
         expected.execute_batch(include_str!("locations.sql"))?;
+    }
+    if version >= 7 {
+        expected.execute_batch(include_str!("label_data.sql"))?;
     }
     let mut current = expected
         .prepare("SELECT name,sql FROM sqlite_schema WHERE sql IS NOT NULL ORDER BY name")?;

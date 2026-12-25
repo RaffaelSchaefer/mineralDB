@@ -3,68 +3,221 @@ import {
   createDesign,
   fields,
   fonts,
+  maxDesignItems,
   presets,
   presetName,
   isPresetName,
+  qrLinkIssue,
   type Template,
 } from "./design.ts";
-import { orderSheet } from "./order.ts";
+import { imageLimits } from "./logo.ts";
+import { orderSheet, validSheet } from "./order.ts";
 
 export type Draft = Template & { name?: string };
 export type Saved = Template & { name: string };
-const library = "labels.templates.v1";
-const recent = "labels.draft.v1";
 
-function valid(d: Draft) {
-  const { design, sheet } = d;
+export type Library = {
+  version: 1;
+  templates: Saved[];
+  favorite: string;
+  unreadable: unknown[];
+};
+
+const color = (value: string) =>
+  typeof value === "string" && /^#[a-f0-9]{6}$/iu.test(value);
+const validOpacity = (alpha: number) =>
+  Number.isFinite(alpha) && alpha >= 0 && alpha <= 1;
+function validImage(value: string, limit: number) {
+  if (
+    typeof value !== "string" ||
+    value.length > limit ||
+    !/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]+=*$/u.test(value)
+  )
+    return false;
+  try {
+    // Nur den PNG-Kopf lesen. Große Bildbibliotheken nicht bei jedem Öffnen dekodieren.
+    const bytes = Uint8Array.from(atob(value.slice(22, 54)), (c) =>
+      c.charCodeAt(0),
+    );
+    const data = new DataView(bytes.buffer);
+    return (
+      data.getUint32(8) === 13 &&
+      data.getUint32(12) === 0x49484452 &&
+      [data.getUint32(16), data.getUint32(20)].every((n) => n > 0 && n <= 1200)
+    );
+  } catch {
+    return false;
+  }
+}
+function valid(value: unknown): value is Draft {
+  if (!value || typeof value !== "object") return false;
+  const { design, sheet, marks, name } = value as Draft;
+  const seen = new Set<string>();
   return (
     !!design &&
-    !!sheet &&
+    validSheet(sheet) &&
+    typeof marks === "boolean" &&
+    (name === undefined ||
+      (typeof name === "string" && !!name.trim() && name.length <= 70)) &&
     presets.includes(design.preset) &&
-    [sheet.width, sheet.height].every(
-      (n) => Number.isFinite(n) && n > 0 && n <= 5080,
-    ) &&
-    (!design.logo || design.logo.startsWith("data:image/png;base64,")) &&
+    ["none", "single", "double"].includes(design.frame) &&
+    color(design.ink) &&
+    color(design.paper) &&
+    (design.logo === undefined || validImage(design.logo, imageLimits.logo)) &&
+    (design.logoOpacity === undefined || validOpacity(design.logoOpacity)) &&
+    (design.background === undefined ||
+      (!!design.background &&
+        validImage(design.background.image, imageLimits.background) &&
+        validOpacity(design.background.opacity) &&
+        ["cover", "contain"].includes(design.background.fit))) &&
+    (design.qrLink === undefined ||
+      (typeof design.qrLink === "string" && !qrLinkIssue(design.qrLink))) &&
     Array.isArray(design.items) &&
-    design.items.every(
-      (i) =>
+    design.items.length > 0 &&
+    design.items.length <= maxDesignItems &&
+    design.items.every((i) => {
+      if (
+        !i ||
+        typeof i.field !== "string" ||
+        (i.field !== "text" && seen.has(i.field))
+      )
+        return false;
+      seen.add(i.field);
+      const b = i.box;
+      return (
         Object.hasOwn(fields, i.field) &&
+        typeof i.font === "string" &&
         Object.hasOwn(fonts, i.font) &&
         typeof i.text === "string" &&
+        i.text.length <= 500 &&
+        typeof i.visible === "boolean" &&
+        typeof i.bold === "boolean" &&
+        (i.withCompanions === undefined ||
+          typeof i.withCompanions === "boolean") &&
+        ["left", "center", "right"].includes(i.align) &&
+        color(i.color) &&
         Number.isFinite(i.size) &&
         i.size > 0 &&
-        (!i.box || [i.box.x, i.box.y, i.box.w, i.box.h].every(Number.isFinite)),
-    )
+        (b === undefined ||
+          (!!b &&
+            [b.x, b.y, b.w, b.h].every(Number.isFinite) &&
+            b.x >= 0 &&
+            b.y >= 0 &&
+            b.w > 0 &&
+            b.h > 0 &&
+            b.x + b.w <= 100.000001 &&
+            b.y + b.h <= 100.000001))
+      );
+    }) &&
+    // Ein Upgrade ergänzt alle fehlenden Standardfelder.
+    design.items.filter((item) => item.field === "text").length +
+      Object.keys(fields).length -
+      1 <=
+      maxDesignItems
   );
 }
 
-export function savedTemplates(): Saved[] {
-  let list: Saved[] = [];
-  try {
-    const entries: Saved[] = JSON.parse(localStorage.getItem(library) ?? "[]");
-    list = entries.filter((d) => d?.name?.trim() && valid(d));
-    // Übernehme den letzten ungespeicherten Entwurf aus dem alten Dialog.
-    const draft: Draft = JSON.parse(localStorage.getItem(recent) ?? "null");
-    if (draft && valid(draft)) {
-      const original =
-        list.find((entry) => entry.name === draft.name)?.design ??
-        // Der frühere Dialog verwendete immer die deutsche Standardfußzeile.
-        createDesign(draft.design.preset, "Mineraliensammlung");
-      if (JSON.stringify(draft.design) !== JSON.stringify(original))
-        list.unshift({
-          ...draft,
-          name: unusedName(t("Letzter Entwurf", "Last draft"), list),
-        });
-    }
-  } catch {
-    // Gespeicherte Designs bleiben auch bei einem beschädigten Entwurf erhalten.
-  }
-  return list;
+// Neue Felder in älteren Designs anbieten, ohne das Druckbild zu ändern.
+function upgrade(draft: Saved): Saved {
+  const items = draft.design.items;
+  const added = createDesign(draft.design.preset)
+    .items.filter(({ field }) => !items.some((i) => i.field === field))
+    .map((item) => ({ ...item, visible: false }));
+  if (!added.length) return draft;
+  return { ...draft, design: { ...draft.design, items: [...items, ...added] } };
 }
 
-export function storeTemplates(list: Saved[]) {
-  localStorage.setItem(library, JSON.stringify(list));
-  localStorage.removeItem(recent);
+export function readLibrary(value: unknown): Library {
+  const data = value as Library | null;
+  if (data === null)
+    return {
+      version: 1,
+      templates: [],
+      favorite: "Sammlungsdose",
+      unreadable: [],
+    };
+  if (
+    !data ||
+    data.version !== 1 ||
+    !Array.isArray(data.templates) ||
+    typeof data.favorite !== "string" ||
+    (data.unreadable !== undefined && !Array.isArray(data.unreadable))
+  )
+    throw new Error(
+      t(
+        "Die Designbibliothek ist nicht lesbar.",
+        "The design library is unreadable.",
+      ),
+    );
+  const templates: Saved[] = [];
+  const unreadable: unknown[] = [...(data.unreadable ?? [])];
+  const names = new Set<string>();
+  for (const draft of data.templates) {
+    if (
+      !valid(draft) ||
+      !draft.name ||
+      names.has(draft.name.trim().toLowerCase())
+    ) {
+      unreadable.push(draft);
+      continue;
+    }
+    names.add(draft.name.trim().toLowerCase());
+    templates.push(upgrade(draft));
+  }
+  return { version: 1, templates, favorite: data.favorite, unreadable };
+}
+
+export function legacyLibrary([list, draft, favorite]: (string | null)[]):
+  | Library
+  | undefined {
+  if (!list && !draft && !favorite) return;
+  const unreadable: unknown[] = [];
+  function parse(raw: string) {
+    try {
+      return JSON.parse(raw) as unknown;
+    } catch {
+      return raw;
+    }
+  }
+  const parsed = list ? parse(list) : [];
+  if (!Array.isArray(parsed)) unreadable.push(parsed);
+  const data = readLibrary({
+    version: 1,
+    templates: Array.isArray(parsed) ? parsed : [],
+    favorite: favorite || "Sammlungsdose",
+    unreadable,
+  });
+  if (draft) {
+    const last = parse(draft);
+    if (valid(last)) {
+      const original =
+        data.templates.find((d) => d.name === last.name)?.design ??
+        createDesign(last.design.preset, "Mineraliensammlung");
+      const entry = upgrade({
+        ...last,
+        name: unusedName(t("Letzter Entwurf", "Last draft"), data.templates),
+      });
+      if (JSON.stringify(entry.design) !== JSON.stringify(original))
+        data.templates.unshift(entry);
+    } else if (last !== null) data.unreadable.push(last);
+  }
+  return data;
+}
+
+export function importDesign(value: unknown, list: Saved[]) {
+  const file = value as { version?: number; template?: unknown } | null;
+  if (file?.version !== 1 || !valid(file.template) || !file.template.name)
+    throw new Error(
+      t(
+        "Diese Datei enthält kein gültiges Etikettendesign.",
+        "This file does not contain a valid label design.",
+      ),
+    );
+  const entry = file.template;
+  return upgrade({
+    ...entry,
+    name: unusedName(file.template.name.trim(), list),
+  });
 }
 
 export function builtin(
@@ -82,18 +235,6 @@ export const designName = (draft: Draft) =>
   draft.name ?? presetName(draft.design.preset);
 export const designKey = (draft: Draft) =>
   draft.name ? "saved:" + draft.name : draft.design.preset;
-const standard = "labels.default.v1";
-export function defaultKey() {
-  try {
-    return localStorage.getItem(standard) || "Sammlungsdose";
-  } catch {
-    return "Sammlungsdose";
-  }
-}
-export function setDefaultKey(value: string) {
-  localStorage.setItem(standard, value);
-}
-
 export function nameError(name: string, templates: Saved[], original?: string) {
   const key = name.trim().toLowerCase();
   if (!key) return t("Gib einen Namen ein.", "Enter a name.");

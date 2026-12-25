@@ -219,8 +219,8 @@ export function planSheet(
   if (mode === "manual") {
     if (different)
       return sheetIssue(
-        "Für vorgestanzte Bögen müssen alle Etiketten gleich groß sein. Setze die Einzelgrößen zurück oder wähle eine automatische Anordnung.",
-        "All labels on a pre-cut sheet must be the same size. Reset individual sizes or choose an automatic layout.",
+        "Die Einzelgrößen passen nicht zum vorgestanzten Bogen. Verwende das Rastermaß oder wähle eine automatische Anordnung.",
+        "Individual sizes do not match the pre-cut sheet. Use the slot size or choose an automatic layout.",
       );
     return layoutSheet(sheet, count);
   }

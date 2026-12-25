@@ -178,6 +178,12 @@ jobs:
         run: |
           flags=()
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); fi
+          # Den passenden Changelog-Abschnitt vor die automatisch erzeugten PR-Hinweise setzen.
+          notes=$(awk -v version="${GITHUB_REF_NAME#v}" '
+            /^## / { if (selected) exit; selected = ($2 == version); next }
+            selected { print }
+          ' ../CHANGELOG.md)
+          if [[ -n "$notes" ]]; then flags+=(--notes "$notes"); fi
           # Installer, Update-Pakete und ihre Liste. Die Signaturen stehen in latest.json.
           { find artifacts -type f ! -name '*.sig' -print0; printf 'latest.json\0'; } |
             xargs -0 gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \

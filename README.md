@@ -6,6 +6,8 @@ Crystal journey verwaltet deine Mineraliensammlung lokal auf deinem Rechner. Auf
 
 [Explore the app and download Crystal journey in English](https://raffaelschaefer.github.io/mineralDB/en/). To switch to English, select **English** on the welcome screen or search for **Language** in **Einstellungen** (Settings). The setting also applies to the guided tour and Excel column headings.
 
+[Was ist neu in Crystal journey?](CHANGELOG.md)
+
 ## Ausprobieren
 
 Wähle beim ersten Start **Erste Stufe anlegen**, gib unter **Mineral** zum Beispiel „Fluorit“ ein und speichere die Stufe. Nur der Mineralname ist erforderlich. Nummer, Fundort und Fotos kannst du sofort oder später ergänzen. Direkt ausgewählte Fotos dürfen beliebige Dateinamen haben.
@@ -59,21 +61,36 @@ Bei leerer Sammlung erklärt der Rundgang, wie du Stufen anlegst, Fotos hinzufü
 
 ## Etiketten für Sammlungsdosen
 
+### Stufen sammeln und Dosengrößen zuweisen
+
+1. Markiere in der **Sammlung** die gewünschten Stufen oder grenze die Treffer ein. **Zur Etikettenliste** hängt die Auswahl in Listenreihenfolge an. Ohne Markierung werden nur eingegrenzte Treffer hinzugefügt. Wenn alle Stufen zu sehen sind, öffnet **Etiketten** die bestehende Liste. Eine Stufe kommt höchstens einmal darin vor.
+2. Auch in der Detailansicht kannst du eine Stufe hinzufügen. Beim Anlegen einer Stufe findest du unter **Etikett** die Option **Beim Speichern zur Etikettenliste hinzufügen**. Dort kannst du auch die Dosengröße und den Vorbesitz eintragen. Der Vorbesitz wird ausschließlich aus deinen Angaben übernommen.
+3. Direkt unter **Etiketten** kannst du mit **Stufen auswählen** oder **Hinzufügen** die Sammlung durchsuchen. Häkchen bleiben auch über mehrere Suchanfragen hinweg gesetzt. Bereits aufgenommene Stufen erkennst du an **Im Auftrag**. Über **In Sammlung filtern** erreichst du die weiteren Filter.
+4. Bei einer vorhandenen Liste öffnet **Etiketten** direkt den **Druckauftrag**. Suche dort nach Mineral oder Nummer. Mit der Eingabetaste springst du zum ersten Treffer. Die Suche und die Markierungen helfen beim Bearbeiten. Gedruckt wird der ganze Auftrag. Entferne einzelne Stufen mit dem Kreuz oder mehrere markierte Stufen mit dem Papierkorbsymbol. Die Sammlung bleibt dabei erhalten. Löschst du dagegen eine Stufe aus der Sammlung, verschwindet sie auch aus dem Auftrag.
+5. Klicke neben einer Stufe auf ihre Maße oder markiere mehrere Stufen und wähle **Größe**. Mit Fokus auf einer Markierung oder Stufe wählst du mit **1**, **2** und **3** die Formate **25 × 25**, **40 × 30** und **55 × 37 mm**. Ohne Markierung gilt die Taste für die fokussierte Stufe. Eigene Maße kannst du unter **Standardgröße** als Dosenformat speichern.
+6. Individuell zugewiesene Größen bleiben an der Stufe gespeichert, auch wenn sie gerade der Standardgröße entsprechen. Zurücksetzen löscht die Zuordnung. Anschließend gilt die Standardgröße des jeweiligen Druckauftrags. Unter **…** in der Kopfzeile der Liste kannst du alle Größen zurücksetzen oder die Liste leeren.
+
 ### Designs anlegen und verwalten
 
-Öffne **Etiketten → Designs** in der Seitenleiste. Über **Neues Design** startest du mit einer leeren Fläche. Alternativ kannst du eine der vier Vorlagen anpassen. **Sammlungsdose** setzt Mineral, Paragenese, Fundort und Nummer in einen Doppelrahmen. **Vorbesitz** und **Fußzeile** sind frei bearbeitbar. Die Vorschau funktioniert auch ohne ausgewählte Stufen.
+Öffne **Etiketten → Designs** in der Seitenleiste. **Neues Design** startet mit einer leeren Fläche. Alternativ kannst du eine der vier Vorlagen anpassen. Die Vorschauen verwenden die aktuelle Stufe deines Auftrags oder eine Beispielstufe. Mit **Verwenden** übernimmst du ein Design für den Auftrag.
 
-- Blende Felder ein oder aus. Ziehe ein Feld an die gewünschte Stelle und ändere seine Größe an der unteren rechten Ecke. Position und Größe kannst du auch in Millimetern eingeben. Die Schrift passt sich dem verfügbaren Platz an. Der QR-Code enthält die Stufennummer. Die App wandelt eigene SVG-Logos lokal in transparente PNGs um.
-- Über die Werkzeugleiste stellst du Schrift, Ausrichtung, Raster, Achsen und Einrasten ein. Mit **Alt** kannst du frei ziehen. **?** erklärt die Bedienung. Die Hilfslinien sind nur im Editor sichtbar.
-- **Design speichern** legt das Design auf diesem Gerät ab. Mit dem Stern bestimmst du den Standard. Unter **…** kannst du eigene Designs umbenennen, duplizieren und löschen. Die Designs gehören nicht zur SQLite-Sicherung.
+- **Sammlungsdose** setzt Mineral, Paragenese, Fundort und Nummer in einen Doppelrahmen. Wenn das Feld **Vorbesitz** sichtbar und sein Text leer ist, verwendet es den Eintrag der jeweiligen Stufe. Ein fester Text im Design gilt für alle Stufen. Kontrolliere ihn und die Fußzeile im Druckauftrag.
+- **Systematik** kann Formel, Kristallsystem, Strunz 9 und Lapis aus dem eingebauten Mineralienverzeichnis anzeigen. Unter **Freitext** fügt das Plus Platzhalter wie `Nr. {Nummer}` ein. Deutsche und englische Platzhalter funktionieren unabhängig von der Sprache der App.
+- **QR-Code** enthält standardmäßig die Stufennummer. Unter **Link** gibst du eine Webadresse mit `https://` oder `http://` ein. Für einen eigenen Link je Stufe setzt du mit **Nummer einfügen** den Platzhalter in die Adresse, etwa `https://beispiel.de/stufen/{Nummer}`. **Beim Scannen** zeigt die fertige Adresse einschließlich kodierter Sonderzeichen. Ohne Platzhalter ist der Link für alle Stufen gleich. Die App ruft ihn nicht auf.
+- **Logo oder Bild** fügt ein verschiebbares Bildfeld ein. Wähle im Feld **Logo** eine eigene Bilddatei oder das eingebaute Kristallsymbol. Unter **Hintergrund & Rahmen** lädst du unabhängig davon ein Hintergrundbild. **Ausfüllen** beschneidet bei Bedarf die Ränder, **Einpassen** zeigt das ganze Bild. Beide Varianten erhalten das Seitenverhältnis.
+- Für Logo und Hintergrund kannst du die **Deckkraft** unabhängig von 0 bis 100 % regeln. Transparente Bereiche bleiben erhalten. Die App bettet PNG, JPEG, WebP, GIF und SVG lokal als Standbild ein. Für Rasterbilder gelten höchstens 15 MB und 50 Megapixel, für eigenständige SVG-Dateien 1 MB.
+- Wähle ein Feld auf dem Etikett oder in der Feldliste. Die Eigenschaften zeigen die passenden Einstellungen für Schrift, Farbe, Position und Größe. Bei schmalem Fenster wechselst du zwischen **Felder** und **Eigenschaften**. Mit **Vorschau** siehst du das Druckbild ohne Hilfslinien oder Griffe.
+- Ziehe ein Feld an die gewünschte Stelle und ändere seine Größe an einer der vier Ecken. Position und Größe kannst du auch in Millimetern eingeben. Pfeiltasten verschieben um 0,1 mm, mit **Umschalt** um 1 mm. **Alt** setzt beim Ziehen das Einrasten aus. **Esc** hebt die Feldauswahl auf, **Entf** blendet das Feld aus. **Strg/⌘ + Z** macht Änderungen rückgängig, **Strg/⌘ + Y** oder **Strg/⌘ + Umschalt + Z** stellt sie wieder her. **Strg/⌘ + S** speichert das Design.
+- Über **Vergleichen** prüfst du alle drei Standardformate nebeneinander. Die Schrift passt sich dem verfügbaren Platz an. Für schmale Felder steht DejaVu Sans Condensed zur Wahl.
+- **Design speichern** legt das Design in der Sammlung ab. Der Stern bestimmt den Standard. Unter **…** kannst du eigene Designs umbenennen, duplizieren, löschen oder als JSON exportieren. **Importieren** behält gleichnamige Designs und vergibt für die Kopie einen neuen Namen. Prüfe Texte, Links und eingebettete Bilder, bevor du ein Design weitergibst.
 
-### Druckauftrag vorbereiten
+### Druckauftrag prüfen und ausgeben
 
-1. Markiere in der **Sammlung** die gewünschten Stufen und klicke oben auf **Etiketten**. Ohne Markierung übernimmt der Druckauftrag die Treffer nur, wenn Suche oder Filter die Liste eingegrenzt haben. Zeigt die Liste alle Stufen, bleibt der Auftrag ohne Markierung leer. Die Reihenfolge der Liste bleibt erhalten.
-2. Wähle das Design und die Standardgröße. Pro Stufe kannst du **25 × 25**, **40 × 30**, **55 × 37 mm** oder eigene Maße einstellen. Ein Klick auf ein Etikett in der automatischen Vorschau wählt die Stufe in der Liste aus. **Einzelansicht** zeigt sie vergrößert.
-3. Der **Abstand** beträgt zunächst 3 mm. Unter **Blatt & Druck** kannst du Zeilen- und Spaltenabstand getrennt einstellen, Papierformat (DIN A3 bis A6 oder eigenes Format), Ränder, Kopien und Schnittmarken wählen. Bei 0 mm genügt ein gemeinsamer Schnitt zwischen den Etiketten.
-4. **Gerade Schnitte** ordnet die Etiketten in Reihen an. **Papier sparen** probiert zusätzlich gedrehte Etiketten aus. Die Auswahl zeigt den jeweiligen Blattbedarf an. Für **Vorgestanzter Bogen** verwendest du ein einheitliches Raster. Klicke auf Blatt 1 den ersten freien Platz an.
-5. Mit **PDF speichern** erhältst du den fertigen Druckbogen. **Drucken …** öffnet auf dem Mac den Druckdialog. Unter Windows und Linux öffnet sich das PDF-Programm. Wähle **Tatsächliche Größe** oder **100 %** und miss beim ersten Versuch ein Etikett auf Normalpapier nach.
+1. **Gerade Schnitte** ordnet die Etiketten in Reihen an. **Papier sparen** probiert zusätzlich gedrehte Etiketten aus. Ein Klick in die automatische Bogenvorschau wählt eine Stufe aus. Ein Doppelklick oder **Etikett** zeigt sie vergrößert. Die kleine Blattübersicht markiert, wo sie gedruckt wird. Bei schmalem Fenster wechselst du zwischen **Stufen** und **Einstellungen**.
+2. Unter **Blatt & Druck** stellst du Papierformat (DIN A3 bis A6 oder eigene Maße), Ränder, Abstände, Kopien und Schnittmarken ein. Der Abstand beträgt anfangs 3 mm. Bei 0 mm genügt ein gemeinsamer Schnitt. Die letzten gültigen Einstellungen, benannte Blattprofile und eigene Standardgrößen bleiben auf diesem Gerät gespeichert.
+3. Für **Vorgestanzter Bogen** verwendest du ein einheitliches Raster. Bei abweichenden Dosengrößen lässt sich das Rastermaß nur für diesen Bogen anwenden. Klicke auf Blatt 1 den ersten freien Platz an. Bei einem Neustart beginnt die App wieder mit Platz 1.
+4. Unter dem Bogen siehst du Hinweise zum aktuellen Blatt. **Prüfen** untersucht den gesamten Auftrag. Klicke auf einen Hinweis, um das betroffene Etikett zu öffnen. Über den Mineralnamen unter dem Etikett kannst du die Stufendaten korrigieren. Kleine Schrift, fehlende Zeichen und kleine oder fehlende QR-Codes lösen Hinweise aus. Leere Etiketten musst du vor der Ausgabe korrigieren. **PDF speichern** und **Drucken …** führen diese Prüfung automatisch durch.
+5. Auf macOS und Windows öffnet **Drucken …** den Systemdialog. Unter Linux oder wenn der Windows-Druckdialog nicht verfügbar ist, öffnet sich das PDF-Programm. Wähle das passende Papierformat und **Tatsächliche Größe** oder **100 %**. Für einen Probedruck auf Normalpapier kannst du den **50-mm-Kontrollstrich** einschalten. Miss die Strecke zwischen den beiden äußeren Querstrichen nach. Dafür muss ein ausreichend langer Blattrand mindestens 9 mm breit sein.
 
 ## Kenndaten und Mineralienatlas
 
@@ -148,7 +165,9 @@ Der Assistent startet dasselbe Programm mit `--mcp` und spricht über stdin und 
 
 SQLite mit FTS5, getrennten Fundorten und Fotoverweisen. Jede Stufe hat eine eigene ID. Der Import ermittelt das Land anhand des letzten Ortsbestandteils und der [Zuordnungstabelle](app/src-tauri/src/countries.json). Erwerbsart, Quelle und Jahr sind Näherungen aus den Altspalten. Unklare Freitexte bleiben im Originaldatensatz erhalten. Die Werte werden in ganzen Pfennigen bzw. Cent gespeichert.
 
-Die Datenbankversion 6 speichert zu übernommenen Positionen die Quelle, die Trefferart und die Zuordnung zur letzten Übernahme. SQLite-Sicherungen enthalten diese Angaben und die optionalen Atlas-Links. Die App aktualisiert ältere Datenbanken und Sicherungen der Versionen 1 bis 5 beim Öffnen. Ältere App-Versionen können Version 6 nicht öffnen. Erstelle vor einem Wechsel bei Bedarf eine Sicherung mit der alten Version.
+**Datenbankversion 7.** SQLite-Sicherungen enthalten auch Etikettenliste, Dosengrößen, Vorbesitz und eigene Designs mit Logos und Standardauswahl. Die App übernimmt bisher auf diesem Gerät gespeicherte Designs beim ersten Start. Nicht lesbare Einträge bleiben erhalten und können unter **Designs** als Originaldaten gesichert werden. Die Geräteinstellungen für Papier und Druck sind von der Datenbanksicherung ausgenommen.
+
+Die App aktualisiert ältere Datenbanken und Sicherungen der Versionen 1 bis 6 beim Öffnen. Bei einer Wiederherstellung ersetzt die Sicherung auch die Etikettendaten. Ältere Sicherungen enthalten diese noch nicht. Die bisherige Sammlung wird vorher automatisch gesichert. **Ältere App-Versionen können Version 7 nicht öffnen.** Wenn du zurückwechseln möchtest, erstelle vor dem ersten Start eine Sicherung mit der alten Version.
 
 ## Fotoindex
 
@@ -212,6 +231,8 @@ npm run tauri build -- --bundles appimage
 Die Ausgabe liegt unter `app/src-tauri/target/release/bundle/`. [Prüfprotokoll](design-qa.md) und [Designentscheidungen](research/00-zusammenfassung.md).
 
 ### Pipeline, Release und Updates
+
+Für jedes Release in [CHANGELOG.md](CHANGELOG.md) einen Abschnitt im Format `## Version – Datum` ergänzen. Die Versionsnummer ohne `v` schreiben. Der Workflow stellt diesen Abschnitt den automatisch erstellten GitHub-Notizen voran.
 
 [`.github/workflows/app.yml`](.github/workflows/app.yml) prüft jeden Push auf `main` und jeden Pull Request, der `app/` ändert: Formatierung, Lint, Typen, Tests, `cargo fmt` und `clippy`. Gebaut wird nur beim manuellen Start (Bundles als Artefakte am Lauf) und bei einem Tag. Ein Release entsteht aus einem Tag. Vorher die Version in `app/package.json`, `app/src-tauri/Cargo.toml` und `app/src-tauri/tauri.conf.json` zusammen anheben, beide Lockdateien aktualisieren und die Änderungen committen.
 
