@@ -487,6 +487,9 @@ function App() {
           parent={page}
           place={place}
           prefs={prefs}
+          setFactFields={(factFields) =>
+            setPrefs((p) => ({ ...p, factFields }))
+          }
           back={() => go(-1)}
           position={position}
           total={ids?.length ?? 0}

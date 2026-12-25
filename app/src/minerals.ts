@@ -56,7 +56,10 @@ const variants = new Map([
   ["zinckenit", "Zinkenit"],
 ]);
 
-export function mineralLookup(entries: Mineral[]) {
+export function mineralLookup(
+  entries: Mineral[],
+  hasDetails?: (id: string) => boolean,
+) {
   const names = new Map<string, Mineral>();
   const aliases = new Map<string, Mineral | null>();
   for (const entry of entries) {
@@ -79,7 +82,11 @@ export function mineralLookup(entries: Mineral[]) {
   return (name: string): Mineral | undefined => {
     const key = clean(name).toLowerCase();
     const entry = names.get(key) ?? aliases.get(key);
-    if (entry?.formula || entry?.system || entry?.mohs) return entry;
+    if (
+      entry &&
+      (entry.formula || entry.system || entry.mohs || hasDetails?.(entry.id))
+    )
+      return entry;
     return undefined;
   };
 }

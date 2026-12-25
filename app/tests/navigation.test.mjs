@@ -125,6 +125,17 @@ test("optional features default to enabled and older device preferences are pres
     assert.equal(fresh[key], true);
   saved = JSON.stringify({ theme: "dark", size: 2 });
   assert.deepEqual(getPrefs(), { ...fresh, theme: "dark", size: 2 });
+  saved = JSON.stringify({
+    mineralFacts: false,
+    factFields: ["lapis", "lapis", "discard"],
+  });
+  assert.deepEqual(getPrefs(), {
+    ...fresh,
+    mineralFacts: false,
+    factFields: ["lapis"],
+  });
+  saved = JSON.stringify({ factFields: [] });
+  assert.deepEqual(getPrefs().factFields, []);
   saved = JSON.stringify({ labelsEnabled: false, excelEnabled: false });
   assert.deepEqual(getPrefs(), {
     ...fresh,

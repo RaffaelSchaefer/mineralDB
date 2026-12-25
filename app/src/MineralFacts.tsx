@@ -1,17 +1,27 @@
-import { Fragment } from "react";
+import { Fragment, lazy, Suspense, useState, type ReactNode } from "react";
 import {
   Button,
+  Spinner,
   Popover,
   PopoverSurface,
   PopoverTrigger,
 } from "@fluentui/react-components";
-import { Info16Regular } from "@fluentui/react-icons";
-import { mineralLookup, type Mineral } from "./minerals";
-import data from "./minerals.json";
+import {
+  Info16Regular,
+  Cube20Regular,
+  DataBarHorizontal20Regular,
+  DataLine20Regular,
+  DataHistogram20Regular,
+  ChevronRight16Regular,
+} from "@fluentui/react-icons";
+import FactFieldPicker from "./FactFieldPicker";
+import { fieldLabels, type FactField } from "./factFields";
+import { dates, mineralInfo } from "./mineralInfo";
 
-// Erst mit der ersten Detailansicht geladen, dann für alle Stufen wiederverwendet.
-const lookup = mineralLookup(data.entries);
-const date = data.date.split("-").reverse().join(".");
+const Morphology = lazy(() => import("./morphology/Morphology"));
+const CompositionChart = lazy(() => import("./CompositionChart"));
+const PatternChart = lazy(() => import("./PatternChart"));
+type Info = NonNullable<ReturnType<typeof mineralInfo>>;
 
 // Schematische Kristallformen. Außenkanten, sichtbare Innenkanten, Seitenfläche.
 const crystals: Record<string, string[]> = {
@@ -90,90 +100,208 @@ function Hardness({ value }: { value: string }) {
   );
 }
 
-function Source({ entry }: { entry: Mineral }) {
+function Source({ info }: { info: Info }) {
+  const { entry, pattern, code, extra, chemistry } = info;
   return (
-    <Popover positioning="above-end" closeOnScroll>
+    <Popover
+      positioning={{
+        position: "before",
+        autoSize: "height",
+        overflowBoundaryPadding: { top: 36, bottom: 8 },
+      }}
+    >
       <PopoverTrigger disableButtonEnhancement>
         <Button
           size="small"
           appearance="subtle"
           icon={<Info16Regular />}
-          iconPosition="after"
-          aria-label="Wikidata – Quelle und Datenstand"
-          title="Datenquelle und Stand anzeigen"
-        >
-          Wikidata
-        </Button>
+          aria-label="Quellen und Datenstand"
+          title="Quellen und Datenstand"
+        />
       </PopoverTrigger>
       <PopoverSurface
         className="mineralSource"
-        aria-label="Quelle der Kenndaten"
-        tabIndex={-1}
+        aria-label="Quellen der Kenndaten"
+        tabIndex={0}
       >
-        <strong>{entry.name}</strong>
-        <small>
-          Wikidata · {entry.id} · Stand {date}
-        </small>
+        <strong>
+          {entry.name} · {entry.id}
+        </strong>
         <p>
-          Die Angaben gelten für das Mineral. Sie werden offline nachgeschlagen
-          und ändern deine Stufe nicht.
+          Referenzdaten zur Mineralart. Deine Stufe kann davon abweichen. Die
+          Angaben werden offline geladen.
         </p>
-        {(entry.id === "Q171917" || entry.id === "Q178397") && (
-          <p>
-            Die Mohs-Härte folgt der Referenzskala des US National Park Service.
-          </p>
-        )}
+        <ul>
+          <li>
+            Wikidata · Grunddaten vom {dates.catalogue}
+            {extra && ", IMA und Kristallographie vom " + dates.properties}
+          </li>
+          {code && (
+            <li>
+              Systematik · Wikidata und Wikipedia (de), Stand{" "}
+              {dates.classifications}. Eine Lapis-Gruppe kann mehrere Minerale
+              enthalten.
+            </li>
+          )}
+          {extra?.revision && (
+            <li>
+              Wikipedia (de) · Infobox Mineral, Version {extra.revision} · CC
+              BY-SA 4.0
+            </li>
+          )}
+          {chemistry && <li>Elementmassen · CIAAW 2024</li>}
+          {pattern && (
+            <li>
+              Handbook of Mineralogy · {pattern.source}.pdf · Dichte,
+              Gitterparameter, Z und Messreihen
+            </li>
+          )}
+          {(entry.id === "Q171917" || entry.id === "Q178397") && (
+            <li>Mohs-Skala · US National Park Service</li>
+          )}
+        </ul>
+        <p>
+          Weitere Nachweise unter „Einstellungen → Allgemein → Lizenzhinweise“.
+        </p>
       </PopoverSurface>
     </Popover>
   );
 }
 
-export default function MineralFacts({ name }: { name: string }) {
-  const entry = lookup(name);
-  if (!entry) return null;
-  const { formula, system, mohs } = entry;
+function FactValue({ field, value }: { field: FactField; value: string }) {
+  if (field === "formula")
+    return (
+      <dd className="formula">
+        {value
+          .replace(/\s*\*\s*(?=[^*]*H₂O)/gu, "·")
+          .split(/(?=[([{·])/u)
+          .map((part, i) => (
+            <Fragment key={i}>
+              {i > 0 && <wbr />}
+              {part}
+            </Fragment>
+          ))}
+      </dd>
+    );
+  if (field === "mohs") return <Hardness value={value} />;
   return (
-    <article className="mineralFacts">
+    <dd>
+      {field === "system" && <Crystal system={value} />}
+      {value}
+    </dd>
+  );
+}
+
+const diagrams = {
+  morphology: Cube20Regular,
+  composition: DataBarHorizontal20Regular,
+  reflectance: DataLine20Regular,
+  diffraction: DataHistogram20Regular,
+};
+
+function Panel({
+  field,
+  children,
+}: {
+  field: keyof typeof diagrams;
+  children: ReactNode;
+}) {
+  const [expanded, expand] = useState(false);
+  const Icon = diagrams[field];
+  return (
+    <div className="factDiagram">
+      <button
+        type="button"
+        className="plain factToggle"
+        aria-expanded={expanded}
+        onClick={() => expand(!expanded)}
+      >
+        <Icon />
+        {fieldLabels[field]}
+        <ChevronRight16Regular />
+      </button>
+      {expanded && (
+        <div className="factGraphic">
+          <Suspense fallback={<Spinner size="small" label="Wird geladen …" />}>
+            {children}
+          </Suspense>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function MineralFacts({
+  name,
+  fields,
+  setFields,
+}: {
+  name: string;
+  fields: FactField[];
+  setFields: (fields: FactField[]) => void;
+}) {
+  const info = mineralInfo(name, fields);
+  if (!info) return null;
+  const { entry, groups, diagrams: visible, chemistry, pattern } = info;
+  return (
+    <article className="mineralFacts" key={entry.id}>
       <div className="detailHeading">
         <h2>Kenndaten</h2>
         {entry.name.toLowerCase() !== name.trim().toLowerCase() && (
           <span className="mineralAlias">{entry.name}</span>
         )}
-        <Source entry={entry} />
+        <div className="factActions">
+          <FactFieldPicker compact fields={fields} save={setFields} />
+          <Source info={info} />
+        </div>
       </div>
-      <dl>
-        {formula && (
-          <div className={formula.length > 10 ? "longFormula" : undefined}>
-            <dt>Formel</dt>
-            <dd className="formula">
-              {formula
-                .replace(/\s*\*\s*(?=[^*]*H₂O)/gu, "·")
-                .split(/(?=[([{·])/u)
-                .map((part, i) => (
-                  <Fragment key={i}>
-                    {i > 0 && <wbr />}
-                    {part}
-                  </Fragment>
-                ))}
-            </dd>
-          </div>
-        )}
-        {system && (
-          <div>
-            <dt>Kristallsystem</dt>
-            <dd>
-              <Crystal system={system} />
-              {system}
-            </dd>
-          </div>
-        )}
-        {mohs && (
-          <div>
-            <dt>Mohs-Härte</dt>
-            <Hardness value={mohs} />
-          </div>
-        )}
-      </dl>
+      {groups.map((group) => (
+        <dl key={group[0].field}>
+          {group.map(({ field, label, value }) => (
+            <div
+              key={field}
+              className={
+                field === "cell" ||
+                (field === "formula" && value.length > 10) ||
+                value.length > 34
+                  ? "longFact"
+                  : undefined
+              }
+            >
+              <dt>{label}</dt>
+              <FactValue field={field} value={value} />
+            </div>
+          ))}
+        </dl>
+      ))}
+      {visible.morphology && (
+        <Panel field="morphology">
+          <Morphology name={entry.name} id={entry.id} system={entry.system} />
+        </Panel>
+      )}
+      {visible.composition && chemistry && (
+        <Panel field="composition">
+          <CompositionChart data={chemistry} />
+        </Panel>
+      )}
+      {visible.reflectance && pattern && (
+        <Panel field="reflectance">
+          <PatternChart kind="reflectance" pattern={pattern} />
+        </Panel>
+      )}
+      {visible.diffraction && pattern && (
+        <Panel field="diffraction">
+          <PatternChart kind="diffraction" pattern={pattern} />
+        </Panel>
+      )}
+      {!groups.length && !Object.values(visible).some(Boolean) && (
+        <p>
+          {fields.length
+            ? "Für dieses Mineral sind die ausgewählten Werte nicht hinterlegt."
+            : "Keine Felder ausgewählt."}{" "}
+          Über „Felder“ kannst du die Anzeige für alle Stufen ändern.
+        </p>
+      )}
     </article>
   );
 }

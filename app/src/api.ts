@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useState, useEffect } from "react";
 import type { Rule } from "./search";
+import type { FactField } from "./factFields";
 
 export interface Place {
   id: number;
@@ -92,6 +93,7 @@ export type Prefs = Features & {
   convert: boolean;
   atlas: boolean;
   mineralFacts: boolean;
+  factFields: FactField[];
   locationSuggestions: boolean;
 };
 export type Notice = (text: string, error?: boolean) => void;

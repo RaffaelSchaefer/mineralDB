@@ -312,3 +312,9 @@
     width: 100%;
   }
 }
+.factControls {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 16px;
+}

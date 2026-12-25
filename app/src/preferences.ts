@@ -1,4 +1,5 @@
 import type { Prefs } from "./api";
+import { defaultFields, readFields } from "./factFields.ts";
 
 export const defaultPrefs: Prefs = {
   galleryEnabled: true,
@@ -10,14 +11,17 @@ export const defaultPrefs: Prefs = {
   convert: true,
   atlas: false,
   mineralFacts: true,
+  factFields: defaultFields,
   locationSuggestions: true,
 };
 
 export function getPrefs(): Prefs {
   try {
+    const stored = JSON.parse(localStorage.getItem("prefs") ?? "{}");
     return {
       ...defaultPrefs,
-      ...JSON.parse(localStorage.getItem("prefs") ?? "{}"),
+      ...stored,
+      factFields: readFields(stored?.factFields),
     };
   } catch {
     return defaultPrefs;

@@ -28,6 +28,7 @@ import { type Meta, type Prefs, type Notice, number, request } from "./api";
 import { Confirm, exportXlsx } from "./shared";
 import { highlight } from "./Highlight";
 import { matchTerms } from "./matches";
+import FactFieldPicker from "./FactFieldPicker";
 import {
   settingsGroups,
   settingsTabs,
@@ -366,7 +367,17 @@ export default function Settings({
             )}
           </div>
         </div>
-        {control(row)}
+        {id === "mineralFacts" ? (
+          <div className="factControls">
+            <FactFieldPicker
+              fields={prefs.factFields}
+              save={(factFields) => setPrefs({ ...prefs, factFields })}
+            />
+            {control(row)}
+          </div>
+        ) : (
+          control(row)
+        )}
       </div>
     );
   }

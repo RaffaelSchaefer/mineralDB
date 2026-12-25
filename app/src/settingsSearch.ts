@@ -1,4 +1,5 @@
 import type { Meta, Prefs } from "./api";
+import { fieldLabels } from "./factFields.ts";
 
 export const settingsTabs = [
   "Allgemein",
@@ -11,7 +12,7 @@ export type SettingsView = { tab: SettingsTab; query: string };
 
 export type Setting = {
   id:
-    | keyof Prefs
+    | Exclude<keyof Prefs, "factFields">
     | "tutorial"
     | "licenses"
     | "chooseFolder"
@@ -128,8 +129,10 @@ const groups: Group[] = [
       {
         id: "mineralFacts",
         title: "Kenndaten anzeigen",
-        hint: "Formel, Kristallsystem und Mohs-Härte aus Wikidata sind in den Stufendetails offline verfügbar.",
-        keywords: "Mineral Eigenschaften",
+        hint: "Wähle die sichtbaren Mineralwerte für alle Stufen. Die Daten sind offline verfügbar.",
+        keywords:
+          "Mineral Eigenschaften Felder Wikidata Kristallformen 3D Diagramme " +
+          Object.values(fieldLabels).join(" "),
       },
       {
         id: "atlas",

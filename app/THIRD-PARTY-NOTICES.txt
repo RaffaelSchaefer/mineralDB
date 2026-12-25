@@ -28,6 +28,91 @@ for the queries, transformations and exclusions. The standard Mohs values for
 calcite and apatite follow the U.S. National Park Service reference scale.
 https://www.nps.gov/articles/mohs-hardness-scale.htm
 
+Mineral classifications and properties
+Wikidata contributors, CC0 1.0, as above. Combined with contributions by
+the authors of the German Wikipedia, licensed under CC BY-SA 4.0.
+The combined classifications.json and properties.json datasets are
+distributed under CC BY-SA 4.0. Selected identifiers, property values,
+units and labels have been extracted, matched, shortened and normalized.
+https://creativecommons.org/licenses/by-sa/4.0/
+https://de.wikipedia.org/w/index.php?oldid=272649538 (Lapis)
+https://de.wikipedia.org/w/index.php?oldid=273002277 (Strunz)
+https://de.wikipedia.org/w/index.php?oldid=273000427 (Dana)
+Article revisions for each mineral are recorded in properties.json
+and scripts/classifications.revisions.json in the source distribution.
+For the article and contributor history, replace N with its revision number
+at https://de.wikipedia.org/w/index.php?oldid=N and open Versionsgeschichte.
+https://github.com/RaffaelSchaefer/mineralDB/tree/main/app/scripts
+
+Commission on Isotopic Abundances and Atomic Weights (CIAAW)
+Standard and abridged atomic weights, 2024
+https://ciaaw.org/atomic-weights.htm
+https://ciaaw.org/abridged-atomic-weights.htm
+
+Handbook of Mineralogy, Mineralogical Society of America
+Selected density, unit cell, optical, reflectance and X-ray powder data.
+The individual entries are available as https://www.handbookofmineralogy.org/pdfs/NAME.pdf
+where NAME is pyrite, silver, gold, copper, galena, magnetite, sphalerite,
+cuprite, quartz, fluorite, calcite or halite. See scripts/properties.md
+for further references on the schematic crystal forms.
+https://www.handbookofmineralogy.org/
+
+three.js
+https://threejs.org/
+The MIT License
+
+Copyright © 2010-2026 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+d3-scale, d3-array, d3-color, d3-format, d3-interpolate, d3-time, d3-time-format
+https://d3js.org/
+Copyright 2010-2026 Mike Bostock
+
+Permission to use, copy, modify, and/or distribute this software for any purpose
+with or without fee is hereby granted, provided that the above copyright notice
+and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
+OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+THIS SOFTWARE.
+
+internmap
+https://github.com/mbostock/internmap
+Copyright 2021 Mike Bostock
+
+Permission to use, copy, modify, and/or distribute this software for any purpose
+with or without fee is hereby granted, provided that the above copyright notice
+and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
+OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+THIS SOFTWARE.
+
 rust_xlsxwriter
 https://github.com/jmcnamara/rust_xlsxwriter
 MIT License

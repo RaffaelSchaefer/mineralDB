@@ -54,6 +54,7 @@ type DetailProps = {
   parent: string;
   place?: Place;
   prefs: Prefs;
+  setFactFields: (fields: Prefs["factFields"]) => void;
   back: () => void;
   position: number;
   total: number;
@@ -73,6 +74,7 @@ export function Specimen({
   back,
   place,
   prefs,
+  setFactFields,
   position,
   total,
   step,
@@ -206,7 +208,11 @@ export function Specimen({
           </article>
           {prefs.mineralFacts && (
             <Suspense fallback={null}>
-              <MineralFacts name={f.mineral} />
+              <MineralFacts
+                name={f.mineral}
+                fields={prefs.factFields}
+                setFields={setFactFields}
+              />
             </Suspense>
           )}
           <article>

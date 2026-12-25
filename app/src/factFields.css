@@ -1,0 +1,68 @@
+.factPicker[open] {
+  display: flex;
+  flex-direction: column;
+  width: min(610px, 94vw);
+  max-height: min(800px, 92vh);
+  padding-block: 16px;
+}
+.factPickerHeading,
+.factPickerActions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.factPickerHeading {
+  justify-content: space-between;
+}
+.factPickerHeading h2 {
+  font-size: 1.28em;
+}
+.factPicker.confirm p {
+  margin: 8px 0;
+  color: var(--muted);
+}
+.factPickerActions {
+  margin: 0 -7px 10px;
+}
+.factPickerActions .fui-Button:last-child {
+  margin-left: auto;
+}
+.factPickerGroups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 16px 0;
+  gap: 16px 20px;
+  flex: auto;
+  border-block: 1px solid var(--line);
+}
+.factPickerGroups fieldset {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+}
+.factPickerGroups fieldset:last-child {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.factPickerGroups legend {
+  margin-bottom: 4px;
+  font-weight: 600;
+  padding: 0;
+}
+.factPickerGroups .fui-Checkbox {
+  display: flex;
+  width: fit-content;
+}
+.factPickerGroups .fui-Label {
+  padding-block: 5px;
+}
+.factPicker .tools {
+  padding-top: 16px;
+}
+.factPicker .tools > span {
+  color: var(--muted);
+  margin-right: auto;
+}

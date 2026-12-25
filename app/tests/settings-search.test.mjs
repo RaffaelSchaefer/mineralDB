@@ -30,6 +30,16 @@ test("search across tabs accepts German spellings, case and synonyms", () => {
   assert.deepEqual(ids("backup laden"), ["restore"]);
   assert.deepEqual(new Set(ids("Sicherung")), new Set(["backup", "restore"]));
   assert.ok(ids("etikett").includes("labelsEnabled"));
+  for (const word of [
+    "Lapis",
+    "Raumgruppe",
+    "Härte",
+    "Morphologie",
+    "Strunz 9",
+    "Zusammensetzung",
+    "Reflexionsspektrum",
+  ])
+    assert.deepEqual(ids(word), ["mineralFacts"], word);
 });
 
 test("all search words must match the same setting", () => {
