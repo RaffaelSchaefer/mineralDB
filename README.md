@@ -6,6 +6,8 @@ Crystal journey verwaltet deine Mineraliensammlung lokal auf deinem Rechner. Auf
 
 [Explore the app and download Crystal journey in English](https://raffaelschaefer.github.io/mineralDB/en/). To switch to English, select **English** on the welcome screen or search for **Language** in **Einstellungen** (Settings). The setting also applies to the guided tour and Excel column headings.
 
+[Was ist neu in Crystal journey?](CHANGELOG.md)
+
 ## Ausprobieren
 
 Wähle beim ersten Start **Erste Stufe anlegen**, gib unter **Mineral** zum Beispiel „Fluorit“ ein und speichere die Stufe. Nur der Mineralname ist erforderlich. Nummer, Fundort und Fotos kannst du sofort oder später ergänzen. Direkt ausgewählte Fotos dürfen beliebige Dateinamen haben.
@@ -205,6 +207,8 @@ npm run tauri build -- --bundles appimage
 Die Ausgabe liegt unter `app/src-tauri/target/release/bundle/`. [Prüfprotokoll](design-qa.md) und [Designentscheidungen](research/00-zusammenfassung.md).
 
 ### Pipeline, Release und Updates
+
+Für jedes Release in [CHANGELOG.md](CHANGELOG.md) einen Abschnitt im Format `## Version – Datum` ergänzen. Die Versionsnummer ohne `v` schreiben. Der Workflow stellt diesen Abschnitt den automatisch erstellten GitHub-Notizen voran.
 
 [`.github/workflows/app.yml`](.github/workflows/app.yml) prüft jeden Push auf `main` und jeden Pull Request, der `app/` ändert: Formatierung, Lint, Typen, Tests, `cargo fmt` und `clippy`. Gebaut wird nur beim manuellen Start (Bundles als Artefakte am Lauf) und bei einem Tag. Ein Release entsteht aus einem Tag. Vorher die Version in `app/package.json`, `app/src-tauri/Cargo.toml` und `app/src-tauri/tauri.conf.json` zusammen anheben, beide Lockdateien aktualisieren und die Änderungen committen.
 
