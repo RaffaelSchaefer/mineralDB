@@ -1,7 +1,7 @@
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use rusqlite::{Connection, OpenFlags};
 use rust_xlsxwriter::{Format, FormatAlign, IgnoreError, Workbook, Worksheet, XlsxError};
-use std::io::Cursor;
+use std::io::{Cursor, Write};
 use std::path::{Path, PathBuf};
 use tempfile::NamedTempFile;
 
@@ -13,6 +13,19 @@ fn new_file(path: &Path) -> Result<NamedTempFile> {
     Ok(NamedTempFile::new_in(
         path.parent().context("Kein Zielordner")?,
     )?)
+}
+
+pub fn save_pdf(mut path: PathBuf, bytes: &[u8]) -> Result<()> {
+    if !path
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("pdf"))
+    {
+        path.add_extension("pdf");
+    }
+    let mut file = new_file(&path)?;
+    file.write_all(bytes)?;
+    file.persist_noclobber(path)?;
+    Ok(())
 }
 
 pub fn backup(db: &Connection, path: &Path) -> Result<()> {

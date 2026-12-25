@@ -17,6 +17,7 @@ import {
 } from "@fluentui/react-icons";
 import { type Meta, type Prefs, type Notice, number, request } from "./api";
 import { Confirm, exportXlsx } from "./shared";
+import licenses from "../THIRD-PARTY-NOTICES.txt?raw";
 type Props = {
   meta: Meta;
   prefs: Prefs;
@@ -176,6 +177,14 @@ export default function Settings({
             <Button icon={<BookOpen20Regular />} onClick={startTutorial}>
               Tutorial starten
             </Button>
+          </article>
+          <article>
+            <details>
+              <summary>Lizenzhinweise</summary>
+              <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+                {licenses}
+              </pre>
+            </details>
           </article>
         </div>
         <div className="stack">

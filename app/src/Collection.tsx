@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -28,6 +30,7 @@ import {
   ImageMultipleRegular,
   ArrowImport20Regular,
   MoreHorizontal16Regular,
+  Tag20Regular,
 } from "@fluentui/react-icons";
 import {
   initial,
@@ -44,6 +47,8 @@ import { Acquisition, exportXlsx, Photo } from "./shared";
 import { canRank, conditions, removeLast, type Search } from "./search";
 import { SearchControls } from "./SearchControls";
 import { createHighlights } from "./Highlight";
+
+const LabelEditor = lazy(() => import("./labels/LabelEditor"));
 
 const columns = [
   ["code", "Nummer", "Ohne Nummer"],
@@ -113,6 +118,7 @@ export default function Collection({
   scrollRef,
 }: Props) {
   const [selection, setSelection] = useState(new Set<number>());
+  const [labels, setLabels] = useState<number[]>();
   const [exporting, setExporting] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState<Row>();
@@ -191,15 +197,16 @@ export default function Collection({
   const arrow = f.desc ? <ArrowDown16Regular /> : <ArrowUp16Regular />;
   const full = ids?.length && ids.length === selection.size;
   const exportCount = selection.size || ids?.length || 0;
+  // Für beide Ausgabeformate gilt auch bei manueller Auswahl die Tabellenreihenfolge.
+  const exportIds = () =>
+    selection.size
+      ? (ids?.filter((id) => selection.has(id)) ?? [])
+      : (ids ?? []);
   async function exportRows() {
     if (!ids?.length || exporting) return;
     setExporting(true);
     try {
-      // Auch bei manueller Auswahl gilt die Reihenfolge der Tabelle.
-      const selected = selection.size
-        ? ids.filter((id) => selection.has(id))
-        : ids;
-      await exportXlsx(selected, notify);
+      await exportXlsx(exportIds(), notify);
     } finally {
       setExporting(false);
     }
@@ -224,6 +231,17 @@ export default function Collection({
     });
   return (
     <section className="collection">
+      {labels && (
+        <Suspense
+          fallback={<Spinner size="small" label="Etiketten werden geladen …" />}
+        >
+          <LabelEditor
+            ids={labels}
+            selected={!!selection.size}
+            close={() => setLabels(undefined)}
+          />
+        </Suspense>
+      )}
       {zoom && viewer.data?.photos.length ? (
         <PhotoViewer
           photos={viewer.data.photos}
@@ -278,6 +296,19 @@ export default function Collection({
                 : selection.size
                   ? "Auswahl als Excel …"
                   : "Treffer als Excel …"}
+            </Button>
+            <Button
+              appearance="subtle"
+              disabled={!ids?.length || exporting}
+              icon={<Tag20Regular />}
+              title={
+                selection.size
+                  ? "Etiketten für die Auswahl gestalten"
+                  : "Etiketten für alle Treffer gestalten"
+              }
+              onClick={() => setLabels(exportIds())}
+            >
+              Etiketten …
             </Button>
           </div>
         )}

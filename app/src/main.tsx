@@ -30,8 +30,6 @@ import {
   Delete20Filled,
   Settings20Regular,
   Settings20Filled,
-  Subtract16Regular,
-  Square12Regular,
   Dismiss16Regular,
 } from "@fluentui/react-icons";
 import { invoke, isTauri } from "@tauri-apps/api/core";
@@ -43,7 +41,6 @@ import {
   useQuery,
   type Detail,
   type Meta,
-  type Notice,
   type Page,
   type Prefs,
   type Filter,
@@ -66,6 +63,7 @@ import { Confirm } from "./shared";
 import Settings from "./Settings";
 import Onboarding from "./Onboarding";
 import Tutorial from "./Tutorial";
+import { TitleBar } from "./TitleBar";
 import "./style.css";
 
 const MapPage = lazy(() => import("./MapPage"));
@@ -94,43 +92,6 @@ function getPrefs(): Prefs {
   } catch {
     return defaultPrefs;
   }
-}
-function TitleBar({ notify }: { notify: Notice }) {
-  const reportError = (error: unknown) => notify(String(error), true);
-  function toggleMaximize() {
-    getCurrentWindow().toggleMaximize().catch(reportError);
-  }
-  return (
-    <header
-      data-tauri-drag-region
-      onDoubleClick={(e) => {
-        if (e.target === e.currentTarget) toggleMaximize();
-      }}
-    >
-      {document.title}
-      <button
-        className="plain"
-        aria-label="Minimieren"
-        onClick={() => getCurrentWindow().minimize().catch(reportError)}
-      >
-        <Subtract16Regular />
-      </button>
-      <button
-        className="plain"
-        aria-label="Maximieren oder wiederherstellen"
-        onClick={toggleMaximize}
-      >
-        <Square12Regular />
-      </button>
-      <button
-        className="plain close"
-        aria-label="Schließen"
-        onClick={() => getCurrentWindow().close().catch(reportError)}
-      >
-        <Dismiss16Regular />
-      </button>
-    </header>
-  );
 }
 function App() {
   const [collapsed, toggle] = useState(false);

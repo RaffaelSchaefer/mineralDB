@@ -1,0 +1,486 @@
+.labelEditor {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: none;
+  color: inherit;
+  background: var(--base);
+  overflow: hidden;
+}
+.labelEditor[open],
+.labelPanel,
+.labelWork {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.labelEditor > header {
+  flex: 0 0 32px;
+}
+.labelHeading,
+.labelBar,
+.labelTabs,
+.labelTools,
+.labelHistory,
+.labelPosition,
+.labelSummary,
+.labelNote,
+.labelPager,
+.labelTemplates,
+.labelField {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.labelHeading,
+.labelBar,
+.labelTabs,
+.labelTools,
+.labelGroup {
+  border-bottom: 1px solid var(--line);
+}
+.labelHeading {
+  min-height: 64px;
+  padding: 10px 20px;
+}
+.labelHeading h1 {
+  font-size: 22px;
+}
+.labelCount,
+.labelHint,
+.labelBar > span,
+.labelTip {
+  color: var(--muted);
+}
+.labelHistory {
+  margin-left: auto;
+  gap: 0;
+}
+.labelBody {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: min(31vw, 310px) minmax(0, 1fr);
+}
+.labelPanel {
+  border-right: 1px solid var(--line);
+}
+.labelTabs,
+.labelBar {
+  min-height: 52px;
+  padding: 0 20px;
+}
+.labelTabs {
+  gap: 20px;
+}
+.labelTabs button.plain {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 100%;
+}
+.labelTabs button[aria-pressed="true"] {
+  font-weight: 600;
+}
+.labelTabs button[aria-pressed="true"] svg,
+.labelTabs button:hover {
+  color: var(--accent);
+}
+.labelTabs button[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  height: 3px;
+  width: 100%;
+  background: var(--accent);
+  border-radius: 3px;
+}
+.labelGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 20px;
+}
+.labelGroup:last-child {
+  border-bottom: 0;
+}
+.labelGroup h2,
+.labelBar h2 {
+  font-size: 1.07em;
+}
+.labelPair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+}
+.labelSize,
+.labelBoxes label,
+.labelPair label,
+.labelTemplates label,
+.labelFrame label,
+.labelNumber {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.94em;
+}
+.labelEditor select,
+.labelText,
+.labelUpload,
+.labelNumber > span,
+.labelColor input {
+  min-width: 0;
+  border: 1px solid var(--colorNeutralStroke1);
+  border-bottom-color: var(--colorNeutralStrokeAccessible);
+  background: var(--base);
+  color: inherit;
+  font: inherit;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: var(--borderRadiusMedium);
+}
+.labelEditor select,
+.labelUpload,
+.labelColor input {
+  cursor: pointer;
+}
+.labelNumber > span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.labelNumber input {
+  min-width: 0;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--colorNeutralForeground1);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+  font-variant-numeric: tabular-nums;
+}
+.labelEditor select:focus-visible,
+.labelText:focus-visible,
+.labelColor input:focus-visible,
+.labelNumber > span:focus-within,
+.labelUpload:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.labelNumber span:has([aria-invalid="true"]) {
+  border-color: var(--colorPaletteRedBorderActive);
+}
+.labelTemplates,
+.labelFrame {
+  flex-direction: row;
+  align-items: end;
+}
+.labelTemplates label,
+.labelFrame label:first-child {
+  flex: 1;
+}
+.labelFrame {
+  padding-top: 12px;
+  border-top: 0;
+}
+.labelColor input {
+  width: 40px;
+  padding: 2px 4px;
+  display: block;
+}
+.labelColor input::-webkit-color-swatch {
+  border: 0;
+  border-radius: 2px;
+}
+.labelFields {
+  gap: 0;
+  padding: 12px;
+}
+.labelFields .tools {
+  justify-content: space-between;
+  margin: 0 6px 6px 8px;
+}
+.labelField {
+  gap: 2px;
+  min-height: 32px;
+  border-radius: 4px;
+  padding: 1px 5px 1px 0;
+}
+.labelField:hover {
+  background: var(--colorNeutralBackground1Hover);
+}
+.labelField.selected {
+  background: var(--chosen);
+}
+.labelField .plain {
+  min-width: 0;
+  flex: 1;
+  padding: 5px 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.labelField.selected .plain {
+  font-weight: 600;
+}
+.labelField:has(input:not(:checked)) .plain {
+  color: var(--muted);
+}
+.labelWork {
+  background:
+    radial-gradient(var(--line) 0.9px, transparent 1px) 50% 50% / 16px 16px,
+    var(--panel);
+}
+.labelWork .empty,
+.labelWork > .fui-Spinner {
+  margin: auto;
+  min-height: 0;
+  padding: 20px;
+  max-width: 480px;
+}
+.labelBar,
+.labelTools,
+.labelPosition,
+.labelSummary,
+.labelTip {
+  background: var(--base);
+  flex-shrink: 0;
+}
+.labelBar {
+  gap: 14px;
+}
+.labelPager {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.labelTools,
+.labelPosition {
+  flex-wrap: wrap;
+  padding: 8px 20px;
+  gap: 6px;
+  min-height: 49px;
+}
+.labelFont {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+.labelTools strong {
+  margin-right: 4px;
+}
+.labelTools .labelColor,
+.labelTools .labelNumber {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  line-height: 0;
+  font-size: 0;
+}
+.labelTools .labelNumber > span {
+  line-height: normal;
+}
+.labelPositionSpace {
+  flex: 0 0 49px;
+}
+.labelTools .labelNumber {
+  width: 78px;
+}
+.labelTools .labelColor input {
+  width: 32px;
+}
+.labelTools .labelText {
+  width: 180px;
+}
+.labelUpload {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.labelUpload input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  cursor: pointer;
+}
+.labelStage {
+  flex: 1;
+  container-type: size;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 24px clamp(22px, 4.5vw, 86px);
+}
+.labelPaper {
+  position: relative;
+  background: white;
+  box-shadow:
+    0 2px 5px #1226391a,
+    0 8px 24px #12263915;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.labelPaper svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  font-kerning: none;
+  font-variant-ligatures: none;
+  line-height: normal;
+}
+.labelPaper text {
+  white-space: pre;
+}
+.labelPick .labelGuide {
+  cursor: pointer;
+  stroke: #92a0b0;
+  stroke-dasharray: 3 3;
+  stroke-width: 0.8;
+  vector-effect: non-scaling-stroke;
+}
+.labelPick .labelGuide:hover {
+  fill: #0f6cbd14;
+  stroke: #0f6cbd;
+  stroke-width: 1.6;
+}
+.labelEmpty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  color: #545d68;
+  pointer-events: none;
+}
+.labelHit {
+  position: absolute;
+  cursor: move;
+  touch-action: none;
+  background: transparent;
+  padding: 0;
+  border: 0;
+}
+.labelHit:hover {
+  outline: 1px dashed #0f6cbd;
+}
+.labelHit[aria-pressed="true"],
+.labelHit:focus-visible {
+  z-index: 1;
+  outline: 2px solid #0f6cbd;
+  background: #0f6cbd08;
+}
+.labelHit span {
+  position: absolute;
+  bottom: -6px;
+  right: -6px;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  border: 2px solid #0f6cbd;
+  background: white;
+  cursor: nwse-resize;
+}
+.labelPosition {
+  justify-content: center;
+  border-top: 1px solid var(--line);
+  gap: 16px;
+}
+.labelPosition label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+.labelPosition .labelNumber > span {
+  width: 85px;
+}
+.labelSummary {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 12px 20px;
+  border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.labelTiny {
+  color: var(--colorStatusWarningForeground1);
+  font-weight: 600;
+}
+.labelTip {
+  padding: 0 20px 10px;
+}
+.labelNote {
+  padding: 6px 20px;
+  justify-content: space-between;
+  background: var(--colorStatusSuccessBackground1);
+}
+.labelNote[role="alert"] {
+  background: var(--colorStatusDangerBackground1);
+}
+.labelEditor .confirm .labelText {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+}
+.labelEditor .confirm .tools {
+  margin-top: 18px;
+}
+@media (max-width: 1050px) {
+  .labelHeading,
+  .labelBar,
+  .labelTabs,
+  .labelTools,
+  .labelGroup,
+  .labelSummary,
+  .labelPosition {
+    padding-inline: 12px;
+  }
+  .labelHistory {
+    gap: 0;
+  }
+  .labelHeading,
+  .labelBar {
+    gap: 6px;
+  }
+  .labelTools .labelText {
+    width: 145px;
+  }
+  .labelCount {
+    display: none;
+  }
+  .labelBar > span {
+    display: none;
+  }
+  .labelPosition {
+    gap: 6px;
+  }
+  .labelPosition .labelNumber > span {
+    width: 73px;
+  }
+}
+@media (max-height: 700px) {
+  .labelHeading {
+    min-height: 50px;
+    padding-block: 6px;
+  }
+  .labelBar,
+  .labelTabs {
+    min-height: 42px;
+  }
+  .labelStage {
+    margin-block: 14px;
+  }
+}

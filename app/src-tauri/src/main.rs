@@ -1,4 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod labels;
+
 use crystal_journey::{files, Request, Store};
 use std::sync::{Arc, Mutex};
 use tauri::{Manager, State};
@@ -84,6 +86,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             request,
             photo,
+            labels::label_pdf,
             check_update,
             install_update
         ])

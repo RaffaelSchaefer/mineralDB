@@ -47,6 +47,16 @@ Nach der ersten Einrichtung zeigt dir ein kurzes Tutorial direkt in der Sammlung
 - **Fundstellenkarte** zeigt die Zahl der Stufen pro Punkt. Blaue Kreise stehen für die ungefähre Lage von Fundgebieten, grüne für gespeicherte Fundorte. Bei wenig Platz zeigt ein Kreis die Summe mehrerer Punkte. Ein Klick zoomt hinein und öffnet die zugehörigen Fundorte rechts.
 - **Einstellungen** enthält Darstellung, Schriftgröße, Währungsanzeige und manuelle Sicherung. Die Wiederherstellung überprüft die gewählte Sicherung und legt vorher eine Sicherheitskopie neben der aktiven Datenbank an. Die Einstellung der Anzeige bleibt pro Gerät lokal. Strg bzw. ⌘ und Plus oder Minus ändern die Schriftgröße.
 
+## Etiketten für Sammlungsdosen
+
+Markiere in der **Sammlung** die gewünschten Stufen und öffne **Etiketten …** neben dem Excel-Export. Ohne Markierung übernimmt der Editor alle aktuellen Treffer. In beiden Fällen bleibt die Reihenfolge der Liste erhalten.
+
+1. Wähle unter **Gestaltung** eine Vorlage oder beginne mit **Leere Fläche**. **Sammlungsdose** setzt Mineral und Paragenese über den Fundort und die Nummer in einen Doppelrahmen. **Vorbesitz** und **Fußzeile** sind eigene Texte pro Vorlage. Ein leerer Vorbesitz bleibt unbedruckt.
+2. Wähle **25 × 25**, **40 × 30** oder **55 × 37 mm** oder gib unter **Blatt** deine eigenen Maße ein. Dort stellst du auch Papierformat (DIN A3 bis A6 oder eigenes Format), Ausrichtung, Ränder und Abstände ein.
+3. Blende Felder ein oder aus. Ziehe ein Feld an die gewünschte Stelle und ändere seine Größe an der unteren rechten Ecke. Position und Größe kannst du auch in Millimetern eingeben. Die Schrift passt sich dem verfügbaren Platz an. Der QR-Code enthält die Stufennummer. Ein eigenes SVG-Logo wird lokal in ein transparentes PNG umgewandelt.
+4. **Vorlage speichern** merkt sich Gestaltung, Logo und Blatt auf diesem Gerät. Die Vorlagen gehören nicht zur SQLite-Sicherung. Kopien und Startposition gelten für den jeweiligen Auftrag. Bei einem angebrochenen Bogen klickst du in der **Druckvorschau** auf den ersten freien Platz von Blatt 1.
+5. Prüfe lange Fundorte und den Hinweis auf kleine Schrift. Mit **PDF speichern** erhältst du den fertigen Bogen samt optionalen Schnittmarken. **Drucken …** öffnet unter macOS den Druckdialog und unter Windows das PDF-Programm. Wähle beim Drucken **Tatsächliche Größe** oder **100 %** und miss beim ersten Versuch ein Etikett auf Normalpapier nach.
+
 ## Kenndaten und Mineralienatlas
 
 Unter **Einstellungen → Nachschlagen** schaltest du die einzelnen Funktionen unabhängig voneinander ein oder aus. Die Auswahl gilt für dieses Gerät.

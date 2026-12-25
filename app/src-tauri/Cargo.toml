@@ -30,6 +30,13 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 tauri-plugin-updater = "2"
 tauri-plugin-opener = "2"
 
+[target.'cfg(target_os = "macos")'.dependencies]
+# PDFKit druckt die erzeugten PDF-Seiten direkt über den macOS-Druckdialog.
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSPrintInfo", "NSPrintOperation", "objc2-core-foundation"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["NSData", "NSString", "block2"] }
+objc2-pdf-kit = { version = "0.3", default-features = false, features = ["PDFDocument", "PDFPage", "objc2-app-kit"] }
+
 [dev-dependencies]
 calamine = "0.40"
 
