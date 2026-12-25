@@ -1,4 +1,3 @@
-import { scaleLinear } from "d3-scale";
 import { useId, useState } from "react";
 import type { composition } from "./composition";
 import "./composition.css";
@@ -9,8 +8,6 @@ const measures = [
 ] as const;
 type Measure = (typeof measures)[number][0];
 
-const width = scaleLinear([0, 100], ["0%", "100%"]).clamp(true);
-const ticks = width.ticks(4).slice(1, -1);
 const percent = new Intl.NumberFormat("de-DE", {
   style: "percent",
   maximumFractionDigits: 2,
@@ -71,10 +68,7 @@ export default function CompositionChart({
               </span>
               <strong>{share(value)}</strong>
               <span className="compositionBar" aria-hidden="true">
-                <span style={{ width: width(value) }} />
-                {ticks.map((tick) => (
-                  <i key={tick} style={{ left: width(tick) }} />
-                ))}
+                <span style={{ width: value + "%" }} />
               </span>
             </li>
           );

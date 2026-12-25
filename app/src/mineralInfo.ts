@@ -2,7 +2,7 @@ import catalogue from "./minerals.json" with { type: "json" };
 import classifications from "./classifications.json" with { type: "json" };
 import properties from "./properties.json" with { type: "json" };
 import { mineralLookup } from "./minerals.ts";
-import { patterns } from "./mineralPatterns.ts";
+import { handbook } from "./handbook.ts";
 import { composition } from "./composition.ts";
 import { fieldLabels, type FactField } from "./factFields.ts";
 
@@ -33,7 +33,7 @@ const codes: Record<string, Classification> = classifications.entries;
 const reference: Record<string, Properties> = properties.entries;
 const lookup = mineralLookup(
   catalogue.entries,
-  (id) => !!(codes[id] || reference[id] || patterns[id]),
+  (id) => !!(codes[id] || reference[id] || handbook[id]),
 );
 const decimal = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 4 });
 
@@ -48,9 +48,9 @@ export function mineralInfo(name: string, fields: readonly FactField[]) {
   if (!entry) return;
   const { id, formula, system, mohs } = entry;
   const code = codes[id];
-  const pattern = patterns[id];
+  const book = handbook[id];
   const extra = reference[id];
-  const density = pattern?.density ?? extra?.density;
+  const density = book?.density ?? extra?.density;
   const chemistry = fields.some(
     (f) => f === "composition" || f === "mass" || f === "atoms",
   )
@@ -58,13 +58,13 @@ export function mineralInfo(name: string, fields: readonly FactField[]) {
     : undefined;
   const values: Partial<Record<FactField, string>> = {
     ...extra,
-    ...pattern?.optics,
+    ...book?.optics,
     formula,
     system,
     mohs,
     density: density && density + " g/cm³",
-    cell: pattern?.cell ?? extra?.cell,
-    z: pattern?.z ?? extra?.z,
+    cell: book?.cell ?? extra?.cell,
+    z: book?.z ?? extra?.z,
     lapis: code?.lapis ?? code?.lapisGroup,
     strunz: code?.strunz,
     dana: code?.dana,
@@ -90,10 +90,5 @@ export function mineralInfo(name: string, fields: readonly FactField[]) {
     rows(["color", "streak", "lustre", "transparency"]),
     rows(["mass", "atoms"]),
   ].filter((group) => group.length);
-  const diagrams = {
-    composition: fields.includes("composition") && !!chemistry,
-    reflectance: fields.includes("reflectance") && !!pattern?.reflection,
-    diffraction: fields.includes("diffraction") && !!pattern,
-  };
-  return { entry, groups, diagrams, chemistry, pattern, code, extra };
+  return { entry, groups, chemistry, book, code, extra };
 }

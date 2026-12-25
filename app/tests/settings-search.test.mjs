@@ -37,7 +37,7 @@ test("search across tabs accepts German spellings, case and synonyms", () => {
     "Kristallsystem",
     "Strunz 9",
     "Zusammensetzung",
-    "Reflexionsspektrum",
+    "Massenanteil",
   ])
     assert.deepEqual(ids(word), ["mineralFacts"], word);
 });

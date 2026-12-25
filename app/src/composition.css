@@ -97,11 +97,15 @@
   min-width: 1px;
   background: var(--accent);
 }
-.compositionBar i {
+.compositionBar::after {
+  content: "";
   position: absolute;
-  inset-block: 0;
-  width: 1px;
-  background: var(--base);
+  inset: 0;
+  background: repeating-linear-gradient(
+    to right,
+    transparent 0 calc(20% - 1px),
+    var(--base) calc(20% - 1px) 20%
+  );
 }
 @media (prefers-reduced-motion: no-preference) {
   .compositionBar span {

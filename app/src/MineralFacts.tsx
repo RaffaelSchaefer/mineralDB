@@ -1,7 +1,6 @@
-import { Fragment, lazy, Suspense, useState, type ReactNode } from "react";
+import { Fragment, useState } from "react";
 import {
   Button,
-  Spinner,
   Popover,
   PopoverSurface,
   PopoverTrigger,
@@ -9,16 +8,13 @@ import {
 import {
   Info16Regular,
   DataBarHorizontal20Regular,
-  DataLine20Regular,
-  DataHistogram20Regular,
   ChevronRight16Regular,
 } from "@fluentui/react-icons";
+import CompositionChart from "./CompositionChart";
 import FactFieldPicker from "./FactFieldPicker";
 import { fieldLabels, type FactField } from "./factFields";
 import { dates, mineralInfo } from "./mineralInfo";
 
-const CompositionChart = lazy(() => import("./CompositionChart"));
-const PatternChart = lazy(() => import("./PatternChart"));
 type Info = NonNullable<ReturnType<typeof mineralInfo>>;
 
 // Schematische Kristallformen. Außenkanten, sichtbare Innenkanten, Seitenfläche.
@@ -99,7 +95,7 @@ function Hardness({ value }: { value: string }) {
 }
 
 function Source({ info }: { info: Info }) {
-  const { entry, pattern, code, extra, chemistry } = info;
+  const { entry, book, code, extra, chemistry } = info;
   return (
     <Popover
       positioning={{
@@ -148,10 +144,10 @@ function Source({ info }: { info: Info }) {
             </li>
           )}
           {chemistry && <li>Elementmassen · CIAAW 2024</li>}
-          {pattern && (
+          {book && (
             <li>
-              Handbook of Mineralogy · {pattern.source}.pdf · Dichte,
-              Gitterparameter, Z und Messreihen
+              Handbook of Mineralogy · {book.source}.pdf · Dichte,
+              Gitterparameter und Z{book.optics && ", optische Eigenschaften"}
             </li>
           )}
           {(entry.id === "Q171917" || entry.id === "Q178397") && (
@@ -190,21 +186,8 @@ function FactValue({ field, value }: { field: FactField; value: string }) {
   );
 }
 
-const diagrams = {
-  composition: DataBarHorizontal20Regular,
-  reflectance: DataLine20Regular,
-  diffraction: DataHistogram20Regular,
-};
-
-function Panel({
-  field,
-  children,
-}: {
-  field: keyof typeof diagrams;
-  children: ReactNode;
-}) {
+function CompositionPanel({ data }: { data: NonNullable<Info["chemistry"]> }) {
   const [expanded, expand] = useState(false);
-  const Icon = diagrams[field];
   return (
     <div className="factDiagram">
       <button
@@ -213,15 +196,13 @@ function Panel({
         aria-expanded={expanded}
         onClick={() => expand(!expanded)}
       >
-        <Icon />
-        {fieldLabels[field]}
+        <DataBarHorizontal20Regular />
+        {fieldLabels.composition}
         <ChevronRight16Regular />
       </button>
       {expanded && (
         <div className="factGraphic">
-          <Suspense fallback={<Spinner size="small" label="Wird geladen …" />}>
-            {children}
-          </Suspense>
+          <CompositionChart data={data} />
         </div>
       )}
     </div>
@@ -239,7 +220,8 @@ export default function MineralFacts({
 }) {
   const info = mineralInfo(name, fields);
   if (!info) return null;
-  const { entry, groups, diagrams: visible, chemistry, pattern } = info;
+  const { entry, groups } = info;
+  const data = fields.includes("composition") && info.chemistry;
   return (
     <article className="mineralFacts" key={entry.id}>
       <div className="detailHeading">
@@ -271,22 +253,8 @@ export default function MineralFacts({
           ))}
         </dl>
       ))}
-      {visible.composition && chemistry && (
-        <Panel field="composition">
-          <CompositionChart data={chemistry} />
-        </Panel>
-      )}
-      {visible.reflectance && pattern && (
-        <Panel field="reflectance">
-          <PatternChart kind="reflectance" pattern={pattern} />
-        </Panel>
-      )}
-      {visible.diffraction && pattern && (
-        <Panel field="diffraction">
-          <PatternChart kind="diffraction" pattern={pattern} />
-        </Panel>
-      )}
-      {!groups.length && !Object.values(visible).some(Boolean) && (
+      {data && <CompositionPanel data={data} />}
+      {!groups.length && !data && (
         <p>
           {fields.length
             ? "Für dieses Mineral sind die ausgewählten Werte nicht hinterlegt."

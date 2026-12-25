@@ -32,16 +32,12 @@ Mineralarten und sind keine Messungen an den eigenen Stufen.
   Der kombinierte Datenauszug steht unter
   [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.de).
 
-## Messreihen
+## Ergänzende Angaben aus dem Handbuch
 
-Die [Messreihen](../src/mineralPatterns.ts) stammen aus dem
+Die [ergänzenden Angaben](../src/handbook.ts) stammen aus dem
 [Handbook of Mineralogy](https://www.handbookofmineralogy.org/) der
-Mineralogical Society of America. Zu jeder Art gehören die sieben
-veröffentlichten Röntgenbeugungslinien einer synthetischen Probe mit
-Netzebenenabstand in Å und relativer Intensität. Für die folgenden acht
-Minerale liegen zusätzlich Reflexionswerte von 400 bis 700 nm in Schritten
-von 20 nm vor. Der Linienzug verbindet die Stützstellen, das Ablesen
-beschränkt sich auf die Messpunkte.
+Mineralogical Society of America. Die App verwendet die Datenblätter
+der folgenden zwölf Mineralarten.
 
 - [Pyrit](https://www.handbookofmineralogy.org/pdfs/pyrite.pdf),
   [Silber](https://www.handbookofmineralogy.org/pdfs/silver.pdf),
@@ -51,12 +47,11 @@ beschränkt sich auf die Messpunkte.
   [Magnetit](https://www.handbookofmineralogy.org/pdfs/magnetite.pdf),
   [Sphalerit](https://www.handbookofmineralogy.org/pdfs/sphalerite.pdf),
   [Cuprit](https://www.handbookofmineralogy.org/pdfs/cuprite.pdf)
+- [Quarz](https://www.handbookofmineralogy.org/pdfs/quartz.pdf),
+  [Fluorit](https://www.handbookofmineralogy.org/pdfs/fluorite.pdf),
+  [Calcit](https://www.handbookofmineralogy.org/pdfs/calcite.pdf),
+  [Halit](https://www.handbookofmineralogy.org/pdfs/halite.pdf)
 
-Weitere Beugungsdaten liegen für
-[Quarz](https://www.handbookofmineralogy.org/pdfs/quartz.pdf),
-[Fluorit](https://www.handbookofmineralogy.org/pdfs/fluorite.pdf),
-[Calcit](https://www.handbookofmineralogy.org/pdfs/calcite.pdf) und
-[Halit](https://www.handbookofmineralogy.org/pdfs/halite.pdf) vor.
 Für alle zwölf Arten haben die gemessene Dichte, Gitterparameter und Z
 aus dem jeweiligen Datenblatt Vorrang. Bei Quarz gilt der Wert für
 Kristalle, bei Fluorit der Bereich ohne erhöhte Gehalte an Seltenen Erden.
@@ -79,5 +74,5 @@ npm run test:js
 
 Der zweite Lauf speichert zusätzlich die Dateien `properties-metadata.json`,
 `properties-names.json` und `properties-density.json` im Cache. Bereits
-vorhandene Antworten werden wiederverwendet. Die Messreihen werden von Hand
-gepflegt. Datenstand und Änderungen vor einer Veröffentlichung prüfen.
+vorhandene Antworten werden wiederverwendet. Die Angaben aus dem Handbuch werden
+von Hand gepflegt. Datenstand und Änderungen vor einer Veröffentlichung prüfen.

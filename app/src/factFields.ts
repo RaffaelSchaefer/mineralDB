@@ -20,8 +20,6 @@ export const fieldLabels = {
   mass: "Formelmasse",
   atoms: "Atome je Formeleinheit",
   composition: "Zusammensetzung",
-  reflectance: "Reflexionsspektrum",
-  diffraction: "Pulverdiffraktion",
 };
 
 export type FactField = keyof typeof fieldLabels;
@@ -32,7 +30,6 @@ export const fieldGroups = [
   ["Optik", ["color", "streak", "lustre", "transparency"]],
   ["Chemie", ["mass", "atoms", "composition"]],
   ["IMA", ["symbol", "imaNumber", "imaStatus"]],
-  ["Diagramme", ["reflectance", "diffraction"]],
 ] as const satisfies readonly (readonly [string, readonly FactField[]])[];
 
 export const allFields = Object.keys(fieldLabels) as FactField[];
@@ -44,8 +41,6 @@ export const defaultFields: FactField[] = [
   "strunz",
   "dana",
   "composition",
-  "reflectance",
-  "diffraction",
 ];
 
 export function readFields(value: unknown): FactField[] {

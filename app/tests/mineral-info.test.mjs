@@ -7,7 +7,7 @@ import {
   readFields,
 } from "../src/factFields.ts";
 import { mineralInfo } from "../src/mineralInfo.ts";
-import { patterns } from "../src/mineralPatterns.ts";
+import { handbook } from "../src/handbook.ts";
 import catalog from "../src/minerals.json" with { type: "json" };
 import properties from "../src/properties.json" with { type: "json" };
 
@@ -45,7 +45,6 @@ test("one choice follows the collector from pyrite to native silver, never modif
     assert.deepEqual(info.groups.flat(), [
       { field: "lapis", label: "Lapis-Systematik", value },
     ]);
-    assert.ok(!Object.values(info.diagrams).some(Boolean));
     assert.equal(info.chemistry, undefined);
   }
   assert.equal(mineralInfo("Silber", ["formula"]).groups[0][0].value, "Ag");
@@ -59,16 +58,15 @@ test("unavailable values, unknown names and empty selections produce no borrowed
   assert.equal(mineralInfo("", allFields), undefined);
   for (const [name, fields] of [
     ["Pyrit", []],
-    ["Amethyst", ["lapis", "reflectance"]],
-    ["Gips", ["diffraction"]],
+    ["Amethyst", ["lapis"]],
+    ["Smaragd", ["composition"]],
   ]) {
     const info = mineralInfo(name, fields);
     assert.equal(info.groups.length, 0);
-    assert.ok(!Object.values(info.diagrams).some(Boolean));
+    assert.equal(info.chemistry, undefined);
   }
   const quartz = mineralInfo("Quarz", defaultFields);
-  assert.equal(quartz.diagrams.diffraction, true);
-  assert.equal(quartz.diagrams.reflectance, false);
+  assert.equal(quartz.chemistry.atoms, 3);
 });
 
 test("Pyrit combines independent reference data and calculations, including when formula display is off", () => {
@@ -87,28 +85,22 @@ test("Pyrit combines independent reference data and calculations, including when
   assert.equal(values.lustre, "Metallglanz");
   assert.equal(values.symbol, "Py");
   assert.equal(values.density, "5,018 g/cm³");
-  assert.deepEqual(info.diagrams, {
-    composition: true,
-    reflectance: true,
-    diffraction: true,
-  });
-  assert.equal(info.pattern.reflection[8], 54.6);
-  assert.deepEqual(info.pattern.lines[0], [1.6332, 100]);
+  assert.equal(info.chemistry.elements.length, 2);
+  assert.equal(info.book.source, "pyrite");
 });
 
-test("measured diagrams cover complete axes and seven distinct indexed reference lines", () => {
-  for (const [id, pattern] of Object.entries(patterns)) {
+test("handbook entries retain their density, unit cell and source for catalogued species", () => {
+  for (const [id, entry] of Object.entries(handbook)) {
     assert.ok(ids.has(id));
-    assert.match(pattern.source, /^[a-z]+$/);
-    if (pattern.reflection) {
-      assert.equal(pattern.reflection.length, 16);
-      assert.ok(pattern.reflection.every((v) => v >= 0 && v <= 100));
-    }
-    assert.equal(pattern.lines.length, 7);
-    assert.equal(new Set(pattern.lines.map(([d]) => d)).size, 7);
-    assert.ok(pattern.lines.some(([, v]) => v === 100));
-    assert.ok(pattern.lines.every(([d, v]) => d > 0 && v > 0 && v <= 100));
+    assert.match(entry.source, /^[a-z]+$/);
+    assert.match(entry.density, /^\d/);
+    assert.match(entry.cell, /^a = .* Å$/);
+    assert.match(entry.z, /^\d+$/);
   }
+  assert.equal(
+    mineralInfo("Silber", ["lustre"]).groups[0][0].value,
+    "Metallglanz",
+  );
 });
 
 test("additional offline data refers to catalogued species and traces optical values back to their article", () => {
