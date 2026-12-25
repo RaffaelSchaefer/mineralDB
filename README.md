@@ -1,6 +1,6 @@
 # <img src="app/public/crystal-journey.svg" width="40" alt=""> Crystal journey
 
-Crystal journey verwaltet deine Mineraliensammlung lokal auf deinem Rechner. Unter [Releases](https://github.com/RaffaelSchaefer/mineralDB/releases/latest) liegen die DMG für Macs mit Apple Silicon und der Installer für Windows 11 x64. Die App sucht beim Start nach einer neuen Version und spielt sie auf Knopfdruck ein. Die Programme enthalten weder die Sammlungsdatei noch Beispielbilder.
+Crystal journey verwaltet deine Mineraliensammlung lokal auf deinem Rechner. Auf der [Projektseite](https://raffaelschaefer.github.io/mineralDB/) kannst du dir die App ansehen und [Crystal journey für Windows 11 x64 oder Macs mit Apple Silicon herunterladen](https://raffaelschaefer.github.io/mineralDB/#download). Die Dateien findest du auch unter [Releases](https://github.com/RaffaelSchaefer/mineralDB/releases/latest). Die App sucht beim Start nach einer neuen Version und spielt sie auf Knopfdruck ein. Die Programme enthalten weder die Sammlungsdatei noch Beispielbilder.
 
 ## Ausprobieren
 

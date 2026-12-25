@@ -1,0 +1,422 @@
+@font-face {
+  font-family: Manrope;
+  src: url("assets/manrope.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+:root {
+  --ink: #101f3c;
+  --text: #3d506a;
+  --blue: #1559d9;
+  --ice: #eef6ff;
+  --line: #d5e0ed;
+  --gutter: clamp(24px, 7.5vw, 144px);
+  --space: clamp(72px, 7vw, 124px);
+  color: var(--ink);
+  font: 500 100%/1.6 Manrope, system-ui, sans-serif;
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+*, *::before, *::after { box-sizing: border-box }
+body, h1, h2, h3, p, fieldset { margin: 0 }
+fieldset, button { border: 0; padding: 0 }
+button, a { color: inherit; font: inherit; text-decoration: none }
+button { cursor: pointer; background: none }
+a:hover { color: var(--blue) }
+[hidden] { display: none !important }
+:focus-visible, .view input:focus-visible + label {
+  outline: 3px solid #0954ed;
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+::selection { color: var(--ink); background: #b7dafb }
+svg {
+  display: block;
+  width: 1.3em;
+  height: 1.3em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.symbols { position: absolute; width: 0; height: 0 }
+.wrap { width: min(100% - var(--gutter) * 2, 1440px); margin-inline: auto }
+.skip { position: absolute; top: -10rem; left: 1rem; z-index: 3; padding: 1em; background: white }
+.skip:focus { top: 1rem }
+h1, h2, h3 { font-weight: 760; line-height: 1.12; letter-spacing: -.042em; text-wrap: balance }
+h2 { font-size: clamp(2rem, 3.2vw, 3.25rem) }
+p { color: var(--text); text-wrap: pretty }
+
+/* Das kreisrunde Sichtfeld greift die Mikrofotografie auf. */
+.vista {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  background: linear-gradient(115deg, #f8fbff 12%, #ebf4ff 60%, #d2e7ff);
+  display: flex;
+  flex-direction: column;
+  min-height: clamp(610px, 48vw, 840px);
+}
+.vista::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url(assets/relief.svg) center right / cover no-repeat;
+  mask-image: linear-gradient(110deg, transparent 35%, black 74%);
+  z-index: -1;
+}
+.lens {
+  position: absolute;
+  width: 40%;
+  aspect-ratio: 1;
+  right: 2%;
+  top: 46%;
+  transform: translateY(-50%);
+  border-radius: 50%;
+  border: clamp(5px, .55vw, 10px) solid #ffffffeb;
+  box-shadow: 0 25px 48px -16px #1049903d, 0 0 0 1px #073a7214;
+}
+.lens::before {
+  content: "";
+  position: absolute;
+  inset: -5%;
+  background: url(assets/scale.svg) center / contain no-repeat;
+}
+.micrograph { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; cursor: zoom-in }
+.micrograph:focus-visible { border-radius: 50%; outline-offset: 6px }
+.micrograph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover }
+.micrograph img[src*="titanit"] { width: 144%; left: -32%; height: 144%; top: -13% }
+.micrograph img[src*="mullit"] { object-position: 15% }
+.top, .brand, .top nav, .github, .actions, .button, .platforms, .specimen, .controls, .link, footer .wrap {
+  display: flex;
+  align-items: center;
+}
+.top { justify-content: space-between; padding-block: clamp(22px, 2.1vw, 40px); z-index: 2 }
+.brand { gap: .45em; font-weight: 800; font-size: clamp(1.3rem, 1.7vw, 1.75rem); letter-spacing: -.041em }
+.brand img { width: 1.78em; height: auto }
+.top nav { gap: clamp(24px, 3.1vw, 60px); font-weight: 665; font-size: clamp(.94rem, 1.13vw, 1.18rem) }
+.github {
+  gap: .6em;
+  padding: .58em 1em;
+  border: 1px solid #1d436d47;
+  border-radius: 12px;
+  background: #ffffff47;
+}
+.github:hover { background: #fffc }
+.github svg:last-child, .link svg { width: 1em; height: 1em; stroke-width: 2 }
+.menu { width: 44px; height: 44px; place-items: center; display: none }
+
+.hero { flex: 1; position: relative; display: flex; align-items: center; padding-block: 3vw 7vw }
+.intro { width: 53% }
+h1 {
+  font-size: clamp(2.6rem, 5.18vw, 5.56rem);
+  font-weight: 750;
+  letter-spacing: -.046em;
+  word-spacing: .028em;
+  line-height: 1.07;
+  margin-left: -.047em;
+}
+.intro p {
+  max-width: min(25.1em, 38vw);
+  margin-block: 1.28em 1.65em;
+  font-size: clamp(1.06rem, 1.42vw, 1.47rem);
+  letter-spacing: -.013em;
+  line-height: 1.55;
+}
+.actions { gap: 14px }
+.button {
+  justify-content: center;
+  font-size: clamp(1rem, 1.19vw, 1.25rem);
+  font-weight: 720;
+  line-height: 1.35;
+  letter-spacing: -.018em;
+  padding: .94em 1.4em;
+  gap: .64em;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+  transition: background-color .18s, box-shadow .18s;
+}
+.primary { background: var(--blue); color: white; box-shadow: 0 4px 10px #0041b41a, inset 0 1px #ffffff20 }
+.primary:hover { color: white; background: #0e48bd; box-shadow: 0 6px 16px #104cb430 }
+.secondary { background: #ffffffa6; border-color: #b9cbde }
+.secondary:hover { color: var(--ink); background: white; border-color: #8ba9ca }
+.platforms {
+  gap: .6em;
+  margin-top: 1.45em;
+  color: var(--text);
+  font-size: clamp(.84rem, 1vw, 1rem);
+  font-weight: 600;
+}
+.platforms svg { width: 1.06em; height: 1.06em }
+.platforms svg + svg { margin-right: .25em; width: 1.22em; height: 1.22em }
+.specimen {
+  position: absolute;
+  right: 0;
+  bottom: clamp(44px, 4vw, 78px);
+  gap: 1.15em;
+  color: var(--ink);
+  padding: .88em .95em .88em 1.3em;
+  border: 1px solid #ffffff59;
+  border-radius: 18px;
+  background: #fffffff0;
+  backdrop-filter: blur(18px);
+  box-shadow: 0 12px 30px #00326b1c, 0 1px 5px #00326b14;
+  font-size: clamp(.92rem, 1.1vw, 1.2rem);
+}
+.mineral { line-height: 1.4 }
+.mineral strong { font-size: 1.13em; font-weight: 740 }
+.mineral span { font-size: .9em; margin-left: .3em; color: var(--text) }
+.byline { display: flex; align-items: center; margin-top: .18em; color: var(--text); font-size: .82em }
+.byline a {
+  display: inline-flex;
+  align-items: center;
+  gap: .18em;
+  border-left: 1px solid #b2c2d7;
+  padding-left: .67em;
+  margin-left: .67em;
+  line-height: 1.05;
+}
+.byline a:hover { color: var(--blue); text-decoration: underline }
+.byline svg { width: 1em; height: 1em }
+.controls { gap: .5em }
+.controls button {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid #bdcfe5;
+  width: max(44px, 2.4em);
+  aspect-ratio: 1;
+}
+.controls button:hover { background: var(--ice); color: var(--blue) }
+.controls button:first-child svg { transform: rotate(180deg) }
+.controls svg { width: 1.17em; height: 1.17em; stroke-width: 2.2 }
+
+.features {
+  padding-block: clamp(56px, 4.7vw, 92px);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4%;
+}
+.features svg { color: var(--blue); width: clamp(40px, 3.4vw, 58px); height: auto; stroke-width: 1.85 }
+.features h2, h3 { font-size: clamp(1.18rem, 1.52vw, 1.6rem); letter-spacing: -.032em }
+.features h2 { margin: .98em 0 .58em }
+.features p { font-size: clamp(.94rem, 1.11vw, 1.12rem); max-width: 31ch }
+
+/* Die App-Ansichten bleiben auch ohne JavaScript umschaltbar. */
+.tour { background: var(--ice); padding-block: var(--space) }
+.walkthrough { position: relative; display: flex; flex-direction: column; justify-content: center; min-height: min(39vw, 660px) }
+.walkthrough fieldset { margin-top: 2rem; min-width: 0 }
+.view { width: 38%; border-bottom: 1px solid #cadbec }
+.sr-only, .view input { position: absolute; width: 1px; height: 1px; clip-path: inset(50%) }
+.view label, summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  gap: 1rem;
+  font-weight: 720;
+  line-height: 1.4;
+  letter-spacing: -.025em;
+}
+.view label { padding-block: 1em; font-size: clamp(1.13rem, 1.5vw, 1.52rem) }
+.view label svg { width: 1em; height: 1em }
+.view p, .screen { display: none }
+.view p { margin: -.3em 1em 1.6em 0; font-size: clamp(1rem, 1.15vw, 1.2rem) }
+.view input:checked + label, .view label:hover, summary:hover, details[open] summary { color: var(--blue) }
+.view input:checked ~ p, .view input:checked ~ .screen { display: block }
+.screen {
+  position: absolute;
+  width: 55%;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+  cursor: zoom-in;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px #0f44851f, 0 4px 8px #0038820d, 0 20px 50px #00388219;
+}
+.screen img { display: block; width: 100%; height: auto; border-radius: inherit }
+.screen svg {
+  position: absolute;
+  bottom: -16px;
+  right: -16px;
+  border: 1px solid var(--line);
+  padding: 11px;
+  height: 46px;
+  width: 46px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 4px 9px #0d234812;
+}
+dialog {
+  max-width: 100vw;
+  max-height: 100dvh;
+  background: #0d2038;
+  border-radius: 14px;
+  border: none;
+  padding: 0 16px 16px;
+}
+dialog::backdrop { background: #04132aeb }
+dialog :focus-visible { outline-color: #9dcfff }
+.photo-frame { overflow: auto; max-height: calc(100dvh - 80px); border-radius: 6px }
+dialog img { display: block; max-width: 100%; max-height: calc(100dvh - 80px); width: auto; height: auto }
+dialog img.original { max-width: none; max-height: none }
+.viewer-actions { display: flex; align-items: center; gap: 12px; padding-block: 10px }
+.viewer-actions span { color: white; font-size: clamp(.85rem, 1.15vw, 1.125rem); font-weight: 650; margin-right: auto }
+.viewer-actions button { flex: none }
+.viewer-actions [aria-pressed=true] path:last-child { display: none }
+dialog button { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: white }
+html:has(dialog[open]) { overflow: hidden }
+
+.split {
+  display: grid;
+  grid-template-columns: 38% 55%;
+  justify-content: space-between;
+  padding-block: var(--space);
+}
+.split > div:first-child p { margin-top: 1.2em; max-width: 36ch; font-size: clamp(1rem, 1.21vw, 1.25rem) }
+.link { display: inline-flex; gap: .3em; color: var(--blue); font-weight: 680; margin-top: 1.2em }
+.link:hover { text-decoration: underline; text-underline-offset: .2em }
+.installer {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 1.3rem;
+}
+.installer + .installer { border-top: 1px solid var(--line); padding-top: 2rem; margin-top: 2rem }
+.installer > svg { width: 2.4em; height: 2.4em }
+.installer > p { grid-column: 2 / -1; max-width: 66ch; font-size: .96rem }
+.installer div p { font-size: .9rem; margin-top: .42em }
+.installer div span { margin-left: .5em; border-left: 1px solid #abc0d9; padding-left: .6em }
+.installer .button { font-size: 1rem }
+.faq { border-top: 1px solid var(--line) }
+details { border-bottom: 1px solid var(--line) }
+summary { list-style: none; padding-block: 1.3em; font-size: clamp(1.07rem, 1.3vw, 1.32rem) }
+summary::-webkit-details-marker { display: none }
+summary::after {
+  content: "";
+  height: 18px;
+  width: 18px;
+  flex: none;
+  background: linear-gradient(currentColor 0 0) center/100% 2px no-repeat,
+              linear-gradient(currentColor 0 0) center/2px 100% no-repeat;
+}
+details[open] summary::after { background-size: 100% 2px, 0 0 }
+details:first-child summary { padding-top: .4em }
+details p { padding: 0 1em 1.6em 0; max-width: 68ch }
+details a { text-decoration: underline; text-underline-offset: .16em }
+footer { background: var(--ice) }
+footer .wrap { gap: 2rem; padding-block: 2rem; font-size: .92rem; font-weight: 640 }
+footer .brand { margin-right: auto; font-size: 1.13rem }
+
+@media (max-width: 1120px) {
+  :root { --gutter: 5.3vw }
+  .features { column-gap: 3% }
+  .features h2 { font-size: 1.13rem }
+  .intro p { max-width: 41vw }
+  .installer { gap: 1rem }
+}
+@media (max-width: 930px) {
+  .vista { min-height: 550px }
+  .lens { top: 44% }
+  .specimen { font-size: .87rem; gap: .75em; padding-inline: 1em; bottom: 58px }
+  .top nav { font-size: .88rem; gap: 20px }
+  .intro { width: 55% }
+  h1 { font-size: 5.55vw }
+  .actions { gap: 10px }
+  .button { font-size: .93rem; padding: 1em 1.1em }
+  .platforms { font-size: .8rem }
+  .features { grid-template-columns: repeat(2, 1fr); gap: 40px 6% }
+  .features p { max-width: 37ch }
+  .walkthrough fieldset { margin-top: 1rem }
+  .view { width: 41% }
+  .view p { font-size: .94rem; margin-right: 0 }
+  .screen { width: 53% }
+  .installer .button { font-size: .88rem }
+  .installer > svg { width: 30px; height: 30px }
+  .installer > p { grid-column: 1 / -1 }
+  .split { grid-template-columns: 35% 60% }
+}
+@media (max-width: 760px) {
+  :root { --gutter: 6vw; --space: 56px }
+  .vista::before { mask-image: linear-gradient(transparent 30%, black 80%) }
+  .lens {
+    width: min(81vw, 385px);
+    inset: auto auto 50px 50%;
+    transform: translateX(-50%);
+  }
+  .top { padding-block: 14px; flex-wrap: wrap }
+  .menu { display: grid; margin-right: -10px }
+  .menu svg { width: 26px; height: 26px }
+  .top nav { width: 100%; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 16px }
+  .menu:not([hidden]) + nav {
+    position: absolute;
+    top: 52px;
+    left: var(--gutter);
+    right: var(--gutter);
+    width: auto;
+    border-radius: 16px;
+    background: white;
+    padding: 10px;
+    display: none;
+    box-shadow: 0 12px 32px #0f2c5830;
+  }
+  .menu[aria-expanded=true] + nav { display: block }
+  .menu:not([hidden]) + nav a { display: flex; border: 0; padding: 12px; font-size: 1rem }
+  .hero { display: block; padding-block: 22px calc(min(81vw, 385px) + 82px) }
+  .intro { width: auto; text-align: center }
+  h1 { font-size: clamp(2rem, 10.1vw, 4rem); line-height: 1.1 }
+  .intro p { margin: 20px auto 24px; max-width: 28em; font-size: 1.02rem; text-wrap: balance }
+  .actions, .platforms { justify-content: center }
+  .button { font-size: clamp(.85rem, 3.6vw, 1rem) }
+  .specimen { bottom: 25px; left: 50%; width: max-content; transform: translateX(-50%); right: auto; font-size: .84rem; padding: 8px 10px 8px 14px; border-radius: 15px }
+  .controls button { width: 42px }
+  .specimen .controls { gap: 5px }
+  .specimen { justify-content: space-between; gap: 8px; max-width: 100% }
+  .byline { font-size: clamp(.7rem, 3.2vw, .81rem) }
+  .features { gap: 32px 5%; padding-block: 44px }
+  .features h2 { font-size: 1.05rem }
+  .features p { font-size: .9rem }
+  .features svg { width: 36px }
+  .walkthrough { display: block }
+  .view { width: 100% }
+  .view input:checked + label svg { transform: rotate(90deg) }
+  .screen { width: 100%; position: relative; transform: none; margin-bottom: 32px }
+  .screen svg { width: 40px; height: 40px; right: -8px; bottom: -12px; padding: 9px }
+  .split { grid-template-columns: 1fr; gap: 36px }
+  .split > div:first-child p { max-width: 48ch }
+  .faq { gap: 24px }
+  .installer { column-gap: 12px }
+  footer .wrap { flex-wrap: wrap; gap: 1rem 1.3rem; font-size: .86rem }
+  footer .brand { width: 100% }
+}
+@media (max-width: 520px) {
+  .installer { grid-template-columns: auto 1fr }
+  .installer .button { grid-column: 1 / -1; font-size: 1rem }
+  .features h2 { font-size: clamp(.95rem, 4.1vw, 1.1rem) }
+  .actions .button { gap: .45em; padding-inline: .94em }
+  .features p { font-size: .87rem }
+}
+@media (max-width: 380px) {
+  .actions { gap: 8px }
+  .actions .button { padding-inline: .72em; font-size: .81rem }
+  .platforms { font-size: .74rem }
+  .specimen { padding-inline: 10px; gap: 5px }
+  .controls { gap: 5px }
+  .controls button { width: 36px }
+  .byline { font-size: .7rem; letter-spacing: -.025em }
+  .byline a { padding-left: .36em; margin-left: .36em }
+  .byline svg { display: none }
+  .features { grid-template-columns: 1fr }
+  .features > div { display: grid; grid-template-columns: auto 1fr; column-gap: 16px }
+  .features svg { grid-row: span 2 }
+  .features h2 { margin-top: 0; font-size: 1.05rem }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { scroll-behavior: auto }
+  .button { transition: none }
+}
