@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { inflateSync } from "node:zlib";
 import { PDFDocument, PDFName, PrintScaling } from "pdf-lib";
+import { setLanguage } from "../src/i18n.ts";
 import { makePdf } from "../src/labels/pdf.ts";
 import { defaultSheet, layoutSheet } from "../src/labels/sheet.ts";
 
@@ -79,6 +80,7 @@ test("print at actual size, keep used slots blank and carry copies to the next p
   assert.deepEqual(progress, [1, 2]);
   assert.deepEqual(indices, [0, 0]);
   const doc = await PDFDocument.load(bytes);
+  assert.equal(doc.getTitle(), "Etiketten");
   assert.equal(doc.getPageCount(), 2);
   assert.equal(
     doc.catalog.getOrCreateViewerPreferences().getPrintScaling(),
@@ -284,4 +286,20 @@ test("do not produce a blank PDF for an empty selection", async () => {
     ),
     /keine Etiketten/,
   );
+});
+
+test("PDF title and empty selection errors use the current language", async (t) => {
+  t.after(() => setLanguage("de"));
+  setLanguage("en");
+  const render = (count) =>
+    makePdf(
+      template,
+      layoutSheet(sheet, count),
+      () => [],
+      {},
+      () => {},
+    );
+  const doc = await PDFDocument.load(await render(1));
+  assert.equal(doc.getTitle(), "Labels");
+  await assert.rejects(render(0), /no labels to print/);
 });

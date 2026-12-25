@@ -1,3 +1,4 @@
+import { t } from "../i18n.ts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Spinner } from "@fluentui/react-components";
 import {
@@ -20,7 +21,7 @@ import { output, labelLayouts, specimen } from "./output";
 import { planSheet, type Packing } from "./packing";
 import { boxSizes, type SheetLayout } from "./sheet";
 import { SizeList } from "./SizeList";
-import { designKey, type Draft } from "./templates";
+import { designKey, designName, type Draft } from "./templates";
 import { Pager, Modal, TinyText } from "./UI";
 
 import { orderSheet, restoreSizes, type Size, type Order } from "./order";
@@ -35,12 +36,8 @@ type Props = {
   order?: Order;
   metrics: Metrics;
 };
-const modes = {
-  cut: "Gerade Schnitte",
-  paper: "Papier sparen",
-  manual: "Vorgestanzter Bogen",
-} as const;
-const pagesText = (n: number) => number(n) + (n === 1 ? " Blatt" : " Blätter");
+const pagesText = (n: number) =>
+  number(n) + (n === 1 ? t(" Blatt", " sheet") : t(" Blätter", " sheets"));
 
 // Eine Stufe kann durch Kopien auf mehreren Seiten liegen. Beim Umblättern
 // die gewählte Seite behalten, sonst zur ersten passenden Seite springen.
@@ -68,6 +65,11 @@ export default function PrintSetup({
   edit,
   metrics,
 }: Props) {
+  const modes = {
+    cut: t("Gerade Schnitte", "Straight cuts"),
+    paper: t("Papier sparen", "Save paper"),
+    manual: t("Vorgestanzter Bogen", "Pre-cut sheet"),
+  } as const;
   const [sheet, setSheet] = useState(order?.sheet ?? orderSheet);
   const [marks, setMarks] = useState(order?.marks ?? draft.marks);
   const [mode, setMode] = useState<Packing>(order?.mode ?? "cut");
@@ -141,14 +143,19 @@ export default function PrintSetup({
     (data &&
     (data.length !== visible.length ||
       data.some((row, i) => row.id !== visible[i]))
-      ? "Die Sammlung hat sich geändert. Wähle die Stufen erneut aus."
+      ? t(
+          "Die Sammlung hat sich geändert. Wähle die Stufen erneut aus.",
+          "The collection has changed. Select the specimens again.",
+        )
       : undefined);
   const labels = useMemo(() => {
     if (previewError || !data) return [];
     const layoutFor = labelLayouts(template);
     return data.map((entry, i) => {
-      const { template: t, boxes } = layoutFor(sizes.get(first + i) ?? sheet);
-      return drawLabel(t, boxes, specimen(entry), metrics.measure);
+      const { template: sized, boxes } = layoutFor(
+        sizes.get(first + i) ?? sheet,
+      );
+      return drawLabel(sized, boxes, specimen(entry), metrics.measure);
     });
   }, [data, template, metrics, sizes, sheet, first, previewError]);
   const currentSize = sizes.get(active) ?? sheet;
@@ -181,7 +188,7 @@ export default function PrintSetup({
     abort.current = controller;
     askPrint(false);
     setNotice(undefined);
-    setProgress("Etiketten werden vorbereitet …");
+    setProgress(t("Etiketten werden vorbereitet …", "Preparing labels …"));
     try {
       const result = await output(
         action,
@@ -197,10 +204,13 @@ export default function PrintSetup({
           error: false,
           message:
             result === "saved"
-              ? "PDF gespeichert."
+              ? t("PDF gespeichert.", "PDF saved.")
               : result === "printed"
-                ? "Druckauftrag übergeben."
-                : "PDF geöffnet. Wähle im Druckdialog „Tatsächliche Größe“ oder 100 %.",
+                ? t("Druckauftrag übergeben.", "Print job submitted.")
+                : t(
+                    "PDF geöffnet. Wähle im Druckdialog „Tatsächliche Größe“ oder 100 %.",
+                    "PDF opened. Choose “Actual size” or 100% in the print dialog.",
+                  ),
         });
     } catch (e) {
       if (!controller.signal.aborted)
@@ -216,7 +226,9 @@ export default function PrintSetup({
   const total = ids.length * sheet.copies;
   const sameGap = Object.is(sheet.gapX, sheet.gapY);
   const format =
-    sheet.format === "custom" ? "Eigenes Format" : "DIN " + sheet.format;
+    sheet.format === "custom"
+      ? t("Eigenes Format", "Custom size")
+      : "DIN " + sheet.format;
   return (
     <>
       {notice && (
@@ -226,7 +238,7 @@ export default function PrintSetup({
             size="small"
             appearance="subtle"
             icon={<Dismiss16Regular />}
-            aria-label="Hinweis schließen"
+            aria-label={t("Hinweis schließen", "Dismiss message")}
             onClick={() => setNotice(undefined)}
           />
         </div>
@@ -243,7 +255,7 @@ export default function PrintSetup({
                 >
                   {designs.map((d) => (
                     <option key={designKey(d)} value={designKey(d)}>
-                      {d.name ?? d.design.preset}
+                      {designName(d)}
                     </option>
                   ))}
                 </select>
@@ -251,14 +263,14 @@ export default function PrintSetup({
               <Button
                 icon={<Edit20Regular />}
                 appearance="subtle"
-                title="Design bearbeiten"
-                aria-label="Design bearbeiten"
+                title={t("Design bearbeiten", "Edit design")}
+                aria-label={t("Design bearbeiten", "Edit design")}
                 disabled={layout.error !== null}
                 onClick={() => edit(active, currentSize)}
               />
             </div>
             <label className="labelSize">
-              Anordnung
+              {t("Anordnung", "Layout")}
               <select
                 value={mode}
                 onChange={(e) => {
@@ -285,7 +297,9 @@ export default function PrintSetup({
                 {format}
                 {layout.error === null
                   ? " · " +
-                    (layout.width > layout.height ? "Querformat" : "Hochformat")
+                    (layout.width > layout.height
+                      ? t("Querformat", "Landscape")
+                      : t("Hochformat", "Portrait"))
                   : ""}
               </span>
               <Button
@@ -295,7 +309,9 @@ export default function PrintSetup({
                 aria-expanded={settings}
                 onClick={() => showSettings(!settings)}
               >
-                {settings ? "Schließen" : "Blatt & Druck"}
+                {settings
+                  ? t("Schließen", "Close")
+                  : t("Blatt & Druck", "Paper & printing")}
               </Button>
             </div>
           </div>
@@ -312,7 +328,7 @@ export default function PrintSetup({
           {settings && (
             <div className="labelGroup">
               <Button appearance="subtle" onClick={() => askReset(true)}>
-                Druckeinstellungen zurücksetzen
+                {t("Druckeinstellungen zurücksetzen", "Reset print settings")}
               </Button>
             </div>
           )}
@@ -322,8 +338,10 @@ export default function PrintSetup({
                 {mm(sheet.width)} × {mm(sheet.height)} mm
               </h2>
               <p>
-                Wähle auf Blatt 1 den ersten freien Platz aus. Für
-                unterschiedliche Größen wechsle zur automatischen Anordnung.
+                {t(
+                  "Wähle auf Blatt 1 den ersten freien Platz aus. Für unterschiedliche Größen wechsle zur automatischen Anordnung.",
+                  "Select the first available slot on sheet 1. To use different sizes, switch to an automatic layout.",
+                )}
               </p>
             </div>
           )}
@@ -332,7 +350,7 @@ export default function PrintSetup({
               <div className="labelGroup sizeGroup">
                 <div className="sizeDefaults">
                   <BoxSize
-                    label="Standardgröße"
+                    label={t("Standardgröße", "Default size")}
                     sheet={sheet}
                     resize={(w, h) => {
                       setCustom(false);
@@ -342,7 +360,7 @@ export default function PrintSetup({
                   />
                   {sameGap ? (
                     <Numeric
-                      label="Abstand"
+                      label={t("Abstand", "Spacing")}
                       sheet
                       value={sheet.gapX}
                       change={(gap) =>
@@ -351,7 +369,7 @@ export default function PrintSetup({
                     />
                   ) : (
                     <label className="labelSize">
-                      Abstand
+                      {t("Abstand", "Spacing")}
                       <Button onClick={() => showSettings(true)}>
                         {mm(sheet.gapX)} × {mm(sheet.gapY)} mm
                       </Button>
@@ -361,13 +379,13 @@ export default function PrintSetup({
                 {custom && (
                   <div className="labelPair">
                     <Numeric
-                      label="Breite"
+                      label={t("Breite", "Width")}
                       sheet
                       value={sheet.width}
                       change={(w) => changeSize(w, sheet.height)}
                     />
                     <Numeric
-                      label="Höhe"
+                      label={t("Höhe", "Height")}
                       sheet
                       value={sheet.height}
                       change={(h) => changeSize(sheet.width, h)}
@@ -375,14 +393,14 @@ export default function PrintSetup({
                   </div>
                 )}
                 <div className="tools">
-                  <h2>Größe je Stufe</h2>
+                  <h2>{t("Größe je Stufe", "Size by specimen")}</h2>
                   {sizes.size > 0 && (
                     <Button
                       size="small"
                       appearance="subtle"
                       onClick={() => askClear(true)}
                     >
-                      Alle zurücksetzen
+                      {t("Alle zurücksetzen", "Reset all")}
                     </Button>
                   )}
                 </div>
@@ -400,7 +418,7 @@ export default function PrintSetup({
         </aside>
         <div className="labelWork">
           <div className="labelBar printBar">
-            <h2>Druckvorschau</h2>
+            <h2>{t("Druckvorschau", "Print preview")}</h2>
             <Button
               appearance="subtle"
               size="small"
@@ -408,14 +426,14 @@ export default function PrintSetup({
               icon={zoom ? <TableSimple20Regular /> : <ZoomIn20Regular />}
               onClick={() => setZoom(!zoom)}
             >
-              {zoom ? "Bogen" : "Einzelansicht"}
+              {zoom ? t("Bogen", "Sheet") : t("Einzelansicht", "Single label")}
             </Button>
             <Button
               disabled={disabled}
               icon={<DocumentPdf20Regular />}
               onClick={() => exportPdf("save")}
             >
-              PDF speichern
+              {t("PDF speichern", "Save PDF")}
             </Button>
             <Button
               appearance="primary"
@@ -427,7 +445,7 @@ export default function PrintSetup({
                   : exportPdf("open")
               }
             >
-              Drucken …
+              {t("Drucken …", "Print …")}
             </Button>
           </div>
           {previewError || layout.error !== null ? (
@@ -435,19 +453,21 @@ export default function PrintSetup({
               {previewError}
               {manual && sizes.size > 0 ? (
                 <Button onClick={() => askClear(true)}>
-                  Einzelgrößen zurücksetzen
+                  {t("Einzelgrößen zurücksetzen", "Reset individual sizes")}
                 </Button>
               ) : (
                 !manual &&
                 !settings && (
                   <Button onClick={() => showSettings(true)}>
-                    Blatt anpassen
+                    {t("Blatt anpassen", "Adjust sheet")}
                   </Button>
                 )
               )}
             </div>
           ) : !labels.length ? (
-            <Spinner label="Vorschau wird geladen …" />
+            <Spinner
+              label={t("Vorschau wird geladen …", "Loading preview …")}
+            />
           ) : (
             <>
               <div className="previewNavigation">
@@ -458,14 +478,16 @@ export default function PrintSetup({
                       mm(currentSize.height) +
                       " mm"
                     : number(total) +
-                      (total === 1 ? " Etikett" : " Etiketten") +
+                      (total === 1
+                        ? t(" Etikett", " label")
+                        : t(" Etiketten", " labels")) +
                       " · " +
                       pagesText(layout.pages)}
                 </span>
                 <Pager
                   page={zoom ? active : index}
                   count={zoom ? ids.length : layout.pages}
-                  label={zoom ? "Stufe" : "Blatt"}
+                  label={zoom ? t("Stufe", "Specimen") : t("Blatt", "Sheet")}
                   go={(n) => {
                     if (zoom) focus(n);
                     else {
@@ -488,7 +510,7 @@ export default function PrintSetup({
                     <svg
                       viewBox={`0 0 ${currentSize.width} ${currentSize.height}`}
                       role="img"
-                      aria-label="Einzelansicht"
+                      aria-label={t("Einzelansicht", "Single label")}
                     >
                       <Artwork
                         marks={labels[0].marks}
@@ -511,21 +533,34 @@ export default function PrintSetup({
               )}
               <div className="labelSummary" aria-live="polite">
                 <span>
-                  {number(ids.length)} {selected ? "ausgewählt" : "Treffer"} ·{" "}
+                  {number(ids.length)}{" "}
+                  {selected
+                    ? t("ausgewählt", "selected")
+                    : t(
+                        "Treffer",
+                        ids.length === 1 ? "result" : "results",
+                      )}{" "}
+                  ·{" "}
                   {layout.mixed
-                    ? "Gemischte Anordnung"
-                    : number(layout.capacity) + " pro Blatt"}
+                    ? t("Gemischte Anordnung", "Mixed layout")
+                    : number(layout.capacity) + t(" pro Blatt", " per sheet")}
                 </span>
                 <TinyText labels={labels} />
                 {mode === "cut" && savings > 0 ? (
                   <Button size="small" onClick={() => setMode("paper")}>
-                    {savings} Blatt sparen
+                    {t(
+                      `${number(savings)} Blatt sparen`,
+                      `Save ${pagesText(savings)}`,
+                    )}
                   </Button>
                 ) : (
                   <small>
                     {manual
-                      ? "Erster freier Platz auf Blatt 1 per Klick"
-                      : "Druckgröße 100 %"}
+                      ? t(
+                          "Erster freier Platz auf Blatt 1 per Klick",
+                          "Click the first available slot on sheet 1",
+                        )
+                      : t("Druckgröße 100 %", "Print at 100%")}
                   </small>
                 )}
               </div>
@@ -535,9 +570,12 @@ export default function PrintSetup({
       </div>
       {reset && (
         <Confirm
-          title="Druckeinstellungen zurücksetzen?"
-          text="Zurück zu DIN A4, 3 mm Abstand und einer Kopie pro Stufe. Die Größen und das Design bleiben erhalten."
-          action="Zurücksetzen"
+          title={t("Druckeinstellungen zurücksetzen?", "Reset print settings?")}
+          text={t(
+            "Zurück zu DIN A4, 3 mm Abstand und einer Kopie pro Stufe. Die Größen und das Design bleiben erhalten.",
+            "Return to A4, 3 mm spacing and one copy per specimen. Label sizes and the design will stay the same.",
+          )}
+          action={t("Zurücksetzen", "Reset")}
           cancel={() => askReset(false)}
           accept={() => {
             askReset(false);
@@ -555,15 +593,12 @@ export default function PrintSetup({
       )}
       {clear && (
         <Confirm
-          title="Einzelgrößen zurücksetzen?"
-          text={
-            "Alle Stufen erhalten die Standardgröße " +
-            mm(sheet.width) +
-            " × " +
-            mm(sheet.height) +
-            " mm."
-          }
-          action="Zurücksetzen"
+          title={t("Einzelgrößen zurücksetzen?", "Reset individual sizes?")}
+          text={t(
+            `Alle Stufen erhalten die Standardgröße ${mm(sheet.width)} × ${mm(sheet.height)} mm.`,
+            `All specimens will use the default size of ${mm(sheet.width)} × ${mm(sheet.height)} mm.`,
+          )}
+          action={t("Zurücksetzen", "Reset")}
           accept={() => {
             setSizes(new Map());
             askClear(false);
@@ -573,23 +608,26 @@ export default function PrintSetup({
       )}
       {confirm && layout.error === null && (
         <Confirm
-          title="Großen Druckauftrag öffnen?"
-          text={
-            number(total) +
-            " Etiketten auf " +
-            number(layout.pages) +
-            " Blättern. Prüfe im Druckdialog die gewünschte Seitenzahl."
-          }
-          action="Zum Druckdialog"
+          title={t("Großen Druckauftrag öffnen?", "Open a large print job?")}
+          text={t(
+            `${number(total)} Etiketten auf ${number(layout.pages)} Blättern. Prüfe im Druckdialog die gewünschte Seitenzahl.`,
+            `${number(total)} labels on ${pagesText(layout.pages)}. Check the page count in the print dialog.`,
+          )}
+          action={t("Zum Druckdialog", "Open print dialog")}
           accept={() => exportPdf("open")}
           cancel={() => askPrint(false)}
         />
       )}
       {progress && (
-        <Modal label="PDF wird erstellt" close={() => abort.current?.abort()}>
+        <Modal
+          label={t("PDF wird erstellt", "Creating PDF")}
+          close={() => abort.current?.abort()}
+        >
           <Spinner label={progress} />
           <div className="tools">
-            <Button onClick={() => abort.current?.abort()}>Abbrechen</Button>
+            <Button onClick={() => abort.current?.abort()}>
+              {t("Abbrechen", "Cancel")}
+            </Button>
           </div>
         </Modal>
       )}

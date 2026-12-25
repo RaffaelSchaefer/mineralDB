@@ -1,3 +1,4 @@
+import { t, language } from "./i18n";
 import { Fragment, useState } from "react";
 import {
   Button,
@@ -12,8 +13,8 @@ import {
 } from "@fluentui/react-icons";
 import CompositionChart from "./CompositionChart";
 import FactFieldPicker from "./FactFieldPicker";
-import { fieldLabels, type FactField } from "./factFields";
-import { dates, mineralInfo } from "./mineralInfo";
+import { fieldLabel, type FactField } from "./factFields";
+import { dates as referenceDates, mineralInfo } from "./mineralInfo";
 
 type Info = NonNullable<ReturnType<typeof mineralInfo>>;
 
@@ -56,6 +57,11 @@ const crystals: Record<string, string[]> = {
   ],
 };
 
+function referenceName(entry: Info["entry"]) {
+  if (language() === "de" || !entry.english) return entry.name;
+  return entry.english.replace(/^[a-z]/, (c) => c.toUpperCase());
+}
+
 function Crystal({ system }: { system: string }) {
   const shape = crystals[system];
   if (!shape) return null;
@@ -96,6 +102,7 @@ function Hardness({ value }: { value: string }) {
 
 function Source({ info }: { info: Info }) {
   const { entry, book, code, extra, chemistry } = info;
+  const dates = referenceDates();
   return (
     <Popover
       positioning={{
@@ -109,60 +116,97 @@ function Source({ info }: { info: Info }) {
           size="small"
           appearance="subtle"
           icon={<Info16Regular />}
-          aria-label="Quellen und Datenstand"
-          title="Quellen und Datenstand"
+          aria-label={t("Quellen und Datenstand", "Sources and dates")}
+          title={t("Quellen und Datenstand", "Sources and dates")}
         />
       </PopoverTrigger>
       <PopoverSurface
         className="mineralSource"
-        aria-label="Quellen der Kenndaten"
+        aria-label={t("Quellen der Kenndaten", "Mineral property sources")}
         tabIndex={0}
       >
         <strong>
-          {entry.name} · {entry.id}
+          {referenceName(entry)} · {entry.id}
         </strong>
         <p>
-          Referenzdaten zur Mineralart. Deine Stufe kann davon abweichen. Die
-          Angaben werden offline geladen.
+          {t(
+            "Referenzdaten zur Mineralart. Deine Stufe kann davon abweichen. Die Angaben werden offline geladen.",
+            "Offline reference data for the mineral species. Your specimen may differ.",
+          )}
         </p>
         <ul>
           <li>
-            Wikidata · Grunddaten vom {dates.catalogue}
-            {extra && ", IMA und Kristallographie vom " + dates.properties}
+            Wikidata · {t("Grunddaten vom", "Basic properties as of")}{" "}
+            {dates.catalogue}
+            {extra &&
+              t(
+                ", IMA und Kristallographie vom ",
+                ", IMA and crystallography as of ",
+              ) + dates.properties}
           </li>
+          {language() === "en" && entry.english && (
+            <li>Wikidata · English name as of {dates.english}</li>
+          )}
           {code && (
             <li>
-              Systematik · Wikidata und Wikipedia (de), Stand{" "}
-              {dates.classifications}. Eine Lapis-Gruppe kann mehrere Minerale
-              enthalten.
+              {t(
+                "Systematik · Wikidata und Wikipedia (de), Stand",
+                "Classification · Wikidata and German Wikipedia as of",
+              )}{" "}
+              {dates.classifications}.{" "}
+              {t(
+                "Eine Lapis-Gruppe kann mehrere Minerale enthalten.",
+                "A Lapis group may include several minerals.",
+              )}
             </li>
           )}
           {extra?.revision && (
             <li>
-              Wikipedia (de) · Infobox Mineral, Version {extra.revision} · CC
-              BY-SA 4.0
+              Wikipedia (de) ·{" "}
+              {t("Infobox Mineral, Version", "Mineral infobox, revision")}{" "}
+              {extra.revision} · CC BY-SA 4.0
+              {language() === "en" &&
+                " · Some descriptions are shown in the original German."}
             </li>
           )}
-          {chemistry && <li>Elementmassen · CIAAW 2024</li>}
+          {chemistry && (
+            <li>{t("Elementmassen", "Atomic weights")} · CIAAW 2024</li>
+          )}
           {book && (
             <li>
-              Handbook of Mineralogy · {book.source}.pdf · Dichte,
-              Gitterparameter und Z{book.optics && ", optische Eigenschaften"}
+              Handbook of Mineralogy · {book.source}.pdf ·{" "}
+              {t(
+                "Dichte, Gitterparameter und Z",
+                "Density, unit cell parameters and Z",
+              )}
+              {book.optics &&
+                t(", optische Eigenschaften", ", optical properties")}
             </li>
           )}
           {(entry.id === "Q171917" || entry.id === "Q178397") && (
-            <li>Mohs-Skala · US National Park Service</li>
+            <li>{t("Mohs-Skala", "Mohs scale")} · US National Park Service</li>
           )}
         </ul>
         <p>
-          Weitere Nachweise unter „Einstellungen → Allgemein → Lizenzhinweise“.
+          {t(
+            "Weitere Nachweise unter „Einstellungen → Allgemein → Lizenzhinweise“.",
+            "For more sources, see Settings → General → License notices.",
+          )}
         </p>
       </PopoverSurface>
     </Popover>
   );
 }
 
-function FactValue({ field, value }: { field: FactField; value: string }) {
+function FactValue({
+  field,
+  value,
+  system,
+}: {
+  field: FactField;
+  value: string;
+  system?: string;
+}) {
   if (field === "formula")
     return (
       <dd className="formula">
@@ -180,7 +224,7 @@ function FactValue({ field, value }: { field: FactField; value: string }) {
   if (field === "mohs") return <Hardness value={value} />;
   return (
     <dd>
-      {field === "system" && <Crystal system={value} />}
+      {field === "system" && system && <Crystal system={system} />}
       {value}
     </dd>
   );
@@ -197,7 +241,7 @@ function CompositionPanel({ data }: { data: NonNullable<Info["chemistry"]> }) {
         onClick={() => expand(!expanded)}
       >
         <DataBarHorizontal20Regular />
-        {fieldLabels.composition}
+        {fieldLabel("composition")}
         <ChevronRight16Regular />
       </button>
       {expanded && (
@@ -225,9 +269,9 @@ export default function MineralFacts({
   return (
     <article className="mineralFacts" key={entry.id}>
       <div className="detailHeading">
-        <h2>Kenndaten</h2>
-        {entry.name.toLowerCase() !== name.trim().toLowerCase() && (
-          <span className="mineralAlias">{entry.name}</span>
+        <h2>{t("Kenndaten", "Mineral properties")}</h2>
+        {referenceName(entry).toLowerCase() !== name.trim().toLowerCase() && (
+          <span className="mineralAlias">{referenceName(entry)}</span>
         )}
         <div className="factActions">
           <FactFieldPicker compact fields={fields} save={setFields} />
@@ -248,7 +292,7 @@ export default function MineralFacts({
               }
             >
               <dt>{label}</dt>
-              <FactValue field={field} value={value} />
+              <FactValue field={field} value={value} system={entry.system} />
             </div>
           ))}
         </dl>
@@ -257,9 +301,15 @@ export default function MineralFacts({
       {!groups.length && !data && (
         <p>
           {fields.length
-            ? "Für dieses Mineral sind die ausgewählten Werte nicht hinterlegt."
-            : "Keine Felder ausgewählt."}{" "}
-          Über „Felder“ kannst du die Anzeige für alle Stufen ändern.
+            ? t(
+                "Für dieses Mineral sind die ausgewählten Werte nicht hinterlegt.",
+                "The selected properties are unavailable for this mineral.",
+              )
+            : t("Keine Felder ausgewählt.", "No fields selected.")}{" "}
+          {t(
+            "Über „Felder“ kannst du die Anzeige für alle Stufen ändern.",
+            "Use “Fields” to change the display for all specimens.",
+          )}
         </p>
       )}
     </article>

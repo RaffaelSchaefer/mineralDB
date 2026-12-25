@@ -237,6 +237,18 @@ main > .fui-MessageBar {
   border-bottom: 1px solid var(--line);
   padding-right: 8px;
 }
+/* Allow for “Associated minerals”, the sort arrow and cell padding. */
+.table:lang(en) .grid {
+  --sort-space: 36px;
+  grid-template-columns:
+    var(--selection-width) 36px
+    minmax(calc(4em + var(--sort-space)), 1.4fr)
+    minmax(calc(3.75em + var(--sort-space)), 1.3fr)
+    minmax(calc(10em + var(--sort-space)), 1.55fr)
+    minmax(calc(2.75em + var(--sort-space)), 1.4fr)
+    minmax(calc(4em + var(--sort-space)), 2fr)
+    minmax(calc(4em + var(--sort-space)), 1fr) 52px;
+}
 .grid.head {
   position: sticky;
   z-index: 2;
@@ -253,6 +265,10 @@ main > .fui-MessageBar {
 }
 .grid.head button:hover {
   color: var(--accent);
+}
+.grid.head button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .grid > * {
   min-width: 0;
@@ -763,6 +779,9 @@ button.areaRow strong {
   .table {
     --table-width: 708px;
     --selection-width: 36px;
+  }
+  .table:lang(en) .grid {
+    --sort-space: 28px;
   }
   .grid {
     grid-template-columns:

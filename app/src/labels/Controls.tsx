@@ -1,3 +1,4 @@
+import { locale, t } from "../i18n.ts";
 import { useState } from "react";
 import {
   Button,
@@ -33,7 +34,7 @@ import { boxSizes, paperFormats, type Sheet } from "./sheet";
 import { readLogo } from "./logo";
 
 export const mm = (n: number) =>
-  n.toLocaleString("de-DE", { maximumFractionDigits: 3, useGrouping: false });
+  n.toLocaleString(locale(), { maximumFractionDigits: 3, useGrouping: false });
 
 export function Numeric({
   label,
@@ -55,7 +56,10 @@ export function Numeric({
       className="labelNumber"
       title={
         unit === "pt"
-          ? "Maximale Schriftgröße. Langer Text wird automatisch eingepasst."
+          ? t(
+              "Maximale Schriftgröße. Langer Text wird automatisch eingepasst.",
+              "Maximum font size. Long text is scaled to fit.",
+            )
           : undefined
       }
     >
@@ -69,7 +73,7 @@ export function Numeric({
             draft ??
             (Number.isFinite(value)
               ? unit === "pt"
-                ? value.toLocaleString("de-DE", {
+                ? value.toLocaleString(locale(), {
                     maximumFractionDigits: 1,
                     useGrouping: false,
                   })
@@ -121,10 +125,10 @@ export function PaperControls({
   return (
     <>
       <div className="labelGroup">
-        <h2>Papier</h2>
+        <h2>{t("Papier", "Paper")}</h2>
         <div className="labelPair">
           <label>
-            Format
+            {t("Format", "Size")}
             <select
               value={s.format}
               onChange={(e) =>
@@ -136,20 +140,22 @@ export function PaperControls({
                   DIN {f}
                 </option>
               ))}
-              <option value="custom">Eigenes</option>
+              <option value="custom">{t("Eigenes", "Custom")}</option>
             </select>
           </label>
           {manual && (
             <label>
-              Ausrichtung
+              {t("Ausrichtung", "Orientation")}
               <select
                 value={s.landscape ? "horizontal" : "vertical"}
                 onChange={(e) =>
                   patch({ landscape: e.target.value === "horizontal" })
                 }
               >
-                <option value="vertical">Hochformat</option>
-                <option value="horizontal">Querformat</option>
+                <option value="vertical">{t("Hochformat", "Portrait")}</option>
+                <option value="horizontal">
+                  {t("Querformat", "Landscape")}
+                </option>
               </select>
             </label>
           )}
@@ -157,62 +163,72 @@ export function PaperControls({
             <>
               {size(
                 s.landscape ? "customHeight" : "customWidth",
-                "Blattbreite",
+                t("Blattbreite", "Sheet width"),
               )}
-              {size(s.landscape ? "customWidth" : "customHeight", "Blatthöhe")}
+              {size(
+                s.landscape ? "customWidth" : "customHeight",
+                t("Blatthöhe", "Sheet height"),
+              )}
             </>
           )}
         </div>
       </div>
       {manual && (
         <div className="labelGroup">
-          <h2>Etiketten</h2>
+          <h2>{t("Etiketten", "Labels")}</h2>
           <BoxSize
             sheet={s}
             resize={(width, height) => patch({ width, height, start: 1 })}
           />
           <div className="labelPair">
-            {size("width", "Breite")}
-            {size("height", "Höhe")}
-            {size("gapX", "Spaltenabstand")}
-            {size("gapY", "Zeilenabstand")}
+            {size("width", t("Breite", "Width"))}
+            {size("height", t("Höhe", "Height"))}
+            {size("gapX", t("Spaltenabstand", "Column spacing"))}
+            {size("gapY", t("Zeilenabstand", "Row spacing"))}
           </div>
         </div>
       )}
       {!manual && (
         <div className="labelGroup">
-          <h2>Etikettenabstand</h2>
+          <h2>{t("Etikettenabstand", "Label spacing")}</h2>
           <div className="labelPair">
-            {size("gapX", "Spaltenabstand")}
-            {size("gapY", "Zeilenabstand")}
+            {size("gapX", t("Spaltenabstand", "Column spacing"))}
+            {size("gapY", t("Zeilenabstand", "Row spacing"))}
           </div>
-          <small>Bei 0 mm genügt ein Schnitt zwischen zwei Etiketten.</small>
+          <small>
+            {t(
+              "Bei 0 mm genügt ein Schnitt zwischen zwei Etiketten.",
+              "At 0 mm, a single cut separates two labels.",
+            )}
+          </small>
         </div>
       )}
       <div className="labelGroup">
-        <h2>Blattränder</h2>
+        <h2>{t("Blattränder", "Margins")}</h2>
         <div className="labelPair">
-          {size("left", "Links")}
-          {size("right", "Rechts")}
-          {size("top", "Oben")}
-          {size("bottom", "Unten")}
+          {size("left", t("Links", "Left"))}
+          {size("right", t("Rechts", "Right"))}
+          {size("top", t("Oben", "Top"))}
+          {size("bottom", t("Unten", "Bottom"))}
         </div>
       </div>
       <div className="labelGroup">
-        <h2>Druck</h2>
+        <h2>{t("Druck", "Printing")}</h2>
         <div className="labelPair">
-          {manual && size("start", "Startposition", "")}
-          {size("copies", "Kopien je Stufe", "")}
+          {manual && size("start", t("Startposition", "Starting position"), "")}
+          {size("copies", t("Kopien je Stufe", "Copies per specimen"), "")}
         </div>
         <Checkbox
-          label="Schnittmarken"
+          label={t("Schnittmarken", "Crop marks")}
           checked={marks}
           onChange={() => change({ marks: !marks })}
         />
         {manual && (
           <small>
-            Bei angebrochenen Bögen kannst du den ersten freien Platz auf Blatt
-            1 anklicken.
+            {t(
+              "Bei angebrochenen Bögen kannst du den ersten freien Platz auf Blatt 1 anklicken.",
+              "On a partially used sheet, click the first available slot on sheet 1.",
+            )}
           </small>
         )}
       </div>
@@ -254,7 +270,7 @@ export function BoxSize({
   sheet,
   resize,
   custom,
-  label = "Dosenformat",
+  label = t("Dosenformat", "Box size"),
 }: {
   label?: string;
   sheet: Sheet;
@@ -277,7 +293,7 @@ export function BoxSize({
       >
         {size === -1 && (
           <option value="-1" disabled>
-            {mm(sheet.width)} × {mm(sheet.height)} mm · Eigenes
+            {mm(sheet.width)} × {mm(sheet.height)} mm · {t("Eigenes", "Custom")}
           </option>
         )}
         {boxSizes.map(([width, height], i) => (
@@ -285,7 +301,11 @@ export function BoxSize({
             {width} × {height} mm
           </option>
         ))}
-        {custom && <option value="custom">Andere Maße …</option>}
+        {custom && (
+          <option value="custom">
+            {t("Andere Maße …", "Custom dimensions …")}
+          </option>
+        )}
       </select>
     </label>
   );
@@ -299,15 +319,17 @@ export function BoxControls({ design, update }: EditProps) {
         return (
           item?.visible && (
             <label key={field}>
-              {field === "caption" ? "Fußzeile" : "Vorbesitz"}
+              {field === "caption"
+                ? t("Fußzeile", "Footer")
+                : t("Vorbesitz", "Previous owner")}
               <input
                 className="labelText"
                 maxLength={500}
                 value={item.text}
                 placeholder={
                   field === "provenance"
-                    ? "z. B. ex. coll. …"
-                    : "Sammlung ✦ Ort"
+                    ? t("z. B. ex. coll. …", "e.g. ex coll. …")
+                    : t("Sammlung ✦ Ort", "Collection ✦ Location")
                 }
                 onChange={(e) => update(index, { text: e.target.value })}
               />
@@ -331,32 +353,32 @@ export function DesignControls({
     <>
       <div className="labelGroup labelFrame">
         <label>
-          Rahmen
+          {t("Rahmen", "Border")}
           <select
             value={design.frame}
             onChange={(e) =>
               patch({ frame: e.target.value as Design["frame"] })
             }
           >
-            <option value="none">Ohne</option>
-            <option value="single">Einfach</option>
-            <option value="double">Doppelt</option>
+            <option value="none">{t("Ohne", "None")}</option>
+            <option value="single">{t("Einfach", "Single")}</option>
+            <option value="double">{t("Doppelt", "Double")}</option>
           </select>
         </label>
         <Color
-          label="Linie"
+          label={t("Linie", "Line")}
           value={design.ink}
           change={(ink) => patch({ ink })}
         />
         <Color
-          label="Papier"
+          label={t("Papier", "Paper")}
           value={design.paper}
           change={(paper) => patch({ paper })}
         />
       </div>
       <div className="labelGroup labelFields">
         <div className="tools">
-          <h2>Felder</h2>
+          <h2>{t("Felder", "Fields")}</h2>
           <Button
             size="small"
             appearance="subtle"
@@ -366,16 +388,16 @@ export function DesignControls({
               select(items.length);
             }}
           >
-            Freitext
+            {t("Freitext", "Custom text")}
           </Button>
         </div>
         {items.map(({ visible, field, text }, i) => {
           const title =
             field === "text"
-              ? text || fields[field]
+              ? text || fields[field]()
               : field === "companions"
-                ? "Paragenese separat"
-                : fields[field];
+                ? t("Paragenese separat", "Separate associated minerals")
+                : fields[field]();
           function toggle(on: boolean) {
             update(i, { visible: on });
             if (on) select(i);
@@ -388,7 +410,7 @@ export function DesignControls({
             >
               <Checkbox
                 checked={visible}
-                aria-label={title + " anzeigen"}
+                aria-label={t(`${title} anzeigen`, `Show ${title}`)}
                 onChange={() => toggle(!visible)}
               />
               <button
@@ -404,7 +426,7 @@ export function DesignControls({
                   appearance="subtle"
                   size="small"
                   icon={<Delete20Regular />}
-                  aria-label={title + " entfernen"}
+                  aria-label={t(`${title} entfernen`, `Remove ${title}`)}
                   onClick={() => {
                     patch({ items: items.filter((_, k) => k !== i) });
                     select(-1);
@@ -419,12 +441,6 @@ export function DesignControls({
   );
 }
 
-const aligns = [
-  ["left", "Linksbündig", TextAlignLeft20Regular],
-  ["center", "Zentriert", TextAlignCenter20Regular],
-  ["right", "Rechtsbündig", TextAlignRight20Regular],
-] as const;
-
 export function FieldTools({
   design,
   patch,
@@ -438,9 +454,19 @@ export function FieldTools({
   sheet: Sheet;
   report: (message: string) => void;
 }) {
+  const aligns = [
+    ["left", t("Linksbündig", "Align left"), TextAlignLeft20Regular],
+    ["center", t("Zentriert", "Center"), TextAlignCenter20Regular],
+    ["right", t("Rechtsbündig", "Align right"), TextAlignRight20Regular],
+  ] as const;
+
   const item = design.items[selection];
   if (!item?.visible)
-    return <span className="labelHint">Feld zum Bearbeiten auswählen</span>;
+    return (
+      <span className="labelHint">
+        {t("Feld zum Bearbeiten auswählen", "Select a field to edit")}
+      </span>
+    );
   const edit = (values: Partial<Item>) => update(selection, values);
   const { field } = item;
   const separate = design.items.some(
@@ -452,7 +478,7 @@ export function FieldTools({
     <>
       {field === "mineral" && (
         <Checkbox
-          label="Mit Paragenese"
+          label={t("Mit Paragenese", "Include associated minerals")}
           checked={!!item.withCompanions && !separate}
           onChange={(_, data) => {
             patch({
@@ -470,13 +496,20 @@ export function FieldTools({
       {(field === "text" || field === "caption" || field === "provenance") && (
         <input
           className="labelText"
-          aria-label="Inhalt"
-          placeholder={field === "provenance" ? "z. B. ex. coll. …" : undefined}
+          aria-label={t("Inhalt", "Content")}
+          placeholder={
+            field === "provenance"
+              ? t("z. B. ex. coll. …", "e.g. ex coll. …")
+              : undefined
+          }
           title={
             field === "provenance"
-              ? "Freitext für diese Vorlage"
+              ? t("Freitext für diese Vorlage", "Custom text for this template")
               : field === "caption"
-                ? "Mit ✦ kannst du Sammlung und Ort trennen."
+                ? t(
+                    "Mit ✦ kannst du Sammlung und Ort trennen.",
+                    "Use ✦ to separate collection and location.",
+                  )
                 : undefined
           }
           maxLength={500}
@@ -488,20 +521,23 @@ export function FieldTools({
   );
   return (
     <>
-      <strong>{fields[field]}</strong>
+      <strong>{fields[field]()}</strong>
       {settings && compact ? (
         <Popover positioning="below-start">
           <PopoverTrigger disableButtonEnhancement>
             <Button
               size="small"
               appearance="subtle"
-              title={fields[field] + " bearbeiten"}
-              aria-label="Feldinhalt bearbeiten"
+              title={t(
+                `${fields[field]()} bearbeiten`,
+                `Edit ${fields[field]()}`,
+              )}
+              aria-label={t("Feldinhalt bearbeiten", "Edit field content")}
               icon={<Edit20Regular />}
             />
           </PopoverTrigger>
           <PopoverSurface>
-            <h2>{fields[field]}</h2>
+            <h2>{fields[field]()}</h2>
             {settings}
           </PopoverSurface>
         </Popover>
@@ -511,7 +547,7 @@ export function FieldTools({
       {isText(field) && (
         <div className="labelFont">
           <select
-            aria-label="Schriftart"
+            aria-label={t("Schriftart", "Font")}
             value={item.font}
             onChange={(e) => edit({ font: e.target.value as Item["font"] })}
           >
@@ -522,7 +558,7 @@ export function FieldTools({
             ))}
           </select>
           <Numeric
-            label="Schriftgröße"
+            label={t("Schriftgröße", "Font size")}
             unit="pt"
             value={item.size * scale(sheet, design)}
             change={(size) => {
@@ -534,8 +570,8 @@ export function FieldTools({
             size="small"
             icon={<TextBold20Regular />}
             appearance={item.bold ? "primary" : "subtle"}
-            title="Fett"
-            aria-label="Fett"
+            title={t("Fett", "Bold")}
+            aria-label={t("Fett", "Bold")}
             aria-pressed={item.bold}
             onClick={() => edit({ bold: !item.bold })}
           />
@@ -556,11 +592,11 @@ export function FieldTools({
       {field === "logo" && (
         <>
           <label className="labelUpload">
-            Eigenes SVG laden …
+            {t("Eigenes SVG laden …", "Load SVG …")}
             <input
               type="file"
               accept=".svg,image/svg+xml"
-              aria-label="SVG-Logo laden"
+              aria-label={t("SVG-Logo laden", "Load SVG logo")}
               onChange={async (e) => {
                 const file = e.target.files?.[0];
                 e.target.value = "";
@@ -580,17 +616,19 @@ export function FieldTools({
               appearance="subtle"
               onClick={() => patch({ logo: undefined })}
             >
-              Kristall verwenden
+              {t("Kristall verwenden", "Use crystal")}
             </Button>
           )}
         </>
       )}
       {field === "qr" && (
-        <span className="labelHint">Enthält die Stufennummer.</span>
+        <span className="labelHint">
+          {t("Enthält die Stufennummer.", "Contains the specimen number.")}
+        </span>
       )}
       {field !== "qr" && !(field === "logo" && design.logo) && (
         <Color
-          label="Farbe"
+          label={t("Farbe", "Color")}
           value={item.color}
           change={(color) => edit({ color })}
         />
@@ -614,7 +652,7 @@ export function Position({
       {(["x", "y", "w", "h"] as const).map((key, i) => (
         <Numeric
           key={key}
-          label={["X", "Y", "Breite", "Höhe"][i]}
+          label={["X", "Y", t("Breite", "Width"), t("Höhe", "Height")][i]}
           value={b[key]}
           change={(n) => {
             const value =
@@ -637,8 +675,14 @@ export function Position({
       <Button
         size="small"
         appearance="subtle"
-        title="Position und Größe automatisch bestimmen"
-        aria-label="Position und Größe zurücksetzen"
+        title={t(
+          "Position und Größe automatisch bestimmen",
+          "Set position and size automatically",
+        )}
+        aria-label={t(
+          "Position und Größe zurücksetzen",
+          "Reset position and size",
+        )}
         icon={<ArrowReset20Regular />}
         onClick={() => move()}
       />

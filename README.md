@@ -2,6 +2,10 @@
 
 Crystal journey verwaltet deine Mineraliensammlung lokal auf deinem Rechner. Auf der [Projektseite](https://raffaelschaefer.github.io/mineralDB/) kannst du dir die App ansehen und [Crystal journey für Windows 11 x64 oder Macs mit Apple Silicon herunterladen](https://raffaelschaefer.github.io/mineralDB/#download). Die Dateien findest du auch unter [Releases](https://github.com/RaffaelSchaefer/mineralDB/releases/latest). Die App sucht beim Start nach einer neuen Version und spielt sie auf Knopfdruck ein. Die Programme enthalten weder die Sammlungsdatei noch Beispielbilder.
 
+**Sprache / Language** – Beim ersten Start oder unter **Einstellungen → Allgemein → Darstellung → Sprache** wählst du Deutsch oder Englisch. Die Auswahl gilt sofort und bleibt auf diesem Gerät gespeichert. Deine Einträge und eigenen Etikettentexte bleiben unverändert.
+
+To switch to English, select **English** during setup or search for **Language** in **Einstellungen** (Settings). The setting also applies to the tutorial and Excel column headings.
+
 ## Ausprobieren
 
 Nach dem Import der Tabelle `Mineraliensammlung 047 2026.ods` enthält die Sammlung 55.671 Stufen. Öffne die App und suche nach **Menzenschwand**. Die 99 Treffer lassen sich über **Filter hinzufügen → Mineral** weiter eingrenzen. Ein Klick auf eine Zeile öffnet die Details. Unter **Originaldaten des Imports** stehen alle zwölf ursprünglichen Felder, auch nach späteren Änderungen.
@@ -74,7 +78,7 @@ Unter **Einstellungen → Funktionen → Nachschlagen** schaltest du die einzeln
 - **Kenndaten anzeigen** ist anfangs eingeschaltet. In einer Stufe öffnest du **Kenndaten → Felder**. Wähle die gewünschten Angaben und bestätige mit **Übernehmen**. Diese Auswahl gilt für alle Stufen auf diesem Gerät. Sie ändert keine Sammlungsdaten. Über die Einstellungssuche gelangst du mit „Lapis“ oder „Kristallsystem“ zu **Felder wählen**, auch wenn gerade keine Stufe geöffnet ist.
 - **Standard** stellt die Grundansicht mit Formel, Kristallsystem, Mohs-Härte, Lapis-Systematik, Strunz 9, Dana 8 und Zusammensetzung wieder her. Du kannst unter anderem Dichte, Farbe, Glanz, IMA-Status und Gitterparameter ergänzen. **Lapis-Gruppe** kennzeichnet eine Gruppenangabe ohne bekannte laufende Mineralnummer.
 - Unter **Zusammensetzung** kannst du zwischen Massen- und Atomanteilen wechseln. Die App berechnet sie aus der hinterlegten Idealformel. Bei uneindeutiger Zusammensetzung entfällt die Berechnung.
-- Die App schlägt Mineralnamen und eindeutige Synonyme offline nach. Fehlende Angaben lässt sie weg. Bei einem unbekannten oder mehrdeutigen Namen entfällt der Abschnitt. Das **Infosymbol** zeigt den zugeordneten Namen, die Wikidata-Kennung und die Quellen. Einzelne Stufen können von den Werten der Mineralart abweichen.
+- Die App schlägt deutsche und englische Mineralnamen und eindeutige Synonyme offline nach. Einzelne Beschreibungen bleiben auch in der englischen Ansicht im deutschen Original. Fehlende Angaben lässt sie weg. Bei einem unbekannten oder mehrdeutigen Namen entfällt der Abschnitt. Das **Infosymbol** zeigt den zugeordneten Namen, die Wikidata-Kennung und die Quellen. Einzelne Stufen können von den Werten der Mineralart abweichen.
 - **Links zum Mineralienatlas anzeigen** ist anfangs ausgeschaltet. Bei einem einzelnen Mineralnamen öffnet **Mineralienatlas ↗** neben **Beschreibung** den entsprechenden Eintrag im Standardbrowser. Bei seltenen Schreibweisen kann der Atlas den Namen eventuell nicht zuordnen.
 
 Für einen Fundort wählst du in den Stufendetails oder auf der Fundstellenkarte **Atlas-Link hinzufügen**. Über **Mineralienatlas öffnen** gelangst du ohne Übermittlung des Fundortnamens zur Startseite. Suche dort die richtige Fundstelle, kopiere die HTTPS-Adresse aus dem Lexikon oder den Kurzlink wie `https://www.mineralienatlas.de/?l=40242` und füge ihn in den Dialog ein. Nach dem Speichern ist der Link für alle Stufen dieses Fundorts verfügbar. Über das Symbol daneben kannst du ihn ändern oder entfernen. Die Koordinaten bleiben erhalten.
@@ -145,7 +149,7 @@ npm start
 
 ### Mineralische Kenndaten aktualisieren
 
-Der mitgelieferte [Datenbestand](app/src/minerals.json) stammt aus [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing) (CC0). Das Skript [minerals.mjs](app/scripts/minerals.mjs) fragt deutsche Namen und Synonyme, Formeln (P274), Kristallsysteme (P556) und Härtewerte einschließlich der Bereichsgrenzen (P1088) ab. Für Calcit und Apatit verwendet es die [Referenzwerte der Mohs-Skala](https://www.nps.gov/articles/mohs-hardness-scale.htm). Die widersprüchliche Angabe „hexagonal“ bei [Talk](https://handbookofmineralogy.org/pdfs/talc.pdf) wird ausgelassen.
+Der mitgelieferte [Datenbestand](app/src/minerals.json) stammt aus [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing) (CC0). Das Skript [minerals.mjs](app/scripts/minerals.mjs) fragt deutsche Namen und Synonyme, [englische Namen](app/src/mineralNames.en.json), Formeln (P274), Kristallsysteme (P556) und Härtewerte einschließlich der Bereichsgrenzen (P1088) ab. Für Calcit und Apatit verwendet es die [Referenzwerte der Mohs-Skala](https://www.nps.gov/articles/mohs-hardness-scale.htm). Die widersprüchliche Angabe „hexagonal“ bei [Talk](https://handbookofmineralogy.org/pdfs/talc.pdf) wird ausgelassen.
 
 Die [Systematik](app/scripts/classifications.md) und die [weiteren Eigenschaften und Referenzdaten](app/scripts/properties.md) ergänzen den Katalog über die Wikidata-Kennung. Die [chemische Zusammensetzung](app/scripts/composition.md) wird lokal berechnet.
 

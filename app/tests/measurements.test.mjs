@@ -1,6 +1,53 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { measurementWarning } from "../src/measurements.ts";
+import { setLanguage } from "../src/i18n.ts";
+import {
+  measurementWarning,
+  priceCents,
+  priceInput,
+} from "../src/measurements.ts";
+
+test("the editor displays local decimal separators and preserves cents", (context) => {
+  context.after(() => setLanguage("de"));
+  for (const [language, formatted] of [
+    ["de", "1234,50"],
+    ["en", "1234.50"],
+  ]) {
+    setLanguage(language);
+    assert.equal(priceInput(123450), formatted);
+    assert.equal(priceInput(null), "");
+    for (const value of ["1234,5", " 1234.50 ", formatted]) {
+      assert.equal(priceCents(value), 123450);
+    }
+    for (const cents of [0, 1, 29, 100, 99999999999999]) {
+      assert.equal(priceCents(priceInput(cents)), cents);
+    }
+  }
+  assert.equal(priceCents(" "), null);
+  for (const value of [
+    "1,234",
+    "1.234",
+    "3,4.5",
+    "-1",
+    "€2",
+    "1e2",
+    "1111111111111",
+  ]) {
+    assert.equal(priceCents(value), undefined, value);
+  }
+});
+
+test("changing language updates measurement warnings without changing the source text", (context) => {
+  context.after(() => setLanguage("de"));
+  setLanguage("en");
+  assert.match(
+    measurementWarning("30,1 cm"),
+    /measurement 30\.1 cm is unusual/,
+  );
+  assert.equal(measurementWarning("Year 2020,29 mm x 29 mm"), undefined);
+  setLanguage("de");
+  assert.match(measurementWarning("30.1 cm"), /Maß 30,1 cm/);
+});
 
 test("warns about the unusual axis and preserves its unit", () => {
   for (const [form, value] of [

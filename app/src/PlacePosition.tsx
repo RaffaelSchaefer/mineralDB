@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 import { useEffect, useRef, useState } from "react";
 import { Button, Field, Input } from "@fluentui/react-components";
 import {
@@ -11,7 +12,8 @@ import {
   type LngLat,
   type MapMouseEvent,
 } from "maplibre-gl";
-import { number, request, type Notice, type Place } from "./api";
+import { specimens } from "./PlaceResults";
+import { request, type Notice, type Place } from "./api";
 import {
   coordinateLabel,
   formatCoordinates,
@@ -97,7 +99,12 @@ export function PlacePosition({
     const marker = new Marker({ color: "#c14900", draggable: true })
       .setLngLat([lon, lat])
       .addTo(map);
-    marker.getElement().title = "Position durch Ziehen anpassen";
+    const label = t(
+      "Position durch Ziehen anpassen",
+      "Drag to adjust the position",
+    );
+    marker.getElement().title = label;
+    marker.getElement().setAttribute("aria-label", label);
     marker.on("dragend", () => {
       setTyped(false);
       setDraft(fromMap(marker.getLngLat()));
@@ -135,11 +142,11 @@ export function PlacePosition({
       });
       notify(
         clear
-          ? "Position entfernt."
-          : "Position für " +
-              number(place.count) +
-              (place.count === 1 ? " Stufe" : " Stufen") +
-              " gespeichert.",
+          ? t("Position entfernt.", "Position removed.")
+          : t(
+              `Position für ${specimens(place.count)} gespeichert.`,
+              `Position saved for ${specimens(place.count)}.`,
+            ),
       );
       if (!clear && typed && coords) {
         map?.jumpTo({
@@ -163,10 +170,13 @@ export function PlacePosition({
         <div>
           <small>
             {place.locationKind === "locality"
-              ? "Ort oder Gelände · ungefähre Lage"
+              ? t(
+                  "Ort oder Gelände · ungefähre Lage",
+                  "Place or terrain · approximate position",
+                )
               : place.locationKind === "mine"
-                ? "Gespeicherte Abbaustelle"
-                : "Gespeicherte Position"}
+                ? t("Gespeicherte Abbaustelle", "Saved mining site")
+                : t("Gespeicherte Position", "Saved position")}
           </small>
           <span>{coordinateLabel(savedLat, savedLon)}</span>
           {place.locationSource && (
@@ -176,8 +186,8 @@ export function PlacePosition({
         <Button
           appearance="subtle"
           icon={<Edit16Regular />}
-          aria-label="Position bearbeiten"
-          title="Position bearbeiten"
+          aria-label={t("Position bearbeiten", "Edit position")}
+          title={t("Position bearbeiten", "Edit position")}
           onClick={() => {
             setDraft(formatCoordinates(savedLat, savedLon));
             requestAnimationFrame(() => input.current?.select());
@@ -196,25 +206,37 @@ export function PlacePosition({
       }}
     >
       <Field
-        label="Koordinaten"
+        label={t("Koordinaten", "Coordinates")}
         hint={
           invalid
             ? undefined
             : !map
-              ? "Breitengrad und Längengrad einfügen."
+              ? t(
+                  "Breitengrad und Längengrad einfügen.",
+                  "Enter latitude and longitude.",
+                )
               : changed
-                ? "Ziehe die Markierung, um die Position anzupassen."
-                : "Auf die Karte klicken oder Breite und Länge einfügen."
+                ? t(
+                    "Ziehe die Markierung, um die Position anzupassen.",
+                    "Drag the marker to adjust the position.",
+                  )
+                : t(
+                    "Auf die Karte klicken oder Breite und Länge einfügen.",
+                    "Click the map or enter latitude and longitude.",
+                  )
         }
         validationMessage={
           invalid
-            ? "Erst Breitengrad (−90 bis 90), dann Längengrad (−180 bis 180), z. B. 46,36; 8,19."
+            ? t(
+                "Erst Breitengrad (−90 bis 90), dann Längengrad (−180 bis 180), z. B. 46,36; 8,19.",
+                "Enter latitude (−90 to 90) first, then longitude (−180 to 180), e.g. 46.36, 8.19.",
+              )
             : undefined
         }
       >
         <Input
           ref={input}
-          placeholder="z. B. 46,36; 8,19"
+          placeholder={t("z. B. 46,36; 8,19", "e.g. 46.36, 8.19")}
           contentBefore={<Location20Regular />}
           autoComplete="off"
           spellCheck={false}
@@ -241,7 +263,7 @@ export function PlacePosition({
             size="small"
             disabled={!changed || saving}
           >
-            Position speichern
+            {t("Position speichern", "Save position")}
           </Button>
           <Button
             type="button"
@@ -250,7 +272,7 @@ export function PlacePosition({
             disabled={saving}
             onClick={cancel}
           >
-            Abbrechen
+            {t("Abbrechen", "Cancel")}
           </Button>
           {saved && (
             <Button
@@ -258,8 +280,8 @@ export function PlacePosition({
               size="small"
               appearance="subtle"
               className="removePosition"
-              aria-label="Position entfernen"
-              title="Position entfernen"
+              aria-label={t("Position entfernen", "Remove position")}
+              title={t("Position entfernen", "Remove position")}
               icon={<LocationDismiss20Regular />}
               disabled={saving}
               onClick={() => setConfirm(true)}
@@ -269,9 +291,12 @@ export function PlacePosition({
       )}
       {confirm && (
         <Confirm
-          title="Position entfernen?"
-          text="Die Fundortangabe bleibt für alle zugehörigen Stufen erhalten."
-          action="Position entfernen"
+          title={t("Position entfernen?", "Remove position?")}
+          text={t(
+            "Die Fundortangabe bleibt für alle zugehörigen Stufen erhalten.",
+            "All associated specimens will keep their locality information.",
+          )}
+          action={t("Position entfernen", "Remove position")}
           accept={() => save(true)}
           cancel={() => setConfirm(false)}
         />

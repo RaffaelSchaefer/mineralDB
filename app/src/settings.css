@@ -127,6 +127,13 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.languagePicker.fui-Select {
+  flex-shrink: 0;
+  min-width: 154px;
+}
+.settingRow > .languagePicker {
+  width: min(366px, 48%);
+}
 .themeOptions,
 .fontSizeOptions {
   display: grid;
@@ -301,12 +308,14 @@
 }
 @container settings (max-width: 540px) {
   .settingsTitle,
+  .settingRow:has(> .languagePicker),
   .settingRow:has(> .fui-Button) {
     flex-direction: column;
     align-items: flex-start;
     gap: 10px;
   }
   .settingsTitle .fui-SearchBox,
+  .settingRow > .languagePicker,
   .themeOptions,
   .fontSizeOptions {
     width: 100%;

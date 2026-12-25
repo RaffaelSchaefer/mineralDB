@@ -1,3 +1,4 @@
+import { language, locale, t } from "./i18n.ts";
 import {
   useCallback,
   useEffect,
@@ -37,7 +38,12 @@ import "./locations.css";
 import { mapPoints, type MapPoint } from "./mapPoints";
 import type { Country } from "./countries";
 import { showMarkers } from "./mapMarkers";
-import { PlaceResults } from "./PlaceResults";
+import {
+  localities,
+  PlaceResults,
+  showSpecimens,
+  specimens,
+} from "./PlaceResults";
 import { PlacePosition } from "./PlacePosition";
 import { PlaceAtlas } from "./Atlas";
 setWorkerUrl(new URL(worker, document.baseURI).href);
@@ -69,6 +75,8 @@ export default function MapPage({
   countryQuery,
   related,
 }: Props) {
+  const lang = language();
+  const sortLocale = locale();
   const { areas, exact, points } = useMemo(
     () => mapPoints(meta.places),
     [meta.places],
@@ -114,9 +122,10 @@ export default function MapPage({
       [...countries.values()]
         .filter((c) => c.name.toLowerCase().includes(query))
         .sort(
-          (a, b) => b.count - a.count || a.name.localeCompare(b.name, "de"),
+          (a, b) =>
+            b.count - a.count || a.name.localeCompare(b.name, sortLocale),
         ),
-    [countries, query],
+    [countries, query, sortLocale],
   );
   const matching =
     !byCountry && query
@@ -176,7 +185,9 @@ export default function MapPage({
       const count = await request<number>("undoLocations");
       notify(
         number(count) +
-          (count === 1 ? " Position entfernt." : " Positionen entfernt."),
+          (count === 1
+            ? t(" Position entfernt.", " position removed.")
+            : t(" Positionen entfernt.", " positions removed.")),
       );
       refresh();
     } catch (e) {
@@ -224,6 +235,20 @@ export default function MapPage({
       try {
         m = new MapLibre({
           container: root,
+          locale: {
+            "Map.Title": t("Fundstellenkarte", "Locality map"),
+            "Marker.Title": t("Kartenmarkierung", "Map marker"),
+            "NavigationControl.ZoomIn": t("Vergrößern", "Zoom in"),
+            "NavigationControl.ZoomOut": t("Verkleinern", "Zoom out"),
+            "AttributionControl.ToggleAttribution": t(
+              "Quellen ein- oder ausblenden",
+              "Toggle attribution",
+            ),
+            "AttributionControl.MapFeedback": t(
+              "Rückmeldung zur Karte",
+              "Map feedback",
+            ),
+          },
           center: [0, 20],
           zoom: 0,
           trackResize: false,
@@ -259,7 +284,7 @@ export default function MapPage({
             continue;
           m.setLayoutProperty(layer.id, "text-field", [
             "coalesce",
-            ["get", "name:de"],
+            ["get", "name:" + lang],
             ["get", "name"],
           ]);
           if (dark) m.setPaintProperty(layer.id, "text-color", "#c2c2c2");
@@ -272,7 +297,7 @@ export default function MapPage({
         m.remove();
       };
     },
-    [dark],
+    [dark, lang],
   );
   useEffect(() => {
     if (!map) return;
@@ -296,19 +321,25 @@ export default function MapPage({
         <>
           <div className="mapHeading">
             <div>
-              <h1>Fundstellenkarte</h1>
+              <h1>{t("Fundstellenkarte", "Locality map")}</h1>
               <p>
-                {number(exactCount + approxCount)} von {number(meta.count)}{" "}
-                Stufen auf der Karte
+                {number(exactCount + approxCount)} {t("von", "of")}{" "}
+                {specimens(meta.count)} {t("auf der Karte", "on the map")}
                 {areas.length > 0 && (
                   <>
                     {" "}
                     · {number(areas.length)}{" "}
-                    {areas.length === 1 ? "Fundgebiet" : "Fundgebiete"}
+                    {areas.length === 1
+                      ? t("Fundgebiet", "area")
+                      : t("Fundgebiete", "areas")}
                   </>
                 )}
                 {exactCount > 0 && (
-                  <> · {number(exactCount)} mit gespeicherter Position</>
+                  <>
+                    {" "}
+                    · {number(exactCount)}{" "}
+                    {t("mit gespeicherter Position", "with a saved position")}
+                  </>
                 )}
               </p>
             </div>
@@ -320,7 +351,7 @@ export default function MapPage({
                   icon={<ArrowUndo20Regular />}
                   onClick={() => setUndo("confirm")}
                 >
-                  Letzte Übernahme rückgängig
+                  {t("Letzte Übernahme rückgängig", "Undo last batch")}
                 </Button>
               )}
               {locationSuggestions && canScan && (
@@ -329,23 +360,36 @@ export default function MapPage({
                   disabled={editing || !!undo}
                   onClick={startReview}
                 >
-                  Fundorte automatisch erkennen
+                  {t(
+                    "Fundorte automatisch erkennen",
+                    "Match localities automatically",
+                  )}
                 </Button>
               )}
             </div>
           </div>
           {undo === "confirm" && (
             <Confirm
-              title="Letzte Übernahme rückgängig machen?"
+              title={t(
+                "Letzte Übernahme rückgängig machen?",
+                "Undo the last batch?",
+              )}
               text={
-                "Entfernt " +
-                number(meta.undoLocations) +
                 (meta.undoLocations === 1
-                  ? " übernommene Position."
-                  : " übernommene Positionen.") +
-                " Von Hand bearbeitete Positionen bleiben erhalten."
+                  ? t(
+                      "Entfernt 1 übernommene Position.",
+                      "This removes 1 matched position.",
+                    )
+                  : t(
+                      `Entfernt ${number(meta.undoLocations)} übernommene Positionen.`,
+                      `This removes ${number(meta.undoLocations)} matched positions.`,
+                    )) +
+                t(
+                  " Von Hand bearbeitete Positionen bleiben erhalten.",
+                  " Manually edited positions will be kept.",
+                )
               }
-              action="Rückgängig machen"
+              action={t("Rückgängig machen", "Undo")}
               accept={undoLast}
               cancel={() => setUndo(undefined)}
             />
@@ -356,17 +400,29 @@ export default function MapPage({
         <MessageBar intent={offline ? "warning" : "info"}>
           <MessageBarBody>
             {offline
-              ? "Kartenhintergrund nicht verfügbar. Koordinaten lassen sich weiterhin von Hand eintragen."
+              ? t(
+                  "Kartenhintergrund nicht verfügbar. Koordinaten lassen sich weiterhin von Hand eintragen.",
+                  "The base map is unavailable. You can still enter coordinates manually.",
+                )
               : approxCount
-                ? "Die Zahlen zeigen die Anzahl der Stufen. Blau markiert ungefähre Gebiete oder Länder, Grün gespeicherte Fundorte."
+                ? t(
+                    "Die Zahlen zeigen die Anzahl der Stufen. Blau markiert ungefähre Gebiete oder Länder, Grün gespeicherte Fundorte.",
+                    "The numbers show specimen counts. Blue marks approximate areas or countries, green marks saved localities.",
+                  )
                 : exactCount
-                  ? "Wähle einen Punkt, um die zugehörigen Fundorte zu sehen."
-                  : "Wähle rechts einen Fundort, um seine Position einzutragen."}
+                  ? t(
+                      "Wähle einen Punkt, um die zugehörigen Fundorte zu sehen.",
+                      "Select a marker to see its localities.",
+                    )
+                  : t(
+                      "Wähle rechts einen Fundort, um seine Position einzutragen.",
+                      "Choose a locality on the right to set its position.",
+                    )}
           </MessageBarBody>
           {overview && (
             <MessageBarActions>
               <Button size="small" onClick={() => showPlaces([])}>
-                Fundorte verorten
+                {t("Fundorte verorten", "Set positions")}
               </Button>
             </MessageBarActions>
           )}
@@ -394,7 +450,7 @@ export default function MapPage({
           <div className="mapList" ref={list}>
             {group === null && countries.size > 0 && (
               <TabList
-                aria-label="Ansicht"
+                aria-label={t("Ansicht", "View")}
                 selectedValue={byCountry ? "countries" : "areas"}
                 onTabSelect={(_, data) => {
                   setByCountry(data.value === "countries");
@@ -403,9 +459,11 @@ export default function MapPage({
                 }}
               >
                 <Tab value="areas">
-                  {areas.length ? "Fundgebiete" : "Fundorte"}
+                  {areas.length
+                    ? t("Fundgebiete", "Areas")
+                    : t("Fundorte", "Localities")}
                 </Tab>
-                <Tab value="countries">Länder</Tab>
+                <Tab value="countries">{t("Länder", "Countries")}</Tab>
               </TabList>
             )}
             {group !== null &&
@@ -417,7 +475,9 @@ export default function MapPage({
                     icon={<ArrowLeft16Regular />}
                     onClick={() => showPlaces(null)}
                   >
-                    {areas.length ? "Alle Fundgebiete" : "Alle Fundorte"}
+                    {areas.length
+                      ? t("Alle Fundgebiete", "All areas")
+                      : t("Alle Fundorte", "All localities")}
                   </Button>
                 </div>
               )}
@@ -448,37 +508,33 @@ export default function MapPage({
             {byCountry ? (
               <>
                 <SearchBox
-                  aria-label="Länder durchsuchen"
-                  placeholder="Land suchen"
+                  dismiss={{ "aria-label": t("Suche löschen", "Clear search") }}
+                  aria-label={t("Länder durchsuchen", "Search countries")}
+                  placeholder={t("Land suchen", "Search for a country")}
                   value={q}
                   onChange={(_, d) => setQ(d.value)}
                 />
                 <div className="places scroll" key={q}>
                   <div className="areaRow areaHead">
-                    <span>Land</span>
-                    <span>Fundorte</span>
-                    <span>Stufen</span>
+                    <span>{t("Land", "Country")}</span>
+                    <span>{t("Fundorte", "Localities")}</span>
+                    <span>{t("Stufen", "Specimens")}</span>
                   </div>
                   {countryRows.map((row) => (
                     <button
                       key={row.name}
                       className="plain areaRow"
                       onClick={() => related(row.name, q)}
-                      aria-label={
-                        row.name +
-                        " · " +
-                        number(row.count) +
-                        (row.count === 1
-                          ? " Stufe anzeigen"
-                          : " Stufen anzeigen")
-                      }
+                      aria-label={row.name + " · " + showSpecimens(row.count)}
                     >
                       <span>{row.name}</span>
                       <span>{number(row.places)}</span>
                       <strong>{number(row.count)}</strong>
                     </button>
                   ))}
-                  {!countryRows.length && <p>Kein Land gefunden.</p>}
+                  {!countryRows.length && (
+                    <p>{t("Kein Land gefunden.", "No countries found.")}</p>
+                  )}
                 </div>
               </>
             ) : (
@@ -486,22 +542,22 @@ export default function MapPage({
                 {(group !== null || query || !countries.size) && (
                   <h2>
                     {overview && !query
-                      ? "Fundgebiete"
+                      ? t("Fundgebiete", "Areas")
                       : group?.length === 1
                         ? group[0].name
-                        : "Fundorte"}
+                        : t("Fundorte", "Localities")}
                   </h2>
                 )}
                 {group?.length ? (
                   <div className="areaSummary">
-                    {number(subset.length)}{" "}
-                    {subset.length === 1 ? "Fundort" : "Fundorte"} ·{" "}
-                    {number(group.reduce((sum, p) => sum + p.count, 0))} Stufen
+                    {localities(subset.length)} ·{" "}
+                    {specimens(group.reduce((sum, p) => sum + p.count, 0))}
                   </div>
                 ) : null}
                 <SearchBox
-                  aria-label="Fundorte durchsuchen"
-                  placeholder="Fundort suchen"
+                  dismiss={{ "aria-label": t("Suche löschen", "Clear search") }}
+                  aria-label={t("Fundorte durchsuchen", "Search localities")}
+                  placeholder={t("Fundort suchen", "Search for a locality")}
                   value={q}
                   onChange={(_, d) => {
                     setQ(d.value);
@@ -511,9 +567,9 @@ export default function MapPage({
                 {overview && !query ? (
                   <div className="places scroll">
                     <div className="areaRow areaHead">
-                      <span>Gebiet</span>
-                      <span>Fundorte</span>
-                      <span>Stufen</span>
+                      <span>{t("Gebiet", "Area")}</span>
+                      <span>{t("Fundorte", "Localities")}</span>
+                      <span>{t("Stufen", "Specimens")}</span>
                     </div>
                     {areas.map((area) => (
                       <button
@@ -545,15 +601,21 @@ export default function MapPage({
                       >
                         <span>
                           {p.name}
-                          {p.lat !== null && <small>Verortet</small>}
+                          {p.lat !== null && (
+                            <small>{t("Verortet", "Mapped")}</small>
+                          )}
                         </span>
                         <strong>{number(p.count)}</strong>
                       </button>
                     ))}
-                    {!matching.length && <p>Kein Fundort gefunden.</p>}
+                    {!matching.length && (
+                      <p>
+                        {t("Kein Fundort gefunden.", "No localities found.")}
+                      </p>
+                    )}
                     {matching.length > limit && (
                       <Button onClick={() => more(limit + 100)}>
-                        Weitere anzeigen
+                        {t("Weitere anzeigen", "Show more")}
                       </Button>
                     )}
                   </div>

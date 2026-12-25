@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 import type { Meta, Prefs } from "./api";
 import { fieldLabels } from "./factFields.ts";
 
@@ -8,6 +9,15 @@ export const settingsTabs = [
   "Daten & Sicherung",
 ] as const;
 export type SettingsTab = (typeof settingsTabs)[number];
+const englishTabs: Record<SettingsTab, string> = {
+  Allgemein: "General",
+  Funktionen: "Features",
+  Fotos: "Photos",
+  "Daten & Sicherung": "Data & backup",
+};
+export function tabLabel(tab: SettingsTab) {
+  return t(tab, englishTabs[tab]);
+}
 export type SettingsView = { tab: SettingsTab; query: string };
 
 export type Setting = {
@@ -37,190 +47,289 @@ type Group = {
 };
 type Context = Pick<Meta, "count" | "unassigned"> & Pick<Prefs, "mapEnabled">;
 
-export const themes = { light: "Hell", dark: "Dunkel", system: "Wie System" };
-export const sizes = ["Normal", "Groß", "Sehr groß"];
+export const themes = () => ({
+  light: t("Hell", "Light"),
+  dark: t("Dunkel", "Dark"),
+  system: t("Wie System", "System"),
+});
+export const sizes = () => [
+  t("Normal", "Normal"),
+  t("Groß", "Large"),
+  t("Sehr groß", "Extra large"),
+];
 
-const groups: Group[] = [
+type Text = readonly [de: string, en: string];
+type Section = {
+  tab: SettingsTab;
+  title: Text;
+  note?: Text;
+  rows: (Omit<Setting, "title" | "hint"> & { title: Text; hint?: Text })[];
+};
+
+const groups: Section[] = [
   {
     tab: "Allgemein",
-    title: "Darstellung",
+    title: ["Darstellung", "Appearance"],
     rows: [
       {
+        id: "language",
+        title: ["Sprache", "Language"],
+        hint: [
+          "Gilt sofort für die gesamte App auf diesem Gerät.",
+          "Changes the app language immediately on this device.",
+        ],
+        keywords: "Deutsch German Englisch English Sprache Language",
+      },
+      {
         id: "theme",
-        title: "Farbschema",
-        hint: "Mit „Wie System“ folgt die App dem Farbschema deines Geräts.",
+        title: ["Farbschema", "Color scheme"],
+        hint: [
+          "Mit „Wie System“ folgt die App dem Farbschema deines Geräts.",
+          "Choose System to use your device’s color scheme.",
+        ],
         keywords:
-          Object.values(themes).join(" ") +
+          "Hell Dunkel Wie System " +
           " Design Farben Modus Dunkelmodus Dark Mode Light Theme",
       },
       {
         id: "size",
-        title: "Schriftgröße",
-        hint: "Halte Strg oder ⌘ gedrückt und drücke + oder −.",
-        keywords: sizes.join(" ") + " Textgröße Zoom vergrößern verkleinern",
+        title: ["Schriftgröße", "Font size"],
+        hint: [
+          "Halte Strg oder ⌘ gedrückt und drücke + oder −.",
+          "Hold Ctrl or ⌘ and press + or −.",
+        ],
+        keywords:
+          "Normal Groß Sehr groß Large Extra large " +
+          " Textgröße Zoom vergrößern verkleinern Text size",
       },
     ],
   },
   {
     tab: "Allgemein",
-    title: "Währung",
+    title: ["Währung", "Currency"],
     rows: [
       {
         id: "convert",
-        title: "DM-Werte zusätzlich in Euro anzeigen",
-        hint: "Die Originalbeträge bleiben in D-Mark gespeichert. 1 € entspricht 1,95583 DM.",
-        keywords: "Geld Preis Umrechnung Deutsche Mark",
+        title: [
+          "DM-Werte zusätzlich in Euro anzeigen",
+          "Show DM values in euros as well",
+        ],
+        hint: [
+          "Die Originalbeträge bleiben in D-Mark gespeichert. 1 € entspricht 1,95583 DM.",
+          "Original amounts stay in Deutsche marks. €1 equals DM 1.95583.",
+        ],
+        keywords: "Geld Preis Umrechnung Deutsche Mark currency convert price",
       },
     ],
   },
   {
     tab: "Allgemein",
-    title: "Hilfe",
+    title: ["Hilfe", "Help"],
     rows: [
       {
         id: "tutorial",
-        title: "Erste Schritte",
-        hint: "Lerne in einem kurzen Rundgang die Sammlung kennen.",
-        keywords: "Tutorial starten Einführung Anleitung Rundgang",
+        title: ["Erste Schritte", "Getting started"],
+        hint: [
+          "Lerne in einem kurzen Rundgang die Sammlung kennen.",
+          "Take a quick tour of your collection.",
+        ],
+        keywords:
+          "Tutorial starten Einführung Anleitung Rundgang Start tutorial guide tour",
       },
       {
         id: "licenses",
-        title: "Lizenzhinweise",
-        keywords: "Lizenzen Drittanbieter Open Source",
+        title: ["Lizenzhinweise", "License notices"],
+        keywords: "Lizenzen Drittanbieter Open Source Licenses",
       },
     ],
   },
   {
     tab: "Funktionen",
-    title: "Ansichten und Werkzeuge",
-    note: "Die Auswahl gilt für dieses Gerät. Daten und Designs bleiben beim Ausschalten erhalten.",
+    title: ["Ansichten und Werkzeuge", "Views and tools"],
+    note: [
+      "Die Auswahl gilt für dieses Gerät. Daten und Designs bleiben beim Ausschalten erhalten.",
+      "These settings apply to this device. Turning a feature off preserves your data and designs.",
+    ],
     rows: [
       {
         id: "galleryEnabled",
-        title: "Fotogalerie",
-        hint: "Zeigt „Fotos“ in der Seitenleiste.",
-        keywords: "Bilder",
+        title: ["Fotogalerie", "Photo gallery"],
+        hint: [
+          "Zeigt „Fotos“ in der Seitenleiste.",
+          "Show Photos in the sidebar.",
+        ],
+        keywords: "Bilder Pictures",
       },
       {
         id: "mapEnabled",
-        title: "Fundstellenkarte",
-        hint: "Öffne die Karte über die Seitenleiste oder direkt aus einer Stufe.",
+        title: ["Fundstellenkarte", "Locality map"],
+        hint: [
+          "Öffne die Karte über die Seitenleiste oder direkt aus einer Stufe.",
+          "Open the map from the sidebar or directly from a specimen.",
+        ],
         keywords:
-          "Fundorterkennung Fundorte automatisch erkennen Position Koordinaten",
+          "Fundorterkennung Fundorte automatisch erkennen Position Koordinaten coordinates map location suggestions",
       },
       {
         id: "labelsEnabled",
-        title: "Etiketten",
-        hint: "Erstelle eigene Designs und drucke Etiketten für ausgewählte Stufen.",
-        keywords: "Drucken Druck PDF Vorlage Design Beschriftung",
+        title: ["Etiketten", "Labels"],
+        hint: [
+          "Erstelle eigene Designs und drucke Etiketten für ausgewählte Stufen.",
+          "Design and print labels for selected specimens.",
+        ],
+        keywords:
+          "Drucken Druck PDF Vorlage Design Beschriftung template printing",
       },
       {
         id: "excelEnabled",
-        title: "Liste als Excel",
-        hint: "Zeigt die Export-Schaltfläche für Treffer und markierte Stufen.",
-        keywords: "Auswahl xlsx Tabelle exportieren",
+        title: ["Liste als Excel", "Excel export in the list"],
+        hint: [
+          "Zeigt die Export-Schaltfläche für Treffer und markierte Stufen.",
+          "Show the export button for search results and selected specimens.",
+        ],
+        keywords: "Auswahl xlsx Tabelle exportieren selection spreadsheet",
       },
     ],
   },
   {
     tab: "Funktionen",
-    title: "Nachschlagen",
+    title: ["Nachschlagen", "Reference"],
     rows: [
       {
         id: "mineralFacts",
-        title: "Kenndaten anzeigen",
-        hint: "Wähle die sichtbaren Mineralwerte für alle Stufen. Die Daten sind offline verfügbar.",
+        title: ["Kenndaten anzeigen", "Show mineral properties"],
+        hint: [
+          "Wähle die sichtbaren Mineralwerte für alle Stufen. Die Daten sind offline verfügbar.",
+          "Choose which properties appear for all specimens. The reference data is available offline.",
+        ],
         keywords:
-          "Mineral Eigenschaften Felder Wikidata Massenanteil Atomanteil " +
-          Object.values(fieldLabels).join(" "),
+          "Mineral Eigenschaften Felder Wikidata Massenanteil Atomanteil mass fraction atomic fraction fields properties " +
+          Object.values(fieldLabels).flat().join(" "),
       },
       {
         id: "atlas",
-        title: "Links zum Mineralienatlas anzeigen",
-        hint: "Erst beim Öffnen im Browser erhält mineralienatlas.de den Mineralnamen oder den gespeicherten Fundort-Link.",
+        title: [
+          "Links zum Mineralienatlas anzeigen",
+          "Show links to Mineralienatlas",
+        ],
+        hint: [
+          "Erst beim Öffnen im Browser erhält mineralienatlas.de den Mineralnamen oder den gespeicherten Fundort-Link.",
+          "The site receives the mineral name or saved locality link only when you open it in your browser.",
+        ],
         keywords: "Web Internet",
       },
       {
         id: "locationSuggestions",
         available: ({ mapEnabled }) => mapEnabled,
-        title: "Fundorterkennung auf der Karte anbieten",
-        hint: "Der lokale Abgleich mit Wikidata, GeoNames und OpenStreetMap startet auf Wunsch. Gespeicherte Positionen bleiben erhalten.",
-        keywords: "Fundorte automatisch erkennen",
+        title: [
+          "Fundorterkennung auf der Karte anbieten",
+          "Offer locality suggestions on the map",
+        ],
+        hint: [
+          "Der lokale Abgleich mit Wikidata, GeoNames und OpenStreetMap startet auf Wunsch. Gespeicherte Positionen bleiben erhalten.",
+          "Start a local search of Wikidata, GeoNames and OpenStreetMap on demand. Saved positions stay in place.",
+        ],
+        keywords: "Fundorte automatisch erkennen suggest locations",
       },
     ],
   },
   {
     tab: "Fotos",
-    title: "Fotoordner",
+    title: ["Fotoordner", "Photo folder"],
     rows: [
       {
         id: "chooseFolder",
-        title: "Speicherort",
-        hint: "Die Sammlung speichert nur den Dateipfad. Deine Fotos bleiben am ursprünglichen Ort.",
-        keywords: "Ordner wählen ändern Bilder Verzeichnis Pfad Fotos zuordnen",
+        title: ["Speicherort", "Folder location"],
+        hint: [
+          "Die Sammlung speichert nur den Dateipfad. Deine Fotos bleiben am ursprünglichen Ort.",
+          "The collection stores only the file path. Your photos stay in their original location.",
+        ],
+        keywords:
+          "Ordner wählen ändern Bilder Verzeichnis Pfad Fotos zuordnen choose folder match photos",
       },
       {
         id: "indexPhotos",
-        title: "Automatische Zuordnung",
-        hint: "Durchsucht auch Unterordner nach passenden Dateinamen und Stufennummern. Verknüpfungen zu fehlenden Dateien werden entfernt.",
+        title: ["Automatische Zuordnung", "Automatic matching"],
+        hint: [
+          "Durchsucht auch Unterordner nach passenden Dateinamen und Stufennummern. Verknüpfungen zu fehlenden Dateien werden entfernt.",
+          "Search subfolders for matching file names and specimen numbers. Links to missing files are removed.",
+        ],
         keywords:
-          "Fotos zuordnen Fotoindex suchen Bilder verknüpfen aktualisieren",
+          "Fotos zuordnen Fotoindex suchen Bilder verknüpfen aktualisieren photo index match photos",
       },
       {
         id: "saveUnassigned",
         available: ({ unassigned }) => unassigned > 0,
-        title: "Fotos ohne Zuordnung",
-        hint: "Speichere die offenen Fotos des letzten Suchlaufs als Excel-Liste.",
-        keywords: "Offene Fotos exportieren xlsx",
+        title: ["Fotos ohne Zuordnung", "Unmatched photos"],
+        hint: [
+          "Speichere die offenen Fotos des letzten Suchlaufs als Excel-Liste.",
+          "Save a list of unmatched photos from the last search as an Excel file.",
+        ],
+        keywords: "Offene Fotos exportieren xlsx export unmatched",
       },
     ],
   },
   {
     tab: "Fotos",
-    title: "Sichtbarkeit",
+    title: ["Sichtbarkeit", "Visibility"],
     rows: [
       {
         id: "showHidden",
-        title: "Ausgeblendete Fotos anzeigen",
-        hint: "Macht ausgeblendete Bilder auf diesem Gerät wieder sichtbar.",
-        keywords: "einblenden versteckt",
+        title: ["Ausgeblendete Fotos anzeigen", "Show hidden photos"],
+        hint: [
+          "Macht ausgeblendete Bilder auf diesem Gerät wieder sichtbar.",
+          "Make hidden photos visible again on this device.",
+        ],
+        keywords: "einblenden versteckt hidden",
       },
     ],
   },
   {
     tab: "Daten & Sicherung",
-    title: "Sicherung",
+    title: ["Sicherung", "Backup"],
     rows: [
       {
         id: "backup",
-        title: "Sammlung sichern",
-        hint: "Enthält alle Stufen, den Papierkorb, Fundorte und Fotopfade. Sichere die Fotodateien separat.",
+        title: ["Sammlung sichern", "Back up collection"],
+        hint: [
+          "Enthält alle Stufen, den Papierkorb, Fundorte und Fotopfade. Sichere die Fotodateien separat.",
+          "Includes all specimens, trash, localities and photo paths. Back up photo files separately.",
+        ],
         keywords: "Jetzt sichern Backup Sicherheitskopie SQLite Datenbank",
       },
       {
         id: "restore",
-        title: "Sammlung wiederherstellen",
-        hint: "Ersetzt die aktuelle Sammlung durch eine Sicherung. Vorher wird die bisherige Datenbank automatisch gesichert.",
-        keywords: "Backup laden zurückspielen SQLite",
+        title: ["Sammlung wiederherstellen", "Restore collection"],
+        hint: [
+          "Ersetzt die aktuelle Sammlung durch eine Sicherung. Vorher wird die bisherige Datenbank automatisch gesichert.",
+          "Replace your current collection with a backup. The app backs up your current database first.",
+        ],
+        keywords: "Backup laden zurückspielen SQLite restore load backup",
       },
     ],
   },
   {
     tab: "Daten & Sicherung",
-    title: "Daten",
+    title: ["Daten", "Data"],
     rows: [
       {
         id: "import",
         available: ({ count }) => count === 0,
-        title: "Sammlung importieren",
-        hint: "Übernimm deine Stufen aus einer ODS-Tabelle in die leere Sammlung.",
+        title: ["Sammlung importieren", "Import collection"],
+        hint: [
+          "Übernimm deine Stufen aus einer ODS-Tabelle in die leere Sammlung.",
+          "Import specimens from an ODS spreadsheet into an empty collection.",
+        ],
         keywords: "ODS importieren LibreOffice",
       },
       {
         id: "export",
         available: ({ count }) => count > 0,
-        title: "Excel-Export",
-        hint: "Exportiert die gesamte Sammlung als Excel-Tabelle (.xlsx).",
+        title: ["Excel-Export", "Excel export"],
+        hint: [
+          "Exportiert die gesamte Sammlung als Excel-Tabelle (.xlsx).",
+          "Export the entire collection as an Excel spreadsheet (.xlsx).",
+        ],
         keywords: "Excel-Datei exportieren Datenbank Mineralien.sqlite",
       },
     ],
@@ -243,23 +352,42 @@ export function settingsGroups(
   context: Context,
 ): Group[] {
   const words = normalize(query.trim()).split(/\s+/).filter(Boolean);
-  return groups
-    .filter((group) => words.length || group.tab === tab)
-    .map((group) => ({
-      ...group,
-      rows: group.rows.filter((row) => {
-        if (row.available && !row.available(context)) return false;
-        if (!words.length) return true;
-        // „Sicherung“ soll keinen Excel-Export anbieten, auch wenn beide im selben Tab stehen.
-        const area =
-          group.tab.includes(group.title) && !query.includes("&")
-            ? ""
-            : group.tab;
+  const result: Group[] = [];
+  for (const section of groups) {
+    if (!words.length && section.tab !== tab) continue;
+    // Search both languages so the match stays visible when switching languages.
+    const areas =
+      section.tab === "Daten & Sicherung" && !query.includes("&")
+        ? []
+        : [section.tab, englishTabs[section.tab]];
+    const rows: Setting[] = [];
+    for (const row of section.rows) {
+      if (row.available && !row.available(context)) continue;
+      if (words.length) {
         const text = normalize(
-          [area, group.title, row.title, row.hint, row.keywords].join(" "),
+          [
+            ...areas,
+            ...section.title,
+            ...row.title,
+            ...(row.hint ?? []),
+            row.keywords,
+          ].join(" "),
         );
-        return words.every((word) => text.includes(word));
-      }),
-    }))
-    .filter((group) => group.rows.length > 0);
+        if (!words.every((word) => text.includes(word))) continue;
+      }
+      rows.push({
+        ...row,
+        title: t(...row.title),
+        hint: row.hint && t(...row.hint),
+      });
+    }
+    if (rows.length)
+      result.push({
+        tab: section.tab,
+        title: t(...section.title),
+        note: section.note && t(...section.note),
+        rows,
+      });
+  }
+  return result;
 }

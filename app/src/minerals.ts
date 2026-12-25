@@ -1,6 +1,7 @@
 export type Mineral = {
   id: string;
   name: string;
+  english?: string;
   formula?: string;
   system?: string;
   mohs?: string;
@@ -69,7 +70,13 @@ export function mineralLookup(
       const element = key.split(",")[0];
       if (!names.has(element)) names.set(element, entry);
     }
-    for (const alias of entry.aliases) {
+    const labels = [...entry.aliases];
+    if (entry.english) {
+      labels.push(entry.english);
+      if (key.endsWith(", gediegen"))
+        labels.push(entry.english.replace(/^native | \(native\)$/iu, ""));
+    }
+    for (const alias of labels) {
       const alt = clean(alias).toLowerCase();
       const other = aliases.get(alt);
       aliases.set(alt, other === undefined || other === entry ? entry : null);
@@ -81,6 +88,7 @@ export function mineralLookup(
   }
   return (name: string): Mineral | undefined => {
     const key = clean(name).toLowerCase();
+    // Ambiguous aliases, including names shared across languages, stay unresolved.
     const entry = names.get(key) ?? aliases.get(key);
     if (
       entry &&

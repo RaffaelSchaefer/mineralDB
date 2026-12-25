@@ -21,13 +21,15 @@ export type Candidate = {
   lat: number;
   lon: number;
   source: string;
-  type: string;
+  type: ReturnType<typeof label>;
 };
 
 export type Match = {
   kind: "mine" | "locality" | "review" | "nearby";
   point: Candidate;
+  // Keep the worker result usable across language changes without a new scan.
   note: string;
+  noteEn: string;
   alternative?: Candidate;
 };
 
@@ -389,6 +391,7 @@ function nearbyPlace(context: Context): Match | undefined {
       kind: "nearby",
       point: point(row),
       note: "Nur die Umgebung von „" + name + "“ ist bekannt.",
+      noteEn: `Only the area around “${name}” is known.`,
     };
   }
 }
@@ -492,29 +495,44 @@ export function createMatcher(refs: Reference[]) {
         return false;
       return other.strength >= Math.min(strength, 2);
     });
-    const review = (note: string): Match => ({
+    const review = (note: string, noteEn: string): Match => ({
       kind: "review",
       point: point(row),
       note,
+      noteEn,
       ...(alternative && { alternative: point(alternative.row) }),
     });
     if (conflicts.length)
-      return review("Abweichende Gebietsangabe für " + conflicts.join(", "));
-    if (!cc) return review("Land nicht eindeutig bestimmbar");
-    if (alternative) return review("Mehrere mögliche Fundorte");
+      return review(
+        "Abweichende Gebietsangabe für " + conflicts.join(", "),
+        "Conflicting area information for " + conflicts.join(", "),
+      );
+    if (!cc)
+      return review("Land nicht eindeutig bestimmbar", "Country unclear");
+    if (alternative)
+      return review("Mehrere mögliche Fundorte", "Several possible localities");
     if (!isMine && row.feature === "M")
-      return review("Name ohne Hinweis auf Bergbau");
+      return review(
+        "Name ohne Hinweis auf Bergbau",
+        "The name does not indicate a mining site",
+      );
     if (!strength && !(supported && isMine && quality >= 4))
-      return review("Nur Name und Land stimmen überein");
+      return review(
+        "Nur Name und Land stimmen überein",
+        "Only the name and country match",
+      );
     if (
       quality === 1 &&
       (core(text).length < 4 || (strength < 2 && !supported))
     )
-      return review("Ähnlicher Grubenname");
+      return review("Ähnlicher Grubenname", "Similar mine name");
     if (key.length < 4 || !usable(row.key))
-      return review("Kurzer oder allgemeiner Name");
+      return review("Kurzer oder allgemeiner Name", "Short or generic name");
     if (quality < 4 && target.includes("("))
-      return review("Ortszusatz in Klammern prüfen");
+      return review(
+        "Ortszusatz in Klammern prüfen",
+        "Check the locality details in parentheses",
+      );
     const area = [...new Set(clues.map((c) => c.name))].slice(0, 2).join(", ");
     if (isMine) {
       const reason = quality >= 4 ? "Name der Abbaustelle" : "Namenskern";
@@ -522,6 +540,10 @@ export function createMatcher(refs: Reference[]) {
         kind: "mine",
         point: point(row),
         note: reason + " und " + (area || "zweite Quelle"),
+        noteEn:
+          (quality >= 4 ? "Mining site name" : "Part of the name") +
+          " and " +
+          (area || "a second source"),
       };
     }
     if (
@@ -529,9 +551,20 @@ export function createMatcher(refs: Reference[]) {
       strength < 2 &&
       !text.split(" ").some((t) => t.length >= 5 && row.key.includes(t))
     )
-      return review("Abweichender Ortsname, nur Region bestätigt");
+      return review(
+        "Abweichender Ortsname, nur Region bestätigt",
+        "Different place name, only the region matches",
+      );
     if (regions.has(text) || hits.some((h) => h.row.code === "ADM1"))
-      return review("Auch als Region gebräuchlich");
-    return { kind: "locality", point: point(row), note: "Name und " + area };
+      return review(
+        "Auch als Region gebräuchlich",
+        "Also used as a region name",
+      );
+    return {
+      kind: "locality",
+      point: point(row),
+      note: "Name und " + area,
+      noteEn: "Name and " + area,
+    };
   };
 }

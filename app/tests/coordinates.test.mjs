@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { setLanguage } from "../src/i18n.ts";
 import {
   coordinateLabel,
   formatCoordinates,
@@ -12,6 +13,22 @@ test("saved labels use German hemispheres and keep a readable precision", () => 
     lat: -46.36,
     lon: -8.19,
   });
+});
+
+test("changing language updates coordinate labels without affecting pasted or stored values", (ctx) => {
+  ctx.after(() => setLanguage("de"));
+  const coords = { lat: -46.36, lon: 8.19 };
+  const german = formatCoordinates(coords.lat, coords.lon);
+  setLanguage("en");
+  assert.equal(coordinateLabel(coords.lat, coords.lon), "46.36° S, 8.19° E");
+  assert.equal(formatCoordinates(coords.lat, coords.lon), "-46.36, 8.19");
+  assert.deepEqual(parseCoordinates(german), coords);
+  const precise = { lat: 46.36782635984537, lon: 0.0000000987654321 };
+  const english = formatCoordinates(precise.lat, precise.lon);
+  assert.deepEqual(parseCoordinates(english), precise);
+  setLanguage("de");
+  assert.deepEqual(parseCoordinates(english), precise);
+  assert.equal(coordinateLabel(coords.lat, coords.lon), "46,36° S, 8,19° O");
 });
 
 test("decimal pairs accept German input and pasted map coordinates", () => {

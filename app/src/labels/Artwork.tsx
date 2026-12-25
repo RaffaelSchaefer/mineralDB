@@ -1,3 +1,6 @@
+import { t } from "../i18n.ts";
+import { number } from "../api";
+import { mm } from "./Controls";
 import { cutMarks } from "./cuts";
 import { useRef, useState, type PointerEvent } from "react";
 import { alignField, type Alignment, type Guides } from "./alignment";
@@ -130,7 +133,7 @@ export function Canvas({
       >
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          aria-label="Etikett"
+          aria-label={t("Etikett", "Label")}
           role="img"
           onPointerDown={() => select(-1)}
         >
@@ -147,7 +150,10 @@ export function Canvas({
         </svg>
         {empty && (
           <span className="labelEmpty">
-            Wähle ein Feld oder füge Text hinzu.
+            {t(
+              "Wähle ein Feld oder füge Text hinzu.",
+              "Select a field or add text.",
+            )}
           </span>
         )}
         {design.items.map(({ field, visible }, i) => {
@@ -158,9 +164,15 @@ export function Canvas({
               key={i}
               type="button"
               className="labelHit"
-              aria-label={fields[field] + " bearbeiten"}
+              aria-label={t(
+                `${fields[field]()} bearbeiten`,
+                `Edit ${fields[field]()}`,
+              )}
               aria-pressed={i === selection}
-              title={fields[field] + " verschieben"}
+              title={t(
+                `${fields[field]()} verschieben`,
+                `Move ${fields[field]()}`,
+              )}
               style={{
                 left: x + "%",
                 top: y + "%",
@@ -214,7 +226,7 @@ export function Canvas({
                 move(i, boundBox({ x: x + dx * 0.25, y: y + dy * 0.25, w, h }));
               }}
             >
-              {i === selection && <span title="Größe ändern" />}
+              {i === selection && <span title={t("Größe ändern", "Resize")} />}
             </button>
           );
         })}
@@ -256,7 +268,9 @@ export function PrintPreview({
       >
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          aria-label={"Vorschau von Blatt " + (index + 1)}
+          aria-label={
+            t("Vorschau von Blatt ", "Preview of sheet ") + number(index + 1)
+          }
           role="img"
           className={pickStart ? "labelPick" : undefined}
           onPointerUp={(e) => {
@@ -286,7 +300,10 @@ export function PrintPreview({
         >
           {pickStart && (
             <title>
-              Auf ein Kästchen klicken, um dort mit dem Druck zu beginnen
+              {t(
+                "Auf ein Kästchen klicken, um dort mit dem Druck zu beginnen",
+                "Click a slot to start printing there",
+              )}
             </title>
           )}
           {slots.map((slot, i) => {
@@ -313,7 +330,8 @@ export function PrintPreview({
                     onClick={() => focus(slot.index)}
                   >
                     <title>
-                      Stufe {slot.index + 1} · {w} × {h} mm
+                      {t("Stufe", "Specimen")} {number(slot.index + 1)} ·{" "}
+                      {mm(w)} × {mm(h)} mm
                     </title>
                   </rect>
                 )}

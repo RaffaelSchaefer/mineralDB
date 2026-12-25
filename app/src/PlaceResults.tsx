@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 import {
   Button,
   Menu,
@@ -11,8 +12,23 @@ import { Globe16Regular, Location16Regular } from "@fluentui/react-icons";
 import { number, type Place } from "./api";
 import type { Country } from "./countries";
 
-function countLabel(n: number) {
-  return number(n) + (n === 1 ? " Stufe" : " Stufen");
+export function specimens(n: number) {
+  return (
+    number(n) +
+    (n === 1 ? t(" Stufe", " specimen") : t(" Stufen", " specimens"))
+  );
+}
+
+export function localities(n: number) {
+  return (
+    number(n) +
+    (n === 1 ? t(" Fundort", " locality") : t(" Fundorte", " localities"))
+  );
+}
+
+export function showSpecimens(n: number) {
+  const count = specimens(n);
+  return t(count + " anzeigen", "Show " + count);
 }
 
 // Ein Klick führt zur Fundstelle. Nur wenn das Land weitere Treffer hat,
@@ -30,14 +46,17 @@ export function PlaceResults({
     if (!country) return null;
     return (
       <Button icon={<Globe16Regular />} onClick={() => related(country.name)}>
-        {countLabel(country.count)} in {country.name}
+        {specimens(country.count)} in {country.name}
       </Button>
     );
   }
   const action = {
-    title: "Alle Stufen dieses Fundorts in der Sammlung öffnen",
+    title: t(
+      "Alle Stufen dieses Fundorts in der Sammlung öffnen",
+      "Open all specimens from this locality in the collection",
+    ),
     onClick: () => related(place),
-    children: countLabel(place.count) + " anzeigen",
+    children: showSpecimens(place.count),
   };
   if (!country || country.count === place.count)
     return <Button icon={<Location16Regular />} {...action} />;
@@ -50,8 +69,14 @@ export function PlaceResults({
             primaryActionButton={action}
             menuButton={{
               ...props,
-              "aria-label": "Stufen nach Fundort oder Land anzeigen",
-              title: "Fundort oder Land wählen",
+              "aria-label": t(
+                "Stufen nach Fundort oder Land anzeigen",
+                "Show specimens by locality or country",
+              ),
+              title: t(
+                "Fundort oder Land wählen",
+                "Choose locality or country",
+              ),
             }}
           />
         )}
@@ -60,14 +85,14 @@ export function PlaceResults({
         <MenuList>
           <MenuItem
             icon={<Location16Regular />}
-            secondaryContent={countLabel(place.count)}
+            secondaryContent={specimens(place.count)}
             onClick={action.onClick}
           >
-            Dieser Fundort
+            {t("Dieser Fundort", "This locality")}
           </MenuItem>
           <MenuItem
             icon={<Globe16Regular />}
-            secondaryContent={countLabel(country.count)}
+            secondaryContent={specimens(country.count)}
             onClick={() => related(country.name)}
           >
             {country.name}

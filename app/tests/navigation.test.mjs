@@ -123,6 +123,11 @@ test("optional features default to enabled and older device preferences are pres
     "excelEnabled",
   ])
     assert.equal(fresh[key], true);
+  assert.equal(fresh.language, "de");
+  saved = JSON.stringify({ language: "en", size: 2 });
+  assert.deepEqual(getPrefs(), { ...fresh, language: "en", size: 2 });
+  saved = JSON.stringify({ language: "unknown", theme: "dark" });
+  assert.deepEqual(getPrefs(), { ...fresh, theme: "dark" });
   saved = JSON.stringify({ theme: "dark", size: 2 });
   assert.deepEqual(getPrefs(), { ...fresh, theme: "dark", size: 2 });
   saved = JSON.stringify({

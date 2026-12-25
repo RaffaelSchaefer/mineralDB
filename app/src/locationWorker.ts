@@ -8,11 +8,11 @@ export type Scan = {
 export type Progress =
   | { done: number }
   | { matches: (Match | undefined)[] }
-  | { error: string };
+  | { error: "directory" };
 
 async function readFile(file: string): Promise<Reference[]> {
   const response = await fetch(file);
-  if (!response.ok) throw new Error("Ortsverzeichnis fehlt.");
+  if (!response.ok) throw new Error(response.statusText);
   const data = await response.arrayBuffer();
   // Ein lokaler Server kann den komprimierten Inhalt schon entpackt haben.
   if (new Uint8Array(data)[0] !== 0x1f)
@@ -34,9 +34,5 @@ async function scan({ files, places }: Scan) {
 }
 
 self.onmessage = ({ data }: MessageEvent<Scan>) => {
-  scan(data).catch(() =>
-    self.postMessage({
-      error: "Das lokale Ortsverzeichnis konnte nicht gelesen werden.",
-    }),
-  );
+  scan(data).catch(() => self.postMessage({ error: "directory" }));
 };

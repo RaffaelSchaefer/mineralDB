@@ -1,14 +1,15 @@
 use anyhow::{ensure, Context, Result};
+use crystal_journey::Language;
 use objc2::{rc::Retained, AnyThread, MainThreadMarker};
 use objc2_app_kit::NSPrintInfo;
-use objc2_foundation::{ns_string, NSData, NSSize};
+use objc2_foundation::{NSData, NSSize, NSString};
 use objc2_pdf_kit::{PDFDisplayBox, PDFDocument, PDFPrintScalingMode};
 use tauri::AppHandle;
 
-pub(super) fn print(app: &AppHandle, bytes: Vec<u8>) -> Result<&'static str> {
+pub(super) fn print(app: &AppHandle, bytes: Vec<u8>, lang: Language) -> Result<&'static str> {
     let (send, receive) = std::sync::mpsc::channel();
     app.run_on_main_thread(move || {
-        let _ = send.send(run_dialog(bytes));
+        let _ = send.send(run_dialog(bytes, lang));
     })
     .context("Der Druckdialog konnte nicht gestartet werden.")?;
     receive
@@ -29,7 +30,7 @@ fn print_info(size: NSSize) -> Retained<NSPrintInfo> {
     info
 }
 
-fn run_dialog(bytes: Vec<u8>) -> Result<&'static str> {
+fn run_dialog(bytes: Vec<u8>, lang: Language) -> Result<&'static str> {
     let main = MainThreadMarker::new().context("Der Druckdialog braucht den Hauptthread.")?;
     let data = NSData::from_vec(bytes);
     // SAFETY: PDFKit und der modale Druckdialog laufen auf dem Hauptthread.
@@ -52,7 +53,7 @@ fn run_dialog(bytes: Vec<u8>) -> Result<&'static str> {
         )
     }
     .context("Der Druckauftrag konnte nicht erstellt werden.")?;
-    operation.setJobTitle(Some(ns_string!("Etiketten")));
+    operation.setJobTitle(Some(&NSString::from_str(lang.t("Etiketten", "Labels"))));
     operation.setShowsPrintPanel(true);
     Ok(if operation.runOperation() {
         "printed"

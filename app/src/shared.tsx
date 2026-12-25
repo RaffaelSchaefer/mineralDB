@@ -1,3 +1,5 @@
+import { t } from "./i18n";
+import { acquisitionKind } from "./search";
 import { useEffect, useState, useRef, type ReactNode } from "react";
 import {
   Button,
@@ -59,30 +61,37 @@ export function Acquisition({
   highlights: Highlights;
   convert?: boolean;
 }) {
+  const kind = acquisitionKind(f.kind);
   const hits = highlights.acquisition(f.kind, f.source, f.year);
   return (
     <Popover positioning="below-end" closeOnScroll>
       <PopoverTrigger disableButtonEnhancement>
         <Button
           appearance="subtle"
-          title="Erwerb und Wert"
-          aria-label="Erwerb und Wert"
+          title={t("Erwerb und Wert", "Acquisition and value")}
+          aria-label={t("Erwerb und Wert", "Acquisition and value")}
           icon={<MoreHorizontal20Regular />}
         />
       </PopoverTrigger>
       <PopoverSurface
         className="acquisition"
-        aria-label="Erwerb und Wert"
+        aria-label={t("Erwerb und Wert", "Acquisition and value")}
         tabIndex={-1}
       >
-        <h2>Erwerb und Wert</h2>
+        <h2>{t("Erwerb und Wert", "Acquisition and value")}</h2>
         <Facts
           entries={{
-            Erwerb: highlight(f.kind, hits.kind) || "Keine Angabe",
-            Quelle: highlight(f.source, hits.source),
-            Jahr: highlight(f.year, hits.year),
-            Preis: f.price,
-            Wert: amount(f, convert),
+            [t("Erwerb", "Acquisition")]:
+              highlight(
+                kind,
+                kind === f.kind || !hits.kind.length
+                  ? hits.kind
+                  : [[0, kind.length]],
+              ) || t("Keine Angabe", "Not specified"),
+            [t("Quelle", "Source")]: highlight(f.source, hits.source),
+            [t("Jahr", "Year")]: highlight(f.year, hits.year),
+            [t("Preis", "Price")]: f.price,
+            [t("Wert", "Value")]: amount(f, convert),
           }}
         />
       </PopoverSurface>
@@ -120,7 +129,7 @@ export function Confirm({
       <p id="confirm-text">{text}</p>
       <div className="tools">
         <Button type="button" onClick={cancel}>
-          Abbrechen
+          {t("Abbrechen", "Cancel")}
         </Button>
         <Button type="button" appearance="primary" onClick={accept}>
           {action}
@@ -207,7 +216,7 @@ export function Photo({
   ) : (
     <div className="empty">
       <ImageOffRegular />
-      Foto nicht erreichbar
+      {t("Foto nicht erreichbar", "Photo unavailable")}
     </div>
   );
 }
@@ -216,10 +225,10 @@ export async function exportXlsx(ids: number[], notify: Notice) {
     const file = await request<string | null>("export", { ids });
     if (file)
       notify(
-        number(ids.length) +
-          (ids.length === 1 ? " Stufe" : " Stufen") +
-          " als Excel-Datei gespeichert in " +
-          file,
+        t(
+          `${number(ids.length)} ${ids.length === 1 ? "Stufe" : "Stufen"} als Excel-Datei gespeichert in ${file}`,
+          `Saved ${number(ids.length)} ${ids.length === 1 ? "specimen" : "specimens"} to ${file}`,
+        ),
       );
   } catch (e) {
     notify(String(e), true);

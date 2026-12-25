@@ -1,22 +1,23 @@
+import { t } from "../i18n.ts";
 import { encode } from "uqr";
 import type { Row } from "../api";
 import type { Sheet } from "./sheet";
 
 export const fields = {
-  mineral: "Mineral",
-  code: "Nummer",
-  place: "Fundort",
-  country: "Land",
-  formula: "Formel",
-  companions: "Paragenese",
-  form: "Ausprägung",
-  year: "Erwerbsjahr",
-  provenance: "Vorbesitz",
-  caption: "Sammlungsname",
-  logo: "Logo",
-  qr: "QR-Code",
-  rule: "Trennlinie",
-  text: "Freitext",
+  mineral: () => "Mineral",
+  code: () => t("Nummer", "Number"),
+  place: () => t("Fundort", "Locality"),
+  country: () => t("Land", "Country"),
+  formula: () => t("Formel", "Formula"),
+  companions: () => t("Paragenese", "Associated minerals"),
+  form: () => t("Ausprägung", "Habit"),
+  year: () => t("Erwerbsjahr", "Acquisition year"),
+  provenance: () => t("Vorbesitz", "Previous owner"),
+  caption: () => t("Sammlungsname", "Collection name"),
+  logo: () => "Logo",
+  qr: () => t("QR-Code", "QR code"),
+  rule: () => t("Trennlinie", "Divider"),
+  text: () => t("Freitext", "Custom text"),
 };
 export type Field = keyof typeof fields;
 export type Specimen = Pick<
@@ -55,6 +56,24 @@ export const presets = [
   "Inventar",
   "Leere Fläche",
 ] as const;
+const presetNames: Record<(typeof presets)[number], string> = {
+  Sammlungsdose: "Specimen box",
+  Kabinett: "Cabinet",
+  Systematik: "Classification",
+  Inventar: "Inventory",
+  "Leere Fläche": "Blank canvas",
+};
+
+// Die deutschen Schlüssel bleiben auch in gespeicherten Designs erhalten.
+export function presetName(preset: Design["preset"]) {
+  return t(preset, presetNames[preset]);
+}
+// Reserve both translations so changing language cannot create duplicate menu entries.
+export function isPresetName(key: string) {
+  return presets.some(
+    (p) => p.toLowerCase() === key || presetNames[p].toLowerCase() === key,
+  );
+}
 export type Design = {
   preset: (typeof presets)[number];
   items: Item[];
@@ -71,7 +90,13 @@ export const scale = (s: Sheet, design: Design) =>
     : Math.min(s.width / 60, s.height / 30);
 export const pt = 72 / 25.4;
 
-export function createDesign(preset: Design["preset"]): Design {
+export const defaultCaption = () =>
+  t("Mineraliensammlung", "Mineral collection");
+
+export function createDesign(
+  preset: Design["preset"],
+  captionText: string = defaultCaption(),
+): Design {
   const classic = preset === "Kabinett";
   const blue = preset === "Systematik";
   const blank = preset === "Leere Fläche";
@@ -89,7 +114,7 @@ export function createDesign(preset: Design["preset"]): Design {
       return {
         field,
         visible: !blank && enabled.includes(field),
-        text: caption ? "Mineraliensammlung" : "",
+        text: caption ? captionText : "",
         font: code ? "Mono" : classic && (title || caption) ? "Serif" : "Sans",
         bold: title || code,
         align:
@@ -144,7 +169,7 @@ export function createDesign(preset: Design["preset"]): Design {
 export function textItem(): Item {
   return {
     field: "text",
-    text: "Eigener Text",
+    text: t("Eigener Text", "Custom text"),
     font: "Sans",
     bold: false,
     size: 9,

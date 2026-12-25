@@ -1,3 +1,5 @@
+import { t } from "./i18n";
+import LanguagePicker from "./LanguagePicker";
 import { useEffect, useRef, useState } from "react";
 import {
   Button,
@@ -32,6 +34,7 @@ import FactFieldPicker from "./FactFieldPicker";
 import {
   settingsGroups,
   settingsTabs,
+  tabLabel,
   sizes,
   themes,
   type Setting,
@@ -54,8 +57,6 @@ const featureIcons: Partial<Record<Setting["id"], typeof Map20Regular>> = {
   labelsEnabled: Tag20Regular,
   excelEnabled: ArrowExportLtr20Regular,
 };
-
-const modifier = /Mac/.test(navigator.platform) ? "⌘" : "Strg";
 
 type Props = {
   view?: SettingsView;
@@ -81,6 +82,7 @@ export default function Settings({
   startTutorial,
   indexPhotos,
 }: Props) {
+  const modifier = /Mac/.test(navigator.platform) ? "⌘" : t("Strg", "Ctrl");
   const [confirm, set] = useState(false);
   const [pending, setPending] = useState<string>();
   const busy = !!pending;
@@ -115,9 +117,15 @@ export default function Settings({
       if (action !== "chooseFolder")
         notify(
           {
-            backup: "Sicherung gespeichert in ",
-            restore: "Wiederhergestellt. Vorherige Sammlung gesichert in ",
-            saveUnassigned: "Excel-Liste gespeichert in ",
+            backup: t("Sicherung gespeichert in ", "Backup saved to "),
+            restore: t(
+              "Wiederhergestellt. Vorherige Sammlung gesichert in ",
+              "Collection restored. Previous collection backed up to ",
+            ),
+            saveUnassigned: t(
+              "Excel-Liste gespeichert in ",
+              "Excel spreadsheet saved to ",
+            ),
           }[action] + path,
         );
     } catch (e) {
@@ -165,6 +173,14 @@ export default function Settings({
 
   function control({ id, title }: Setting) {
     switch (id) {
+      case "language":
+        return (
+          <LanguagePicker
+            value={prefs.language}
+            describedBy="hint-language"
+            change={(language) => setPrefs({ ...prefs, language })}
+          />
+        );
       case "theme":
         return (
           <div
@@ -173,7 +189,7 @@ export default function Settings({
             aria-label={title}
             aria-describedby="hint-theme"
           >
-            {Object.entries(themes).map(([theme, label]) => (
+            {Object.entries(themes()).map(([theme, label]) => (
               <label key={theme}>
                 <span
                   className={"schemePreview scheme-" + theme}
@@ -203,7 +219,7 @@ export default function Settings({
             aria-label={title}
             aria-describedby="hint-size"
           >
-            {sizes.map((size, index) => (
+            {sizes().map((size, index) => (
               <label key={size}>
                 <input
                   type="radio"
@@ -220,7 +236,7 @@ export default function Settings({
       case "tutorial":
         return (
           <Button icon={<BookOpen20Regular />} onClick={startTutorial}>
-            Tutorial starten
+            {t("Tutorial starten", "Start tutorial")}
           </Button>
         );
       case "chooseFolder":
@@ -230,7 +246,7 @@ export default function Settings({
             disabled={busy}
             onClick={() => run(id)}
           >
-            Ordner wählen
+            {t("Ordner wählen", "Choose folder")}
           </Button>
         );
       case "indexPhotos":
@@ -240,7 +256,7 @@ export default function Settings({
             disabled={busy || !meta.folder || !meta.count}
             onClick={indexPhotos}
           >
-            Fotos zuordnen
+            {t("Fotos zuordnen", "Match photos")}
           </Button>
         );
       case "saveUnassigned":
@@ -258,10 +274,10 @@ export default function Settings({
             onClick={() => run(id)}
           >
             {pending === id
-              ? "Excel-Datei wird erstellt …"
+              ? t("Excel-Datei wird erstellt …", "Creating Excel file…")
               : id === "export"
-                ? "Als Excel exportieren"
-                : "Offene Fotos exportieren"}
+                ? t("Als Excel exportieren", "Export to Excel")
+                : t("Offene Fotos exportieren", "Export unmatched photos")}
           </Button>
         );
       case "backup":
@@ -272,7 +288,7 @@ export default function Settings({
             disabled={busy}
             onClick={() => run(id)}
           >
-            Jetzt sichern
+            {t("Jetzt sichern", "Back up now")}
           </Button>
         );
       case "restore":
@@ -282,7 +298,7 @@ export default function Settings({
             disabled={busy}
             onClick={() => set(true)}
           >
-            Wiederherstellen
+            {t("Wiederherstellen", "Restore")}
           </Button>
         );
       case "import":
@@ -292,7 +308,7 @@ export default function Settings({
             icon={<ArrowImport20Regular />}
             onClick={startImport}
           >
-            ODS importieren
+            {t("ODS importieren", "Import ODS")}
           </Button>
         );
       case "licenses":
@@ -324,14 +340,14 @@ export default function Settings({
         </details>
       );
     const Icon = featureIcons[id];
-    const toggle =
+    const hasLabel =
       id === "showHidden" || (id !== "theme" && id !== "size" && id in prefs);
     return (
       <div className="settingRow" key={id}>
         <div className="settingInfo">
           {Icon && <Icon aria-hidden="true" />}
           <div>
-            {toggle ? (
+            {hasLabel ? (
               <label htmlFor={"pref-" + id}>{mark(title)}</label>
             ) : (
               <strong>
@@ -342,27 +358,47 @@ export default function Settings({
             )}
             {id === "chooseFolder" && (
               <p className="folderName">
-                {meta.folder ?? "Noch kein Ordner gewählt."}
+                {meta.folder ??
+                  t("Noch kein Ordner gewählt.", "No folder selected.")}
               </p>
             )}
             <p id={"hint-" + id}>
               {mark(
                 id === "mapEnabled" && !prefs.mapEnabled
-                  ? "Aktiviere die Karte, um Fundorte anzuzeigen und die Fundorterkennung zu nutzen."
+                  ? t(
+                      "Aktiviere die Karte, um Fundorte anzuzeigen und die Fundorterkennung zu nutzen.",
+                      "Enable the map to view localities and use locality suggestions.",
+                    )
                   : (hint ?? ""),
               )}
             </p>
 
             {id === "showHidden" && (
               <p>
-                {number(meta.photos)} Stufen mit sichtbaren Fotos ·{" "}
-                {number(meta.refs)} mit alten Fotoverweisen
+                {number(meta.photos)}{" "}
+                {meta.photos === 1
+                  ? t(
+                      "Stufe mit sichtbaren Fotos",
+                      "specimen with visible photos",
+                    )
+                  : t(
+                      "Stufen mit sichtbaren Fotos",
+                      "specimens with visible photos",
+                    )}{" "}
+                · {number(meta.refs)}{" "}
+                {t("mit alten Fotoverweisen", "with original photo references")}
               </p>
             )}
             {(id === "import" || id === "export") && (
               <p>
-                Mineralien.sqlite · {number(meta.count)} Stufen ·{" "}
-                {number(meta.places.length)} Fundorte
+                Mineralien.sqlite · {number(meta.count)}{" "}
+                {meta.count === 1
+                  ? t("Stufe", "specimen")
+                  : t("Stufen", "specimens")}{" "}
+                · {number(meta.places.length)}{" "}
+                {meta.places.length === 1
+                  ? t("Fundort", "locality")
+                  : t("Fundorte", "localities")}
               </p>
             )}
           </div>
@@ -387,13 +423,17 @@ export default function Settings({
       <div className="settingsHead">
         <div className="settingsWidth">
           <div className="settingsTitle">
-            <h1 id="settings-title">Einstellungen</h1>
+            <h1 id="settings-title">{t("Einstellungen", "Settings")}</h1>
             <SearchBox
               input={{ ref: search }}
-              aria-label="Einstellungen durchsuchen"
-              placeholder="Einstellungen durchsuchen"
+              aria-label={t("Einstellungen durchsuchen", "Search settings")}
+              placeholder={t("Einstellungen durchsuchen", "Search settings")}
               contentAfter={!query ? <kbd>{modifier} F</kbd> : undefined}
-              dismiss={query ? { "aria-label": "Suche löschen" } : null}
+              dismiss={
+                query
+                  ? { "aria-label": t("Suche löschen", "Clear search") }
+                  : null
+              }
               value={query}
               onChange={(_, data) => setView({ tab, query: data.value })}
               onKeyDown={(e) => {
@@ -411,13 +451,21 @@ export default function Settings({
                 icon={<ArrowLeft20Regular />}
                 onClick={clearSearch}
               >
-                Zurück zu {tab}
+                {t("Zurück zu", "Back to")} {tabLabel(tab)}
               </Button>
-              <output>{number(resultCount)} Treffer in allen Bereichen</output>
+              <output>
+                {number(resultCount)}{" "}
+                {t(
+                  "Treffer in allen Bereichen",
+                  resultCount === 1
+                    ? "result across all sections"
+                    : "results across all sections",
+                )}
+              </output>
             </div>
           ) : (
             <TabList
-              aria-label="Einstellungsbereiche"
+              aria-label={t("Einstellungsbereiche", "Settings sections")}
               selectedValue={tab}
               onTabSelect={(_, data) =>
                 setView({ tab: data.value as SettingsTab, query: "" })
@@ -433,7 +481,7 @@ export default function Settings({
                     aria-controls="settings-panel"
                     icon={<Icon />}
                   >
-                    {name}
+                    {tabLabel(name)}
                   </Tab>
                 );
               })}
@@ -453,10 +501,10 @@ export default function Settings({
         {groups.length ? (
           <div className="settingsWidth">
             {groups.map((group) => (
-              <section key={group.title} className="settingsGroup">
+              <section key={group.rows[0].id} className="settingsGroup">
                 <h2>
-                  {searching && !group.tab.includes(group.title) && (
-                    <span>{group.tab} › </span>
+                  {searching && !tabLabel(group.tab).includes(group.title) && (
+                    <span>{tabLabel(group.tab)} › </span>
                   )}
                   {mark(group.title)}
                 </h2>
@@ -468,19 +516,26 @@ export default function Settings({
         ) : (
           <div className="empty">
             <SearchRegular />
-            <h2>Keine passende Einstellung gefunden</h2>
+            <h2>
+              {t("Keine passende Einstellung gefunden", "No matching settings")}
+            </h2>
             <p>
-              Probiere einen kürzeren Begriff wie „Karte“, „Fotos“ oder
-              „Schrift“.
+              {t(
+                "Probiere einen kürzeren Begriff wie „Karte“, „Fotos“ oder „Schrift“.",
+                "Try a shorter term such as “map”, “photos” or “font”.",
+              )}
             </p>
           </div>
         )}
       </div>
       {confirm && (
         <Confirm
-          title="Sammlung wiederherstellen?"
-          text="Die ausgewählte Sicherung ersetzt alle aktuellen Stufen und Fotopfade. Vorher wird die bisherige Datenbank im Datenordner gesichert."
-          action="Sicherung auswählen …"
+          title={t("Sammlung wiederherstellen?", "Restore collection?")}
+          text={t(
+            "Die ausgewählte Sicherung ersetzt alle aktuellen Stufen und Fotopfade. Vorher wird die bisherige Datenbank im Datenordner gesichert.",
+            "The selected backup will replace all current specimens and photo paths. The current database will first be backed up in the data folder.",
+          )}
+          action={t("Sicherung auswählen …", "Select backup…")}
           accept={() => run("restore")}
           cancel={() => set(false)}
         />

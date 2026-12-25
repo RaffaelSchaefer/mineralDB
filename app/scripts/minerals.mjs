@@ -44,6 +44,11 @@ const synonyms = await query(`SELECT DISTINCT ?item ?alias WHERE {
   ?item skos:altLabel ?alias FILTER(LANG(?alias)="de")
 }`);
 
+const english = await query(`SELECT DISTINCT ?item ?name WHERE {
+  ${selection}
+  ?item rdfs:label ?name FILTER(LANG(?name)="en")
+}`);
+
 const systems = {
   Q624543: "monoklin",
   Q648961: "orthorhombisch",
@@ -119,10 +124,29 @@ if (entries.length < 6000 || synonyms.length < 4000)
   throw new Error(
     "Unvollständige Wikidata-Antwort. Bisherige Datei bleibt erhalten.",
   );
+
+const englishById = new Map(
+  english.map(({ item, name }) => [idOf(item), name.value.trim()]),
+);
+const names = Object.fromEntries(
+  entries.flatMap(({ id, name }) => {
+    const label = englishById.get(id);
+    return label && label.toLowerCase() !== name.toLowerCase()
+      ? [[id, label]]
+      : [];
+  }),
+);
+if (Object.keys(names).length < 6000)
+  throw new Error("Unvollständige englische Mineralnamen.");
 const date = new Date().toISOString().slice(0, 10);
 const lines = entries.map((entry) => JSON.stringify(entry)).join(",\n");
 await writeFile(
   new URL("../src/minerals.json", import.meta.url),
   `{"date":"${date}","entries":[\n${lines}\n]}\n`,
+);
+
+await writeFile(
+  new URL("../src/mineralNames.en.json", import.meta.url),
+  JSON.stringify({ date, names }, null, 2) + "\n",
 );
 console.log(`${entries.length} Einträge vom ${date} gespeichert.`);

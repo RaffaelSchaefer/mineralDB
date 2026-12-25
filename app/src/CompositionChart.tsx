@@ -1,26 +1,23 @@
+import { t, locale } from "./i18n";
 import { useId, useState } from "react";
 import type { composition } from "./composition";
 import "./composition.css";
 
 const measures = [
-  ["massPercent", "Massenanteil"],
-  ["atomPercent", "Atomanteil"],
+  ["massPercent", "Massenanteil", "Mass fraction"],
+  ["atomPercent", "Atomanteil", "Atomic fraction"],
 ] as const;
 type Measure = (typeof measures)[number][0];
 
-const percent = new Intl.NumberFormat("de-DE", {
-  style: "percent",
-  maximumFractionDigits: 2,
-});
-const trace = new Intl.NumberFormat("de-DE", {
-  style: "percent",
-  maximumSignificantDigits: 2,
-});
-const number = new Intl.NumberFormat("de-DE");
-
 function share(value: number) {
-  if (value >= 99.995 && value < 100) return ">\u00a099,99\u00a0%";
-  return (value < 0.1 ? trace : percent).format(value / 100);
+  if (value >= 99.995 && value < 100)
+    return t(">\u00a099,99\u00a0%", ">\u00a099.99%");
+  return (value / 100).toLocaleString(locale(), {
+    style: "percent",
+    ...(value < 0.1
+      ? { maximumSignificantDigits: 2 }
+      : { maximumFractionDigits: 2 }),
+  });
 }
 
 export default function CompositionChart({
@@ -36,9 +33,9 @@ export default function CompositionChart({
       <div
         className="compositionMeasure"
         role="radiogroup"
-        aria-label="Anteil je Element"
+        aria-label={t("Anteil je Element", "Fraction by element")}
       >
-        {measures.map(([key, label]) => (
+        {measures.map(([key, de, en]) => (
           <label key={key}>
             <input
               type="radio"
@@ -47,12 +44,16 @@ export default function CompositionChart({
               checked={measure === key}
               onChange={() => setMeasure(key)}
             />
-            <span>{label}</span>
+            <span>{t(de, en)}</span>
           </label>
         ))}
       </div>
       <ul
-        aria-label={measure === "massPercent" ? "Massenanteile" : "Atomanteile"}
+        aria-label={
+          measure === "massPercent"
+            ? t("Massenanteile", "Mass fractions")
+            : t("Atomanteile", "Atomic fractions")
+        }
       >
         {data.elements.map((element) => {
           const value = element[measure];
@@ -62,8 +63,10 @@ export default function CompositionChart({
               <span className="compositionName">
                 {element.name}
                 <span>
-                  {number.format(element.count)}{" "}
-                  {element.count === 1 ? "Atom" : "Atome"}
+                  {element.count.toLocaleString(locale())}{" "}
+                  {element.count === 1
+                    ? t("Atom", "atom")
+                    : t("Atome", "atoms")}
                 </span>
               </span>
               <strong>{share(value)}</strong>
@@ -74,7 +77,12 @@ export default function CompositionChart({
           );
         })}
       </ul>
-      <p>Aus der Idealformel berechnet. Deine Stufe kann davon abweichen.</p>
+      <p>
+        {t(
+          "Aus der Idealformel berechnet. Deine Stufe kann davon abweichen.",
+          "Calculated from the ideal formula. Your specimen may differ.",
+        )}
+      </p>
     </div>
   );
 }

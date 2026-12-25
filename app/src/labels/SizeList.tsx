@@ -1,3 +1,4 @@
+import { t } from "../i18n.ts";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Button, Spinner } from "@fluentui/react-components";
 import {
@@ -54,8 +55,8 @@ function CustomSize({
         if (width && height) apply({ width, height });
       }}
     >
-      {["Breite", "Höhe"].map((label, i) => (
-        <label key={label} className="labelNumber">
+      {[t("Breite", "Width"), t("Höhe", "Height")].map((label, i) => (
+        <label key={i} className="labelNumber">
           {label}
           <span>
             <input
@@ -84,20 +85,25 @@ function CustomSize({
         appearance="primary"
         icon={<Checkmark16Regular />}
         disabled={!width || !height}
-        title="Maße übernehmen"
-        aria-label="Maße übernehmen"
+        title={t("Maße übernehmen", "Apply dimensions")}
+        aria-label={t("Maße übernehmen", "Apply dimensions")}
       />
       <Button
         type="button"
         size="small"
         appearance="subtle"
         icon={<Dismiss16Regular />}
-        title="Abbrechen"
-        aria-label="Eigene Maße abbrechen"
+        title={t("Abbrechen", "Cancel")}
+        aria-label={t("Eigene Maße abbrechen", "Cancel custom dimensions")}
         onClick={close}
       />
       {(!width || !height) && (
-        <small role="alert">Breite und Höhe müssen größer als 0 sein.</small>
+        <small role="alert">
+          {t(
+            "Breite und Höhe müssen größer als 0 sein.",
+            "Width and height must be greater than 0.",
+          )}
+        </small>
       )}
     </form>
   );
@@ -141,17 +147,17 @@ export function SizeList({ ids, sheet, sizes, assign, active, focus }: Props) {
             size="small"
             appearance="subtle"
             icon={<ChevronLeft20Regular />}
-            aria-label="Vorherige Stufen"
+            aria-label={t("Vorherige Stufen", "Previous specimens")}
             disabled={!page}
             onClick={() => focus(start - pageSize)}
           />
           <label>
-            Seite
+            {t("Seite", "Page")}
             <input
               key={page}
               defaultValue={page + 1}
               inputMode="numeric"
-              aria-label="Seite der Stufenliste"
+              aria-label={t("Seite der Stufenliste", "Specimen list page")}
               onFocus={(e) => e.target.select()}
               onBlur={(e) => {
                 const next = Number(e.currentTarget.value);
@@ -172,13 +178,13 @@ export function SizeList({ ids, sheet, sizes, assign, active, focus }: Props) {
                 e.currentTarget.blur();
               }}
             />
-            von {number(pages)}
+            {t("von", "of")} {number(pages)}
           </label>
           <Button
             size="small"
             appearance="subtle"
             icon={<ChevronRight20Regular />}
-            aria-label="Nächste Stufen"
+            aria-label={t("Nächste Stufen", "Next specimens")}
             disabled={page >= pages - 1}
             onClick={() => focus(start + pageSize)}
           />
@@ -187,14 +193,22 @@ export function SizeList({ ids, sheet, sizes, assign, active, focus }: Props) {
       {error ? (
         <div role="alert">{error}</div>
       ) : !rows ? (
-        <Spinner size="small" label="Stufen werden geladen …" />
+        <Spinner
+          size="small"
+          label={t("Stufen werden geladen …", "Loading specimens …")}
+        />
       ) : rows.length !== visible.length ||
         rows.some((row, i) => row.id !== visible[i]) ? (
         <div role="alert">
-          Die Sammlung hat sich geändert. Öffne den Editor erneut.
+          {t(
+            "Die Sammlung hat sich geändert. Öffne den Editor erneut.",
+            "The collection has changed. Reopen the editor.",
+          )}
         </div>
       ) : (
-        <ul aria-label="Etikettengrößen je Stufe">
+        <ul
+          aria-label={t("Etikettengrößen je Stufe", "Label sizes by specimen")}
+        >
           {rows.map(({ id, mineral, code }, i) => {
             const index = start + i;
             const selected = index === active;
@@ -204,10 +218,16 @@ export function SizeList({ ids, sheet, sizes, assign, active, focus }: Props) {
               ([w, h]) => size.width === w && size.height === h,
             );
             const name =
-              (mineral || "Ohne Namen") + " · " + (code || "Ohne Nummer");
+              (mineral || t("Ohne Namen", "Unnamed")) +
+              " · " +
+              (code || t("Ohne Nummer", "No number"));
             const dimensions = mm(size.width) + "×" + mm(size.height);
             const title =
-              "Eigene Maße für " + name + " · " + dimensions + " mm";
+              t("Eigene Maße für ", "Custom dimensions for ") +
+              name +
+              " · " +
+              dimensions +
+              " mm";
             function choose(next: Size) {
               setEditing(undefined);
               assign(index, next);
@@ -226,17 +246,21 @@ export function SizeList({ ids, sheet, sizes, assign, active, focus }: Props) {
                     title={name}
                     onClick={() => focus(index)}
                   >
-                    <strong>{mineral || "Ohne Namen"}</strong>
-                    <span>{code || "Ohne Nummer"}</span>
+                    <strong>{mineral || t("Ohne Namen", "Unnamed")}</strong>
+                    <span>{code || t("Ohne Nummer", "No number")}</span>
                   </button>
                   {sizes.has(index) && (
                     <button
                       className="plain"
                       type="button"
-                      title="Standardgröße wiederherstellen"
-                      aria-label={
-                        "Standardgröße für " + name + " wiederherstellen"
-                      }
+                      title={t(
+                        "Standardgröße wiederherstellen",
+                        "Restore default size",
+                      )}
+                      aria-label={t(
+                        `Standardgröße für ${name} wiederherstellen`,
+                        `Restore default size for ${name}`,
+                      )}
                       onClick={() =>
                         choose({ width: sheet.width, height: sheet.height })
                       }
@@ -247,7 +271,10 @@ export function SizeList({ ids, sheet, sizes, assign, active, focus }: Props) {
                 </div>
                 <fieldset
                   className="sizeOptions"
-                  aria-label={"Maße für " + name + " in mm"}
+                  aria-label={t(
+                    `Maße für ${name} in mm`,
+                    `Dimensions for ${name} in mm`,
+                  )}
                 >
                   {boxSizes.map(([width, height], n) => (
                     <button
@@ -275,7 +302,9 @@ export function SizeList({ ids, sheet, sizes, assign, active, focus }: Props) {
                       }
                     }}
                   >
-                    <span>{preset === -1 ? dimensions : "Eigene"}</span>
+                    <span>
+                      {preset === -1 ? dimensions : t("Eigene", "Custom")}
+                    </span>
                     <Edit12Regular />
                   </button>
                 </fieldset>

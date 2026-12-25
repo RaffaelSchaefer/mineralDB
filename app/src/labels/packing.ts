@@ -1,6 +1,7 @@
 import {
   fit,
   layoutSheet,
+  sheetIssue,
   type Sheet,
   type SheetLayout,
   type Slot,
@@ -182,33 +183,45 @@ export function planSheet(
     !Number.isSafeInteger(sheet.copies) ||
     sheet.copies < 1
   )
-    return { error: "Gib eine gültige Anzahl und ganze Kopien ab 1 an." };
+    return sheetIssue(
+      "Gib eine gültige Anzahl und ganze Kopien ab 1 an.",
+      "Enter a valid quantity and a whole number of copies, at least 1.",
+    );
   if (count * sheet.copies > 150_000)
-    return { error: "Bitte höchstens 150.000 Etiketten auf einmal drucken." };
+    return sheetIssue(
+      "Bitte höchstens 150.000 Etiketten auf einmal drucken.",
+      "Print up to 150,000 labels at a time.",
+    );
   if (!valid(sheet))
-    return { error: "Die Etikettenmaße müssen größer als 0 sein." };
+    return sheetIssue(
+      "Die Etikettenmaße müssen größer als 0 sein.",
+      "Label dimensions must be greater than 0.",
+    );
   const first = overrides?.get(0) ?? sheet;
   let different = false;
   let mixed = !same(first, sheet) && overrides?.size !== count;
   if (overrides) {
     for (const [index, size] of overrides) {
       if (!Number.isInteger(index) || index < 0 || index >= count)
-        return {
-          error:
-            "Die Auswahl hat sich geändert. Setze die Einzelgrößen zurück.",
-        };
+        return sheetIssue(
+          "Die Auswahl hat sich geändert. Setze die Einzelgrößen zurück.",
+          "The selection has changed. Reset individual sizes.",
+        );
       if (!valid(size))
-        return { error: "Die Etikettenmaße müssen größer als 0 sein." };
+        return sheetIssue(
+          "Die Etikettenmaße müssen größer als 0 sein.",
+          "Label dimensions must be greater than 0.",
+        );
       if (!same(size, sheet)) different = true;
       if (!same(size, first)) mixed = true;
     }
   }
   if (mode === "manual") {
     if (different)
-      return {
-        error:
-          "Für vorgestanzte Bögen müssen alle Etiketten gleich groß sein. Setze die Einzelgrößen zurück oder wähle eine automatische Anordnung.",
-      };
+      return sheetIssue(
+        "Für vorgestanzte Bögen müssen alle Etiketten gleich groß sein. Setze die Einzelgrößen zurück oder wähle eine automatische Anordnung.",
+        "All labels on a pre-cut sheet must be the same size. Reset individual sizes or choose an automatic layout.",
+      );
     return layoutSheet(sheet, count);
   }
   const sizes = mixed
@@ -217,8 +230,10 @@ export function planSheet(
   let best: SheetLayout | undefined;
   let bestRotated = false;
   let used = Infinity;
-  let error =
-    "Die Etiketten passen nicht auf das Blatt. Prüfe Größen und Ränder.";
+  let issue = sheetIssue(
+    "Die Etiketten passen nicht auf das Blatt. Prüfe Größen und Ränder.",
+    "The labels do not fit on the sheet. Check the sizes and margins.",
+  );
   for (const landscape of [sheet.landscape, !sheet.landscape]) {
     const s = {
       ...sheet,
@@ -230,7 +245,7 @@ export function planSheet(
     for (const rotated of [false, true]) {
       const base = grid(s, count, rotated);
       if (base.error !== null) {
-        error = base.error;
+        issue = base;
         continue;
       }
       if (sizes) {
@@ -266,5 +281,5 @@ export function planSheet(
       }
     }
   }
-  return best ?? { error };
+  return best ?? issue;
 }

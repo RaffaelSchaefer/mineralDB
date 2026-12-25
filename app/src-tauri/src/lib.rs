@@ -18,6 +18,38 @@ use std::{
     path::{Path, PathBuf},
 };
 
+/// Nur für den aktuellen Aufruf. Pfade der Datenbank und Eingaben bleiben sprachunabhängig.
+#[derive(Clone, Copy, Default)]
+pub enum Language {
+    #[default]
+    De,
+    En,
+}
+
+impl Language {
+    pub fn from_code(code: Option<&str>) -> Self {
+        match code {
+            Some("en") => Self::En,
+            _ => Self::De,
+        }
+    }
+
+    pub fn t(self, de: &'static str, en: &'static str) -> &'static str {
+        match self {
+            Self::De => de,
+            Self::En => en,
+        }
+    }
+
+    fn minerals(self) -> &'static str {
+        self.t("Mineralien", "Minerals")
+    }
+
+    fn unassigned_photos(self) -> &'static str {
+        self.t("Fotos ohne Zuordnung", "Unassigned photos")
+    }
+}
+
 pub struct Store {
     db: Connection,
     folder: PathBuf,
@@ -132,9 +164,9 @@ pub enum Request {
 const SHOW_HIDDEN: &str = "AusgeblendeteFotos.anzeigen";
 const ONBOARDING: &str = "Einrichtung.offen";
 
-fn choose_workbook(name: &str) -> Option<PathBuf> {
+fn choose_workbook(name: &str, lang: Language) -> Option<PathBuf> {
     let path = rfd::FileDialog::new()
-        .add_filter("Excel-Arbeitsmappe", &["xlsx"])
+        .add_filter(lang.t("Excel-Arbeitsmappe", "Excel workbook"), &["xlsx"])
         .set_file_name(format!("{name}.xlsx"))
         .save_file()?;
     if path
@@ -195,6 +227,10 @@ impl Store {
     }
 
     pub fn execute(&mut self, req: Request) -> Result<Value> {
+        self.execute_in(req, Language::default())
+    }
+
+    pub fn execute_in(&mut self, req: Request, lang: Language) -> Result<Value> {
         use Request::*;
         let db = &mut self.db;
         let dialog = rfd::FileDialog::new;
@@ -329,7 +365,7 @@ impl Store {
             }
             ChoosePhotos => {
                 let files = dialog()
-                    .add_filter("Fotos", &["jpg", "jpeg", "png", "webp"])
+                    .add_filter(lang.t("Fotos", "Photos"), &["jpg", "jpeg", "png", "webp"])
                     .pick_files()
                     .unwrap_or_default();
                 let paths: Vec<_> = files
@@ -354,14 +390,17 @@ impl Store {
                 json!(done)
             }
             SaveUnassigned => {
-                let Some(path) = choose_workbook("Fotos ohne Zuordnung") else {
+                let Some(path) = choose_workbook(lang.unassigned_photos(), lang) else {
                     return Ok(Value::Null);
                 };
-                files::unassigned(&path, &self.unassigned)?;
+                files::unassigned_in(&path, &self.unassigned, lang)?;
                 json!(path)
             }
             ChooseTable => {
-                let Some(path) = dialog().add_filter("Sammlung", &["ods"]).pick_file() else {
+                let Some(path) = dialog()
+                    .add_filter(lang.t("Sammlung", "Collection"), &["ods"])
+                    .pick_file()
+                else {
                     return Ok(Value::Null);
                 };
                 self.select_table(&path)?
@@ -423,7 +462,7 @@ impl Store {
             Backup => {
                 let Some(path) = dialog()
                     .add_filter("SQLite", &["sqlite"])
-                    .set_file_name(format!("Mineralien-{}.sqlite", files::stamp()))
+                    .set_file_name(format!("{}-{}.sqlite", lang.minerals(), files::stamp()))
                     .save_file()
                 else {
                     return Ok(Value::Null);
@@ -441,10 +480,10 @@ impl Store {
                 json!(safety)
             }
             Export { ids } => {
-                let Some(path) = choose_workbook("Mineralien") else {
+                let Some(path) = choose_workbook(lang.minerals(), lang) else {
                     return Ok(Value::Null);
                 };
-                files::export(db, &path, &ids)?;
+                files::export_in(db, &path, &ids, lang)?;
                 json!(path)
             }
         })

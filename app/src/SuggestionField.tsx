@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Combobox, Field, Link, Option } from "@fluentui/react-components";
 import { number, useQuery, type Detail, type Fields } from "./api";
+import { t } from "./i18n.ts";
 import { correction } from "./spelling";
 import {
   contextFor,
@@ -73,27 +74,46 @@ export function SuggestedInput({
       hint={
         offer && !open ? (
           <>
-            Meintest du{" "}
+            {t("Meintest du", "Did you mean")}{" "}
             <Link
               as="button"
               type="button"
               onClick={() => replace(alternative)}
             >
-              „{alternative}“
+              {t(`„${alternative}“`, `“${alternative}”`)}
             </Link>
             ?
           </>
         ) : count ? (
-          number(count) + (count === 1 ? " Stufe" : " Stufen")
+          number(count) +
+          (count === 1 ? t(" Stufe", " specimen") : t(" Stufen", " specimens"))
         ) : suggestions.error ? (
-          "Vorschläge sind gerade nicht verfügbar."
+          t(
+            "Vorschläge sind gerade nicht verfügbar.",
+            "Suggestions are currently unavailable.",
+          )
         ) : undefined
       }
     >
       <Combobox
         freeform
         autoComplete="off"
-        placeholder={field === "companions" ? "z. B. Quarz, Calcit" : undefined}
+        expandIcon={{
+          "aria-label": open
+            ? t(
+                `Vorschläge für ${label} schließen`,
+                `Close suggestions for ${label}`,
+              )
+            : t(
+                `Vorschläge für ${label} anzeigen`,
+                `Show suggestions for ${label}`,
+              ),
+        }}
+        placeholder={
+          field === "companions"
+            ? t("z. B. Quarz, Calcit", "e.g. quartz, calcite")
+            : undefined
+        }
         positioning={{ autoSize: false, fallbackPositions: ["above"] }}
         value={value}
         selectedOptions={[]}
@@ -116,7 +136,8 @@ export function SuggestedInput({
         {offer && (
           <Option value={alternative} text={alternative} checkIcon={null}>
             <span>
-              Meintest du <strong>„{alternative}“</strong>?
+              {t("Meintest du", "Did you mean")}{" "}
+              <strong>{t(`„${alternative}“`, `“${alternative}”`)}</strong>?
             </span>
           </Option>
         )}

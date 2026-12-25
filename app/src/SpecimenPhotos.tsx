@@ -15,6 +15,7 @@ import {
   ZoomIn20Regular,
 } from "@fluentui/react-icons";
 import { pickPhotos, request, safeName, type Detail, type Notice } from "./api";
+import { t } from "./i18n.ts";
 import { PhotoActions, PhotoViewer } from "./PhotoTools";
 import { Confirm, Photo } from "./shared";
 
@@ -81,15 +82,16 @@ export function SpecimenPhotos({
     }
   }
 
+  const addLabel = t("Foto hinzufügen", "Add photo");
   const addButton = (
     <Button
       icon={<ImageAdd20Regular />}
       onClick={add}
-      aria-label="Foto hinzufügen"
-      title="Foto hinzufügen"
+      aria-label={addLabel}
+      title={addLabel}
       className="addPhoto"
     >
-      <span>Foto hinzufügen</span>
+      <span>{addLabel}</span>
     </Button>
   );
   if (!active)
@@ -97,9 +99,14 @@ export function SpecimenPhotos({
       <div className="hero">
         <div className="empty">
           <ImageRegular />
-          <h2>Kein Foto sichtbar</h2>
+          <h2>{t("Kein Foto sichtbar", "No photo visible")}</h2>
           {data.reference && (
-            <p>Zu dieser Stufe gibt es einen Fotoverweis aus der Tabelle.</p>
+            <p>
+              {t(
+                "Zu dieser Stufe gibt es einen Fotoverweis aus der Tabelle.",
+                "The spreadsheet contains a photo reference for this specimen.",
+              )}
+            </p>
           )}
           {addButton}
         </div>
@@ -112,7 +119,7 @@ export function SpecimenPhotos({
       <div className="hero">
         <button
           className="plain enlarge"
-          aria-label="Foto vergrößern"
+          aria-label={t("Foto vergrößern", "Enlarge photo")}
           onClick={() => setZoom(true)}
         >
           <Photo key={active.id} id={active.id} alt={title} />
@@ -122,7 +129,11 @@ export function SpecimenPhotos({
         </button>
       </div>
       {photos.length > 1 && (
-        <fieldset className="thumbs" aria-label="Foto auswählen" ref={strip}>
+        <fieldset
+          className="thumbs"
+          aria-label={t("Foto auswählen", "Select photo")}
+          ref={strip}
+        >
           {photos.map((p, i) => (
             <button
               key={p.id}
@@ -130,7 +141,10 @@ export function SpecimenPhotos({
               className="plain thumb"
               tabIndex={i === index ? 0 : -1}
               aria-pressed={i === index}
-              aria-label={`Foto ${i + 1} von ${photos.length} auswählen`}
+              aria-label={t(
+                `Foto ${i + 1} von ${photos.length} auswählen`,
+                `Select photo ${i + 1} of ${photos.length}`,
+              )}
               onClick={(event) => {
                 // In WebKit bleibt der Fokus sonst außerhalb der Bildleiste.
                 // Die nächste Pfeiltaste würde die ganze Stufe wechseln.
@@ -154,9 +168,14 @@ export function SpecimenPhotos({
               {(p.favorite || p.hidden) && (
                 <span className="photoMarks">
                   {p.favorite && (
-                    <Star16Filled className="starred" aria-label="Favorit" />
+                    <Star16Filled
+                      className="starred"
+                      aria-label={t("Favorit", "Favorite")}
+                    />
                   )}
-                  {p.hidden && <EyeOff16Regular aria-label="Ausgeblendet" />}
+                  {p.hidden && (
+                    <EyeOff16Regular aria-label={t("Ausgeblendet", "Hidden")} />
+                  )}
                 </span>
               )}
             </button>
@@ -167,8 +186,11 @@ export function SpecimenPhotos({
         <div className="photoCaption" aria-live="polite">
           <span title={active.path}>{name}</span>
           <small>
-            Foto {index + 1} von {photos.length}
-            {active.hidden && " · Ausgeblendet"}
+            {t(
+              `Foto ${index + 1} von ${photos.length}`,
+              `Photo ${index + 1} of ${photos.length}`,
+            )}
+            {active.hidden && t(" · Ausgeblendet", " · Hidden")}
           </small>
         </div>
         <div className="photoCommands">
@@ -183,12 +205,18 @@ export function SpecimenPhotos({
               <Button
                 icon={<MoreHorizontal20Regular />}
                 appearance="subtle"
-                title="Dateipfad und Verknüpfung"
-                aria-label="Dateipfad und Verknüpfung"
+                title={t("Dateipfad und Verknüpfung", "File path and link")}
+                aria-label={t(
+                  "Dateipfad und Verknüpfung",
+                  "File path and link",
+                )}
               />
             </PopoverTrigger>
-            <PopoverSurface className="photoInfo" aria-label="Fotodatei">
-              <strong>Dateipfad</strong>
+            <PopoverSurface
+              className="photoInfo"
+              aria-label={t("Fotodatei", "Photo file")}
+            >
+              <strong>{t("Dateipfad", "File path")}</strong>
               <p>{active.path}</p>
               <Button
                 icon={<LinkDismiss20Regular />}
@@ -197,7 +225,7 @@ export function SpecimenPhotos({
                   setRemove(true);
                 }}
               >
-                Verknüpfung entfernen …
+                {t("Verknüpfung entfernen …", "Unlink photo …")}
               </Button>
             </PopoverSurface>
           </Popover>
@@ -217,9 +245,12 @@ export function SpecimenPhotos({
       )}
       {remove && (
         <Confirm
-          title="Verknüpfung entfernen?"
-          text={`„${name}“ wird von dieser Stufe gelöst. Die Fotodatei bleibt auf dem Rechner.`}
-          action="Verknüpfung entfernen"
+          title={t("Verknüpfung entfernen?", "Unlink photo?")}
+          text={t(
+            `„${name}“ wird von dieser Stufe gelöst. Die Fotodatei bleibt auf dem Rechner.`,
+            `“${name}” will be unlinked from this specimen. The photo file will stay on your computer.`,
+          )}
+          action={t("Verknüpfung entfernen", "Unlink photo")}
           cancel={() => setRemove(false)}
           accept={unlink}
         />

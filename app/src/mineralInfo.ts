@@ -1,10 +1,12 @@
-import catalogue from "./minerals.json" with { type: "json" };
+import { propertyText } from "./propertyText.ts";
+import { t, locale } from "./i18n.ts";
+import { catalogue, catalogueDate, englishNamesDate } from "./catalogue.ts";
 import classifications from "./classifications.json" with { type: "json" };
 import properties from "./properties.json" with { type: "json" };
 import { mineralLookup } from "./minerals.ts";
 import { handbook } from "./handbook.ts";
 import { composition } from "./composition.ts";
-import { fieldLabels, type FactField } from "./factFields.ts";
+import { fieldLabel, type FactField } from "./factFields.ts";
 
 type Properties = Partial<
   Record<
@@ -32,18 +34,29 @@ type Classification = {
 const codes: Record<string, Classification> = classifications.entries;
 const reference: Record<string, Properties> = properties.entries;
 const lookup = mineralLookup(
-  catalogue.entries,
+  catalogue,
   (id) => !!(codes[id] || reference[id] || handbook[id]),
 );
-const decimal = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 4 });
 
-export const dates = {
-  catalogue: catalogue.date.split("-").reverse().join("."),
-  classifications: classifications.date.split("-").reverse().join("."),
-  properties: properties.date.split("-").reverse().join("."),
-};
+function date(value: string) {
+  return new Date(value).toLocaleDateString(locale(), {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    timeZone: "UTC",
+  });
+}
+export function dates() {
+  return {
+    catalogue: date(catalogueDate),
+    english: date(englishNamesDate),
+    classifications: date(classifications.date),
+    properties: date(properties.date),
+  };
+}
 
 export function mineralInfo(name: string, fields: readonly FactField[]) {
+  const decimal = new Intl.NumberFormat(locale(), { maximumFractionDigits: 4 });
   const entry = lookup(name);
   if (!entry) return;
   const { id, formula, system, mohs } = entry;
@@ -77,9 +90,9 @@ export function mineralInfo(name: string, fields: readonly FactField[]) {
       if (!value || !fields.includes(field)) return [];
       const label =
         field === "lapis" && code?.lapisGroup
-          ? "Lapis-Gruppe"
-          : fieldLabels[field];
-      return [{ field, label, value }];
+          ? t("Lapis-Gruppe", "Lapis group")
+          : fieldLabel(field);
+      return [{ field, label, value: propertyText(field, value) }];
     });
   }
   const groups = [

@@ -14,29 +14,37 @@ import {
 } from "@fluentui/react-icons";
 import { useQuery, type Meta } from "./api";
 import { highlight } from "./Highlight";
+import { locale, t } from "./i18n.ts";
 import { matchTerms } from "./matches";
 import {
   acceptSearch,
+  acquisitionKind,
+  acquisitionKinds,
   editRule,
   isTextField,
   parseSearch,
+  searchFieldLabel,
+  searchFields,
   type Rule,
   type Search,
   type SearchField,
 } from "./search";
 import "./search.css";
 
-const labels = {
-  text: "Volltext",
-  mineral: "Mineral",
-  companions: "Paragenese",
-  form: "Ausprägung",
-  country: "Land",
-  kind: "Erwerbsart",
-  place: "Fundort",
-};
-const fields = Object.keys(labels) as SearchField[];
-const missing = "Ohne Angabe";
+function missing() {
+  return t("Ohne Angabe", "Not specified");
+}
+
+function filterAction(exclude: boolean, text?: string) {
+  if (!text)
+    return exclude
+      ? t("Ausschließen", "Exclude")
+      : t("Einschließen", "Include");
+  return exclude
+    ? t(`${text} ausschließen`, `Exclude ${text}`)
+    : t(`${text} einschließen`, `Include ${text}`);
+}
+
 type Choice = { field: SearchField; value: string; name: string };
 type Editor = { field: SearchField; term: string; original?: Rule };
 type Props = {
@@ -46,10 +54,10 @@ type Props = {
   reset: () => void;
 };
 
-function options(meta: Meta) {
+function options(meta: Meta, region: string) {
   const countries = [
     ...new Set(meta.places.map((p) => p.country).filter(Boolean)),
-  ].sort((a, b) => a.localeCompare(b, "de"));
+  ].sort((a, b) => a.localeCompare(b, region));
   const places = new Map(meta.places.map((p) => [String(p.id), p.name]));
   const values: Record<SearchField, Choice[]> = {
     text: [],
@@ -60,16 +68,16 @@ function options(meta: Meta) {
     kind: [],
     place: [],
   };
-  for (const field of fields) {
+  for (const field of searchFields) {
     if (field !== "text")
-      values[field].push({ field, value: "", name: missing });
+      values[field].push({ field, value: "", name: missing() });
   }
   for (const [name] of meta.minerals)
     values.mineral.push({ field: "mineral", value: name, name });
   for (const name of countries)
     values.country.push({ field: "country", value: name, name });
-  for (const name of ["Eigenfund", "Kauf", "Tausch"])
-    values.kind.push({ field: "kind", value: name, name });
+  for (const value of acquisitionKinds)
+    values.kind.push({ field: "kind", value, name: acquisitionKind(value) });
   for (const [id, name] of places)
     values.place.push({ field: "place", value: id, name });
   return { values, places };
@@ -99,7 +107,11 @@ export function SearchControls({ search, meta, change, reset }: Props) {
   const open = !!editor || suggest;
   const { q, rules } = search;
   const parsed = useMemo(() => parseSearch(q), [q]);
-  const { values, places } = useMemo(() => options(meta), [meta]);
+  const region = locale();
+  const { values, places } = useMemo(
+    () => options(meta, region),
+    [meta, region],
+  );
   const term = editor ? editor.term.trim() : parsed.value;
   const matchTerm = useMemo(() => matchTerms([term]), [term]);
   const { data: suggestions } = useQuery<string[]>(
@@ -113,7 +125,7 @@ export function SearchControls({ search, meta, change, reset }: Props) {
   const choices = useMemo(() => {
     if (!open) return [];
     const results: Choice[] = [];
-    for (const field of editor ? [editor.field] : fields) {
+    for (const field of editor ? [editor.field] : searchFields) {
       if (isTextField(field)) {
         if (term) results.push({ field, value: term, name: term });
         if (editor && field !== "text") {
@@ -173,9 +185,10 @@ export function SearchControls({ search, meta, change, reset }: Props) {
   }, [editing]);
 
   function nameOf(rule: Rule) {
-    if (!rule.value) return missing;
+    if (!rule.value) return missing();
+    if (rule.field === "kind") return acquisitionKind(rule.value);
     return rule.field === "place"
-      ? (places.get(rule.value) ?? "Fundort #" + rule.value)
+      ? (places.get(rule.value) ?? t("Fundort #", "Locality #") + rule.value)
       : rule.value;
   }
   function showEditor(original?: Rule) {
@@ -258,11 +271,17 @@ export function SearchControls({ search, meta, change, reset }: Props) {
         <SearchBox
           id="search"
           input={{ ref: input }}
-          aria-label="Sammlung durchsuchen"
+          aria-label={t("Sammlung durchsuchen", "Search collection")}
+          dismiss={
+            q ? { "aria-label": t("Suche löschen", "Clear search") } : null
+          }
           placeholder={
             rules.length
-              ? "Weitere Begriffe …"
-              : "Nummer, Mineral, Fundort … oder + Silber − Quarz"
+              ? t("Weitere Begriffe …", "More search terms …")
+              : t(
+                  "Nummer, Mineral, Fundort … oder + Silber − Quarz",
+                  "Number, mineral, locality … or + Silver − Quartz",
+                )
           }
           aria-controls={suggest ? "searchChoices" : undefined}
           value={q}
@@ -281,7 +300,7 @@ export function SearchControls({ search, meta, change, reset }: Props) {
           aria-expanded={editing}
           onClick={() => (editor ? focusSearch() : showEditor())}
         >
-          Filter hinzufügen
+          {t("Filter hinzufügen", "Add filter")}
         </Button>
         {(rules.length > 0 || q.trim()) && (
           <Button
@@ -291,19 +310,23 @@ export function SearchControls({ search, meta, change, reset }: Props) {
               focusSearch();
             }}
           >
-            Alles zurücksetzen
+            {t("Alles zurücksetzen", "Reset all")}
           </Button>
         )}
         {open && (
           <fieldset
             className={"searchPicker" + (editor ? " editing" : "")}
-            aria-label={editor ? "Filter bearbeiten" : "Suchvorschläge"}
+            aria-label={
+              editor
+                ? t("Filter bearbeiten", "Edit filter")
+                : t("Suchvorschläge", "Search suggestions")
+            }
           >
             <div className="pickerTop">
               {editor ? (
                 <>
                   <Select
-                    aria-label="Filterfeld"
+                    aria-label={t("Filterfeld", "Filter field")}
                     value={editor.field}
                     onChange={(e) => {
                       setEditor({
@@ -314,19 +337,19 @@ export function SearchControls({ search, meta, change, reset }: Props) {
                       editInput.current?.focus();
                     }}
                   >
-                    {fields.map((field) => (
+                    {searchFields.map((field) => (
                       <option key={field} value={field}>
-                        {labels[field]}
+                        {searchFieldLabel(field)}
                       </option>
                     ))}
                   </Select>
                   <Input
                     ref={editInput}
-                    aria-label="Filterwert"
+                    aria-label={t("Filterwert", "Filter value")}
                     placeholder={
                       isTextField(editor.field)
-                        ? "Enthaltenen Text eingeben"
-                        : "Wert suchen …"
+                        ? t("Enthaltenen Text eingeben", "Enter text to match")
+                        : t("Wert suchen …", "Find a value …")
                     }
                     value={editor.term}
                     onChange={(_, data) =>
@@ -338,18 +361,21 @@ export function SearchControls({ search, meta, change, reset }: Props) {
                 <span>
                   {parsed.pending
                     ? minus
-                      ? "Wert ausschließen"
-                      : "Wert einschließen"
+                      ? t("Wert ausschließen", "Exclude a value")
+                      : t("Wert einschließen", "Include a value")
                     : parsed.start >= 0
-                      ? "Enter übernimmt die Filter"
-                      : "Als Filter übernehmen"}
+                      ? t(
+                          "Enter übernimmt die Filter",
+                          "Press Enter to apply filters",
+                        )
+                      : t("Als Filter übernehmen", "Apply as a filter")}
                 </span>
               )}
               <Button
                 size="small"
                 appearance="subtle"
                 icon={<Dismiss16Regular />}
-                aria-label="Auswahl schließen"
+                aria-label={t("Auswahl schließen", "Close suggestions")}
                 onClick={focusSearch}
               />
             </div>
@@ -360,12 +386,15 @@ export function SearchControls({ search, meta, change, reset }: Props) {
             >
               {choices.map((c) => {
                 const prefix =
-                  labels[c.field] +
+                  searchFieldLabel(c.field) +
                   (!c.value
                     ? " · "
                     : isTextField(c.field)
-                      ? " enthält "
-                      : " ist ");
+                      ? t(
+                          " enthält ",
+                          c.field === "companions" ? " contain " : " contains ",
+                        )
+                      : t(" ist ", " is "));
                 const title = prefix + c.name;
                 return (
                   <div className="searchChoice" key={c.field + ":" + c.value}>
@@ -378,20 +407,20 @@ export function SearchControls({ search, meta, change, reset }: Props) {
                       appearance="subtle"
                       icon={<Add16Regular />}
                       className={"positive" + (!minus ? " preferred" : "")}
-                      aria-label={title + " einschließen"}
+                      aria-label={filterAction(false, title)}
                       onClick={() => choose(c, false)}
                     >
-                      Einschließen
+                      {filterAction(false)}
                     </Button>
                     <Button
                       size="small"
                       appearance="subtle"
                       icon={<Subtract16Regular />}
                       className={"negative" + (minus ? " preferred" : "")}
-                      aria-label={title + " ausschließen"}
+                      aria-label={filterAction(true, title)}
                       onClick={() => choose(c, true)}
                     >
-                      Ausschließen
+                      {filterAction(true)}
                     </Button>
                   </div>
                 );
@@ -399,8 +428,11 @@ export function SearchControls({ search, meta, change, reset }: Props) {
               {!choices.length && (
                 <div className="noChoice">
                   {term
-                    ? "Kein passender Wert in der Sammlung."
-                    : "Schlagwort eingeben"}
+                    ? t(
+                        "Kein passender Wert in der Sammlung.",
+                        "No matching value in your collection.",
+                      )
+                    : t("Schlagwort eingeben", "Enter a keyword")}
                 </div>
               )}
             </div>
@@ -410,7 +442,7 @@ export function SearchControls({ search, meta, change, reset }: Props) {
       {!!rules.length && (
         <div className="activeRules">
           {[false, true].map((exclude) => {
-            const group = fields.flatMap((field) =>
+            const group = searchFields.flatMap((field) =>
               rules.filter((r) => r.field === field && r.exclude === exclude),
             );
             if (!group.length) return null;
@@ -419,13 +451,12 @@ export function SearchControls({ search, meta, change, reset }: Props) {
                 className={"ruleRow" + (exclude ? " negative" : "")}
                 key={String(exclude)}
               >
-                <span className="ruleLabel">
-                  {exclude ? "Ausschließen" : "Einschließen"}
-                </span>
+                <span className="ruleLabel">{filterAction(exclude)}</span>
                 {group.map((rule, i) => {
                   const text =
-                    (rule.field === "text" ? "" : labels[rule.field] + " · ") +
-                    nameOf(rule);
+                    (rule.field === "text"
+                      ? ""
+                      : searchFieldLabel(rule.field) + " · ") + nameOf(rule);
                   return (
                     <span
                       className="ruleItem"
@@ -433,16 +464,16 @@ export function SearchControls({ search, meta, change, reset }: Props) {
                     >
                       {i > 0 && !exclude && (
                         <span className="joiner">
-                          {rule.field === group[i - 1].field ? "oder" : "und"}
+                          {rule.field === group[i - 1].field
+                            ? t("oder", "or")
+                            : t("und", "and")}
                         </span>
                       )}
                       <span className="ruleChip">
                         <button
                           className="plain"
-                          aria-label={
-                            text + (exclude ? " einschließen" : " ausschließen")
-                          }
-                          title={exclude ? "Einschließen" : "Ausschließen"}
+                          aria-label={filterAction(!exclude, text)}
+                          title={filterAction(!exclude)}
                           onClick={() =>
                             replace(rule, { ...rule, exclude: !exclude })
                           }
@@ -452,15 +483,15 @@ export function SearchControls({ search, meta, change, reset }: Props) {
                         <button
                           className="plain ruleValue"
                           title={text}
-                          aria-label={text + " bearbeiten"}
+                          aria-label={t(`${text} bearbeiten`, `Edit ${text}`)}
                           onClick={() => showEditor(rule)}
                         >
                           {text}
                         </button>
                         <button
                           className="plain"
-                          aria-label={text + " entfernen"}
-                          title="Entfernen"
+                          aria-label={t(`${text} entfernen`, `Remove ${text}`)}
+                          title={t("Entfernen", "Remove")}
                           onClick={() => replace(rule)}
                         >
                           <Dismiss16Regular />

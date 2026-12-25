@@ -1,3 +1,4 @@
+import { t } from "../i18n.ts";
 import { Activity, useEffect, useMemo, useState } from "react";
 import {
   Button,
@@ -26,7 +27,7 @@ import type { LabelJob } from "../navigation";
 import { number } from "../api";
 import { Confirm } from "../shared";
 import { Artwork } from "./Artwork";
-import { arrange, drawLabel, presets } from "./design";
+import { arrange, defaultCaption, drawLabel, presets } from "./design";
 import { loadFonts, type Metrics } from "./fonts";
 import LabelEditor from "./LabelEditor";
 import PrintSetup from "./PrintSetup";
@@ -36,6 +37,7 @@ import {
   type Saved,
   builtin,
   designKey,
+  designName,
   defaultKey,
   setDefaultKey,
   nameError,
@@ -46,17 +48,12 @@ import {
 import "./labels.css";
 import "./studio.css";
 
-const standardDesigns = presets
-  .filter((p) => p !== "Leere Fläche")
-  .map(builtin);
-const fallback = standardDesigns[0];
-
 function Thumbnail({ draft, metrics }: { draft: Draft; metrics: Metrics }) {
   const { design, sheet } = draft;
   const { marks } = drawLabel(
     draft,
     arrange(design, sheet),
-    sample,
+    sample(),
     metrics.measure,
   );
   return (
@@ -115,7 +112,19 @@ export default function LabelStudio({
   const [failed, fail] = useState(false);
   const [error, warn] = useState("");
   const [message, tell] = useState("");
-  const designs = useMemo(() => [...library, ...standardDesigns], [library]);
+  const caption = defaultCaption();
+  const standardDesigns = useMemo(
+    () =>
+      presets
+        .filter((p) => p !== "Leere Fläche")
+        .map((p) => builtin(p, caption)),
+    [caption],
+  );
+  const fallback = standardDesigns[0];
+  const designs = useMemo(
+    () => [...library, ...standardDesigns],
+    [library, standardDesigns],
+  );
   const standard = designs.find((d) => designKey(d) === favorite) ?? fallback;
   const selected = designs.find((d) => designKey(d) === chosen) ?? standard;
   const jobReady = job && job.ids.length > 0;
@@ -129,6 +138,10 @@ export default function LabelStudio({
       library,
       manage.action === "Umbenennen" ? manage.draft.name : undefined,
     );
+  const manageLabel =
+    manage?.action === "Umbenennen"
+      ? t("Umbenennen", "Rename")
+      : t("Duplizieren", "Duplicate");
   function store(list: Saved[], preferred = favorite) {
     try {
       if (preferred !== favorite) setDefaultKey(preferred);
@@ -139,7 +152,10 @@ export default function LabelStudio({
       return true;
     } catch {
       warn(
-        "Der lokale Speicher ist voll oder gesperrt. Das Design konnte nicht gespeichert werden.",
+        t(
+          "Der lokale Speicher ist voll oder gesperrt. Das Design konnte nicht gespeichert werden.",
+          "Local storage is full or unavailable. The design could not be saved.",
+        ),
       );
       setManage(undefined);
       return false;
@@ -147,7 +163,7 @@ export default function LabelStudio({
   }
   function update(value: Saved, original?: string) {
     const next = original
-      ? library.map((t) => (t.name === original ? value : t))
+      ? library.map((entry) => (entry.name === original ? value : entry))
       : [value, ...library];
     const wasDefault =
       original !== undefined && favorite === "saved:" + original;
@@ -157,21 +173,21 @@ export default function LabelStudio({
     setManage(undefined);
     edit(undefined);
     mark(false);
-    tell("„" + value.name + "“ gespeichert.");
+    tell(t(`„${value.name}“ gespeichert.`, `Saved “${value.name}”.`));
   }
   function remove(d: Saved) {
     const key = designKey(d);
     const next = key === favorite ? designKey(fallback) : favorite;
     if (
       !store(
-        library.filter((t) => t !== d),
+        library.filter((entry) => entry !== d),
         next,
       )
     )
       return;
     if (chosen === key) select(next);
     setManage(undefined);
-    tell("„" + d.name + "“ gelöscht.");
+    tell(t(`„${d.name}“ gelöscht.`, `Deleted “${d.name}”.`));
   }
   function open(draft: Draft, index = 0) {
     setPreviewRow(index);
@@ -190,13 +206,13 @@ export default function LabelStudio({
   function card(draft: Draft) {
     const id = designKey(draft);
     const active = draft === standard;
-    const title = draft.name ?? draft.design.preset;
+    const title = designName(draft);
     const own = draft.name !== undefined;
     const manageDesign = (action: Manage["action"]) => {
       setManage({ draft: draft as Saved, action });
       setName(
         action === "Duplizieren"
-          ? unusedName(title + " – Kopie", library)
+          ? unusedName(title + t(" – Kopie", " – Copy"), library)
           : title,
       );
     };
@@ -205,13 +221,13 @@ export default function LabelStudio({
         <button
           type="button"
           className="plain designOpen"
-          aria-label={title + " bearbeiten"}
+          aria-label={t(`${title} bearbeiten`, `Edit ${title}`)}
           onClick={() => open(draft)}
         >
           {metrics && <Thumbnail draft={draft} metrics={metrics} />}
           <span className="designTitle">
             <strong title={title}>{title}</strong>
-            {active && <small>Standard</small>}
+            {active && <small>{t("Standard", "Default")}</small>}
           </span>
         </button>
         <div className="designActions tools">
@@ -221,7 +237,7 @@ export default function LabelStudio({
             icon={<Edit20Regular />}
             onClick={() => open(draft)}
           >
-            {own ? "Bearbeiten" : "Anpassen"}
+            {own ? t("Bearbeiten", "Edit") : t("Anpassen", "Customize")}
           </Button>
           {jobReady && (
             <Button
@@ -229,7 +245,7 @@ export default function LabelStudio({
               appearance="subtle"
               onClick={() => useDesign(draft)}
             >
-              Verwenden
+              {t("Verwenden", "Use")}
             </Button>
           )}
           <Button
@@ -237,12 +253,17 @@ export default function LabelStudio({
             appearance="subtle"
             className="favoriteDesign"
             aria-label={
-              active ? title + " ist Standard" : title + " als Standard"
+              active
+                ? t(`${title} ist Standard`, `${title} is the default`)
+                : t(`${title} als Standard`, `Set ${title} as default`)
             }
             title={
               active
-                ? "Standarddesign"
-                : "Als Standard für neue Druckaufträge verwenden"
+                ? t("Standarddesign", "Default design")
+                : t(
+                    "Als Standard für neue Druckaufträge verwenden",
+                    "Use as default for new print jobs",
+                  )
             }
             aria-pressed={active}
             icon={active ? <Star20Filled /> : <Star20Regular />}
@@ -250,7 +271,10 @@ export default function LabelStudio({
               if (store(library, id)) {
                 select(id);
                 tell(
-                  "„" + title + "“ ist dein Standard für neue Druckaufträge.",
+                  t(
+                    `„${title}“ ist dein Standard für neue Druckaufträge.`,
+                    `“${title}” is your default for new print jobs.`,
+                  ),
                 );
               }
             }}
@@ -261,7 +285,10 @@ export default function LabelStudio({
                 <Button
                   size="small"
                   appearance="subtle"
-                  aria-label={"Optionen für " + title}
+                  aria-label={t(
+                    `Optionen für ${title}`,
+                    `Options for ${title}`,
+                  )}
                   icon={<MoreHorizontal20Regular />}
                 />
               </MenuTrigger>
@@ -271,19 +298,19 @@ export default function LabelStudio({
                     icon={<Rename20Regular />}
                     onClick={() => manageDesign("Umbenennen")}
                   >
-                    Umbenennen
+                    {t("Umbenennen", "Rename")}
                   </MenuItem>
                   <MenuItem
                     icon={<Copy20Regular />}
                     onClick={() => manageDesign("Duplizieren")}
                   >
-                    Duplizieren
+                    {t("Duplizieren", "Duplicate")}
                   </MenuItem>
                   <MenuItem
                     icon={<Delete20Regular />}
                     onClick={() => manageDesign("Löschen")}
                   >
-                    Löschen
+                    {t("Löschen", "Delete")}
                   </MenuItem>
                 </MenuList>
               </MenuPopover>
@@ -296,10 +323,16 @@ export default function LabelStudio({
   if (failed)
     return (
       <div className="empty" role="alert">
-        Die Schriften konnten nicht geladen werden. Öffne den Bereich erneut.
+        {t(
+          "Die Schriften konnten nicht geladen werden. Öffne den Bereich erneut.",
+          "The fonts could not be loaded. Open this section again.",
+        )}
       </div>
     );
-  if (!metrics) return <Spinner label="Etiketten werden geladen …" />;
+  if (!metrics)
+    return (
+      <Spinner label={t("Etiketten werden geladen …", "Loading labels …")} />
+    );
   return (
     <section className="labelEditor">
       {(error || message) && (
@@ -309,7 +342,7 @@ export default function LabelStudio({
             size="small"
             appearance="subtle"
             icon={<Dismiss16Regular />}
-            aria-label="Hinweis schließen"
+            aria-label={t("Hinweis schließen", "Dismiss message")}
             onClick={() => {
               warn("");
               tell("");
@@ -336,7 +369,7 @@ export default function LabelStudio({
       ) : (
         <>
           <div className="labelHeading studioHeading">
-            <h1>Etiketten</h1>
+            <h1>{t("Etiketten", "Labels")}</h1>
             <div className="labelTabs">
               <button
                 className="plain"
@@ -352,7 +385,7 @@ export default function LabelStudio({
                 onClick={() => switchTab(true)}
               >
                 <Print20Regular />
-                Druckauftrag
+                {t("Druckauftrag", "Print job")}
                 <span className="jobCount">{number(job?.ids.length ?? 0)}</span>
               </button>
             </div>
@@ -362,12 +395,12 @@ export default function LabelStudio({
                 icon={<Add20Regular />}
                 onClick={() => open(builtin("Leere Fläche"))}
               >
-                Neues Design
+                {t("Neues Design", "New design")}
               </Button>
             )}
             {printing && jobReady && (
               <Button appearance="subtle" onClick={collection}>
-                Auswahl ändern
+                {t("Auswahl ändern", "Change selection")}
               </Button>
             )}
           </div>
@@ -375,41 +408,55 @@ export default function LabelStudio({
             <div className="designLibrary scroll">
               {library.length === 0 && (
                 <div className="firstDesign">
-                  <h2>Meine Designs</h2>
+                  <h2>{t("Meine Designs", "My designs")}</h2>
                   <p>
-                    Starte mit einer leeren Fläche oder passe eine Vorlage an.
-                    Deine Designs bleiben auf diesem Gerät.
+                    {t(
+                      "Starte mit einer leeren Fläche oder passe eine Vorlage an. Deine Designs bleiben auf diesem Gerät.",
+                      "Start with a blank canvas or customize a template. Your designs stay on this device.",
+                    )}
                   </p>
                 </div>
               )}
               {library.length > 0 && (
                 <>
-                  <h2>Meine Designs</h2>
+                  <h2>{t("Meine Designs", "My designs")}</h2>
                   <div className="designCards">{library.map(card)}</div>
                 </>
               )}
-              <h2>Vorlagen</h2>
+              <h2>{t("Vorlagen", "Templates")}</h2>
               <p>
-                Mit dem Stern legst du das Standarddesign für neue Druckaufträge
-                fest.
+                {t(
+                  "Mit dem Stern legst du das Standarddesign für neue Druckaufträge fest.",
+                  "Use the star to set the default design for new print jobs.",
+                )}
               </p>
               <div className="designCards">{standardDesigns.map(card)}</div>
               {!jobReady && (
                 <Button onClick={collection}>
-                  Stufen in der Sammlung auswählen
+                  {t(
+                    "Stufen in der Sammlung auswählen",
+                    "Select specimens in Collection",
+                  )}
                 </Button>
               )}
             </div>
           )}
           {printing && !jobReady && (
             <div className="empty">
-              <h2>Welche Stufen möchtest du beschriften?</h2>
+              <h2>
+                {t(
+                  "Welche Stufen möchtest du beschriften?",
+                  "Which specimens would you like to label?",
+                )}
+              </h2>
               <p>
-                Markiere Stufen in der Sammlung oder grenze die Treffer mit der
-                Suche ein. Wähle anschließend „Etiketten“.
+                {t(
+                  "Markiere Stufen in der Sammlung oder grenze die Treffer mit der Suche ein. Wähle anschließend „Etiketten“.",
+                  "Select specimens in Collection or use search to narrow the results. Then choose “Labels”.",
+                )}
               </p>
               <Button appearance="primary" onClick={collection}>
-                Stufen auswählen
+                {t("Stufen auswählen", "Select specimens")}
               </Button>
             </div>
           )}
@@ -444,14 +491,17 @@ export default function LabelStudio({
       {manage &&
         (manage.action === "Löschen" ? (
           <Confirm
-            title="Design löschen?"
-            text={"„" + manage.draft.name + "“ wird von diesem Gerät entfernt."}
+            title={t("Design löschen?", "Delete design?")}
+            text={t(
+              `„${manage.draft.name}“ wird von diesem Gerät entfernt.`,
+              `“${manage.draft.name}” will be removed from this device.`,
+            )}
             cancel={() => setManage(undefined)}
             accept={() => remove(manage.draft)}
-            action="Löschen"
+            action={t("Löschen", "Delete")}
           />
         ) : (
-          <Modal label={manage.action} close={() => setManage(undefined)}>
+          <Modal label={manageLabel} close={() => setManage(undefined)}>
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -464,9 +514,13 @@ export default function LabelStudio({
                   );
               }}
             >
-              <h2>Design {manage.action.toLowerCase()}</h2>
+              <h2>
+                {manage.action === "Umbenennen"
+                  ? t("Design umbenennen", "Rename design")
+                  : t("Design duplizieren", "Duplicate design")}
+              </h2>
               <label>
-                Designname
+                {t("Designname", "Design name")}
                 <input
                   className="labelText"
                   value={name}
@@ -477,14 +531,14 @@ export default function LabelStudio({
               {nameIssue && <small role="alert">{nameIssue}</small>}
               <div className="tools">
                 <Button type="button" onClick={() => setManage(undefined)}>
-                  Abbrechen
+                  {t("Abbrechen", "Cancel")}
                 </Button>
                 <Button
                   type="submit"
                   appearance="primary"
                   disabled={!!nameIssue}
                 >
-                  {manage.action}
+                  {manageLabel}
                 </Button>
               </div>
             </form>

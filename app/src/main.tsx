@@ -1,3 +1,4 @@
+import { t, setLanguage, localizeError } from "./i18n";
 import {
   lazy,
   Suspense,
@@ -84,10 +85,25 @@ const pages = [
   ["Einstellungen", Settings20Regular, Settings20Filled],
 ] as const;
 const appearance = window.matchMedia("(prefers-color-scheme: dark)");
+const initialPrefs = getPrefs();
+setLanguage(initialPrefs.language);
+
+const pageTitles: Record<Page, string> = {
+  Sammlung: "Collection",
+  Fotos: "Photos",
+  Fundstellenkarte: "Locality map",
+  Etiketten: "Labels",
+  Papierkorb: "Trash",
+  Einstellungen: "Settings",
+};
+function pageTitle(name: Page) {
+  return t(name, pageTitles[name]);
+}
+
 function App() {
   const [order, keepOrder] = useState<Order>();
   const [collapsed, toggle] = useState(false);
-  const [prefs, setPrefs] = useState(getPrefs);
+  const [prefs, setPrefs] = useState(initialPrefs);
   const [systemDark, setSystem] = useState(appearance.matches);
   const dark =
     prefs.theme === "dark" || (prefs.theme === "system" && systemDark);
@@ -178,7 +194,7 @@ function App() {
       invoke("install_update")
         .then(
           () => offer(null),
-          (e) => notify(String(e), true),
+          (e) => notify(localizeError(String(e)), true),
         )
         .finally(() => setUpdating(false));
     });
@@ -200,6 +216,10 @@ function App() {
     message(undefined);
   }
   function changePrefs(next: Prefs) {
+    if (next.language !== prefs.language) {
+      setLanguage(next.language);
+      message(undefined);
+    }
     setPrefs(next);
     setHistory((h) => filterHistory(h, next));
     if (!next.labelsEnabled) keepOrder(undefined);
@@ -269,16 +289,24 @@ function App() {
   }
   async function moveToTrash() {
     if (!id) return;
-    working("Stufe wird in den Papierkorb verschoben …");
+    working(
+      t(
+        "Stufe wird in den Papierkorb verschoben …",
+        "Moving specimen to trash…",
+      ),
+    );
     try {
       await request("moveToTrash", { id });
       display(afterDelete(history, id));
       refresh();
       notify(
-        "Stufe in den Papierkorb verschoben. Dort kannst du sie drei Monate lang wiederherstellen.",
+        t(
+          "Stufe in den Papierkorb verschoben. Dort kannst du sie drei Monate lang wiederherstellen.",
+          "Specimen moved to trash. You can restore it within three months.",
+        ),
       );
     } catch (e) {
-      notify(String(e), true);
+      notify(localizeError(String(e)), true);
     } finally {
       working("");
     }
@@ -299,17 +327,22 @@ function App() {
     );
   }
   async function indexPhotos() {
-    working("Fotos werden zugeordnet …");
+    working(t("Fotos werden zugeordnet …", "Matching photos…"));
     try {
       const n = await request<Record<string, number>>("indexPhotos");
       refresh();
       notify(
-        `${number(n.link + n.code + n.words)} Fotos zugeordnet: ${number(n.link)} über den alten Fotoverweis, ${number(n.code)} über die Nummer, ${number(n.words)} über den Wortvergleich. ` +
-          `${number(n.added)} Verknüpfungen neu, ${number(n.removed)} entfernt, ${number(n.kept)} Fotos waren schon verknüpft. ` +
-          `${number(n.ambiguous + n.unknown)} Fotos ohne Zuordnung, ${number(n.skipped)} Dateien in anderem Format übersprungen.`,
+        t(
+          `${number(n.link + n.code + n.words)} Fotos zugeordnet: ${number(n.link)} über den alten Fotoverweis, ${number(n.code)} über die Nummer, ${number(n.words)} über den Wortvergleich. ` +
+            `${number(n.added)} Verknüpfungen neu, ${number(n.removed)} entfernt, ${number(n.kept)} Fotos waren schon verknüpft. ` +
+            `${number(n.ambiguous + n.unknown)} Fotos ohne Zuordnung, ${number(n.skipped)} Dateien in anderem Format übersprungen.`,
+          `Photos matched: ${number(n.link + n.code + n.words)}. By original reference: ${number(n.link)}, by number: ${number(n.code)}, by name: ${number(n.words)}. ` +
+            `Links added: ${number(n.added)}, removed: ${number(n.removed)}, unchanged: ${number(n.kept)}. ` +
+            `Unmatched photos: ${number(n.ambiguous + n.unknown)}. Unsupported files skipped: ${number(n.skipped)}.`,
+        ),
       );
     } catch (e) {
-      notify(String(e), true);
+      notify(localizeError(String(e)), true);
     } finally {
       working("");
     }
@@ -420,15 +453,23 @@ function App() {
       return (
         <div className="empty" role="alert">
           {error}
-          <Button onClick={refresh}>Erneut versuchen</Button>
+          <Button onClick={refresh}>
+            {t("Erneut versuchen", "Try again")}
+          </Button>
         </div>
       );
     if (busy || !m || (id && !d))
-      return <Spinner label={busy || "Sammlung wird geladen …"} />;
+      return (
+        <Spinner
+          label={busy || t("Sammlung wird geladen …", "Loading collection…")}
+        />
+      );
     if (setup)
       return (
         <Onboarding
           firstRun={m.onboarding}
+          language={prefs.language}
+          changeLanguage={(language) => changePrefs({ ...prefs, language })}
           savedFolder={m.folder}
           finish={(summary, warning) => {
             setManualImport(false);
@@ -474,7 +515,7 @@ function App() {
               );
             }
             refresh();
-            notify("Stufe gespeichert.");
+            notify(t("Stufe gespeichert.", "Specimen saved."));
           }}
         />
       );
@@ -484,7 +525,7 @@ function App() {
           key={d.id}
           data={d}
           search={filter}
-          parent={page}
+          parent={pageTitle(page)}
           place={place}
           prefs={prefs}
           setFactFields={(factFields) =>
@@ -508,7 +549,13 @@ function App() {
       );
     if (page === "Etiketten")
       return (
-        <Suspense fallback={<Spinner label="Etiketten werden geladen …" />}>
+        <Suspense
+          fallback={
+            <Spinner
+              label={t("Etiketten werden geladen …", "Loading labels…")}
+            />
+          }
+        >
           <LabelStudio
             job={history.current.job}
             order={order}
@@ -553,7 +600,11 @@ function App() {
       );
     if (page === "Fundstellenkarte")
       return (
-        <Suspense fallback={<Spinner label="Karte wird geladen …" />}>
+        <Suspense
+          fallback={
+            <Spinner label={t("Karte wird geladen …", "Loading map…")} />
+          }
+        >
           <MapPage
             meta={m}
             atlas={prefs.atlas}
@@ -621,10 +672,10 @@ function App() {
     >
       <TitleBar notify={notify} />
       {!standalone && (
-        <nav aria-label="Hauptnavigation">
+        <nav aria-label={t("Hauptnavigation", "Main navigation")}>
           <button
             className="plain hamburger"
-            aria-label="Navigation umschalten"
+            aria-label={t("Navigation umschalten", "Toggle navigation")}
             onClick={() => toggle(!collapsed)}
           >
             <Navigation20Regular />
@@ -635,14 +686,14 @@ function App() {
               <button
                 key={name}
                 data-tutorial={name}
-                title={name}
-                aria-label={name}
+                title={pageTitle(name)}
+                aria-label={pageTitle(name)}
                 aria-current={page === name ? "page" : undefined}
                 className="plain nav"
                 onClick={() => navigate(name)}
               >
                 {page === name ? <Filled /> : <Regular />}
-                <span>{name}</span>
+                <span>{pageTitle(name)}</span>
               </button>
             ))}
         </nav>
@@ -651,22 +702,26 @@ function App() {
         {!standalone && update && (
           <MessageBar intent="info">
             <MessageBarBody>
-              Version {update} ist verfügbar. Beim Aktualisieren startet die App
-              neu.
+              {t(
+                `Version ${update} ist verfügbar. Beim Aktualisieren startet die App neu.`,
+                `Version ${update} is available. The app will restart to install it.`,
+              )}
             </MessageBarBody>
             <MessageBarActions
               containerAction={
                 <Button
                   appearance="transparent"
                   icon={<Dismiss16Regular />}
-                  aria-label="Später aktualisieren"
+                  aria-label={t("Später aktualisieren", "Update later")}
                   disabled={updating}
                   onClick={() => offer(null)}
                 />
               }
             >
               <Button disabled={updating} onClick={installUpdate}>
-                {updating ? "Lädt …" : "Jetzt aktualisieren"}
+                {updating
+                  ? t("Lädt …", "Downloading…")
+                  : t("Jetzt aktualisieren", "Update now")}
               </Button>
             </MessageBarActions>
           </MessageBar>
@@ -679,7 +734,7 @@ function App() {
                 <Button
                   appearance="transparent"
                   icon={<Dismiss16Regular />}
-                  aria-label="Hinweis schließen"
+                  aria-label={t("Hinweis schließen", "Dismiss notification")}
                   onClick={() => message(undefined)}
                 />
               }
@@ -692,15 +747,21 @@ function App() {
         <Confirm
           title={
             page === "Fundstellenkarte"
-              ? "Auswahl verwerfen?"
-              : "Änderungen verwerfen?"
+              ? t("Auswahl verwerfen?", "Discard selection?")
+              : t("Änderungen verwerfen?", "Discard changes?")
           }
           text={
             page === "Fundstellenkarte"
-              ? "Die ausgewählten Positionen wurden noch nicht gespeichert."
-              : "Deine Eingaben wurden noch nicht gespeichert."
+              ? t(
+                  "Die ausgewählten Positionen wurden noch nicht gespeichert.",
+                  "The selected positions have not been saved.",
+                )
+              : t(
+                  "Deine Eingaben wurden noch nicht gespeichert.",
+                  "Your changes have not been saved.",
+                )
           }
-          action="Verwerfen"
+          action={t("Verwerfen", "Discard")}
           cancel={() => setPending(undefined)}
           accept={() => {
             mark(false);

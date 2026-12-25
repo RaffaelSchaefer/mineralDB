@@ -1,19 +1,24 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod labels;
 
-use crystal_journey::{files, Request, Store};
+use crystal_journey::{files, Language, Request, Store};
 use std::sync::{Arc, Mutex};
 use tauri::{Manager, State};
 use tauri_plugin_updater::UpdaterExt;
 type Database = Arc<Mutex<Store>>;
 
 #[tauri::command]
-async fn request(state: State<'_, Database>, req: Request) -> Result<serde_json::Value, String> {
+async fn request(
+    state: State<'_, Database>,
+    req: Request,
+    language: Option<String>,
+) -> Result<serde_json::Value, String> {
     let db = state.inner().clone();
+    let lang = Language::from_code(language.as_deref());
     tauri::async_runtime::spawn_blocking(move || {
         db.lock()
             .map_err(|_| "Datenbank nicht verfügbar.")?
-            .execute(req)
+            .execute_in(req, lang)
             .map_err(|e| format!("{e:#}"))
     })
     .await

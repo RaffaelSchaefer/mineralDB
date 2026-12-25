@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@fluentui/react-components";
 import { ArrowRight16Regular, Checkmark16Regular } from "@fluentui/react-icons";
@@ -88,7 +89,7 @@ export default function Tutorial({
           <div className="tutorial-heading">
             <h2 id="tutorial-title">{step.title}</h2>
             <span id="tutorial-progress">
-              Tutorial · {index + 1} von {tour.length}
+              Tutorial · {index + 1} {t("von", "of")} {tour.length}
             </span>
           </div>
           <p id="tutorial-text">{step.text}</p>
@@ -100,11 +101,13 @@ export default function Tutorial({
               appearance="subtle"
               onClick={close}
             >
-              Überspringen
+              {t("Überspringen", "Skip")}
             </Button>
           )}
           {index > 0 && (
-            <Button onClick={() => setIndex(index - 1)}>Zurück</Button>
+            <Button onClick={() => setIndex(index - 1)}>
+              {t("Zurück", "Back")}
+            </Button>
           )}
           <Button
             ref={next}
@@ -113,7 +116,7 @@ export default function Tutorial({
             iconPosition="after"
             onClick={() => (last ? close() : setIndex(index + 1))}
           >
-            {last ? "Fertig" : "Weiter"}
+            {last ? t("Fertig", "Done") : t("Weiter", "Next")}
           </Button>
         </div>
       </div>

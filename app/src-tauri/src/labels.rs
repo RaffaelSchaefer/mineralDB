@@ -1,5 +1,5 @@
 use anyhow::{ensure, Context, Result};
-use crystal_journey::files;
+use crystal_journey::{files, Language};
 use serde::Deserialize;
 use tauri::{ipc::InvokeBody, AppHandle};
 
@@ -37,16 +37,22 @@ pub async fn label_pdf(
         _ => return Err("Unbekannte Aktion für die Etiketten.".into()),
     };
     let bytes = pdf_bytes(request.body()).map_err(|e| e.to_string())?;
+    let lang = Language::from_code(
+        request
+            .headers()
+            .get("x-language")
+            .and_then(|h| h.to_str().ok()),
+    );
     tauri::async_runtime::spawn_blocking(move || {
         if !save {
             #[cfg(target_os = "macos")]
-            return macos::print(&app, bytes);
+            return macos::print(&app, bytes, lang);
             #[cfg(not(target_os = "macos"))]
-            return viewer::open(&app, &bytes);
+            return viewer::open(&app, &bytes, lang);
         }
         let Some(path) = rfd::FileDialog::new()
-            .add_filter("PDF-Dokument", &["pdf"])
-            .set_file_name("Etiketten.pdf")
+            .add_filter(lang.t("PDF-Dokument", "PDF document"), &["pdf"])
+            .set_file_name(lang.t("Etiketten.pdf", "Labels.pdf"))
             .save_file()
         else {
             return Ok("cancelled");

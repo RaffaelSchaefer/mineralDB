@@ -1,3 +1,4 @@
+import { t } from "../i18n.ts";
 import fontkit from "@pdf-lib/fontkit";
 import {
   concatTransformationMatrix,
@@ -36,9 +37,15 @@ export async function makePdf(
   fontData: Record<Face, Uint8Array>,
   progress: (page: number) => void,
 ): Promise<Uint8Array> {
-  if (!layout.pages) throw new Error("Es gibt keine Etiketten zum Drucken.");
+  if (!layout.pages)
+    throw new Error(
+      t(
+        "Es gibt keine Etiketten zum Drucken.",
+        "There are no labels to print.",
+      ),
+    );
   const doc = await PDFDocument.create();
-  doc.setTitle("Etiketten");
+  doc.setTitle(t("Etiketten", "Labels"));
   doc.registerFontkit(fontkit);
   doc.catalog.getOrCreateViewerPreferences().setPrintScaling(PrintScaling.None);
   const fonts = new Map<Face, PDFFont>();

@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import {
   Subtract16Regular,
   Square12Regular,
@@ -21,21 +22,24 @@ export function TitleBar({ notify }: { notify: Notice }) {
       {document.title}
       <button
         className="plain"
-        aria-label="Minimieren"
+        aria-label={t("Minimieren", "Minimize")}
         onClick={() => getCurrentWindow().minimize().catch(reportError)}
       >
         <Subtract16Regular />
       </button>
       <button
         className="plain"
-        aria-label="Maximieren oder wiederherstellen"
+        aria-label={t(
+          "Maximieren oder wiederherstellen",
+          "Maximize or restore",
+        )}
         onClick={toggleMaximize}
       >
         <Square12Regular />
       </button>
       <button
         className="plain close"
-        aria-label="Schließen"
+        aria-label={t("Schließen", "Close")}
         onClick={() => getCurrentWindow().close().catch(reportError)}
       >
         <Dismiss16Regular />

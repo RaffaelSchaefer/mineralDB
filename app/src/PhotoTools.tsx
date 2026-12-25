@@ -10,6 +10,7 @@ import {
   Star20Filled,
 } from "@fluentui/react-icons";
 import { number, request, type Detail, type Notice } from "./api";
+import { t } from "./i18n.ts";
 import { Photo } from "./shared";
 import "./photos.css";
 
@@ -34,8 +35,11 @@ export function PhotoActions({
       if (field === "hidden")
         notify(
           photo.hidden
-            ? "Foto wieder eingeblendet."
-            : "Foto ausgeblendet. Unter „Einstellungen → Fotos“ kannst du ausgeblendete Fotos anzeigen.",
+            ? t("Foto wieder eingeblendet.", "Photo is visible again.")
+            : t(
+                "Foto ausgeblendet. Unter „Einstellungen → Fotos“ kannst du ausgeblendete Fotos anzeigen.",
+                "Photo hidden. You can show hidden photos in Settings → Photos.",
+              ),
         );
     } catch (e) {
       notify(String(e), true);
@@ -44,9 +48,11 @@ export function PhotoActions({
     }
   }
   const favoriteLabel = photo.favorite
-    ? "Aus Favoriten entfernen"
-    : "Als Favorit markieren";
-  const visibilityLabel = photo.hidden ? "Foto einblenden" : "Foto ausblenden";
+    ? t("Aus Favoriten entfernen", "Remove from favorites")
+    : t("Als Favorit markieren", "Mark as favorite");
+  const visibilityLabel = photo.hidden
+    ? t("Foto einblenden", "Show photo")
+    : t("Foto ausblenden", "Hide photo");
   return (
     <div className="photoActions">
       <Button
@@ -105,7 +111,7 @@ export function PhotoViewer({
   return (
     <dialog
       className="photoViewer"
-      aria-label={"Großansicht – " + title}
+      aria-label={t("Großansicht – ", "Photo viewer – ") + title}
       ref={dialog}
       onCancel={() => close(index)}
       onKeyDown={(e) => {
@@ -122,7 +128,7 @@ export function PhotoViewer({
     >
       <button
         className="plain viewerBackdrop"
-        aria-label="Großansicht schließen"
+        aria-label={t("Großansicht schließen", "Close photo viewer")}
         onClick={() => close(index)}
       >
         <Dismiss24Regular />
@@ -134,7 +140,7 @@ export function PhotoViewer({
         <>
           <button
             className="plain viewerPrev"
-            aria-label="Vorheriges Foto"
+            aria-label={t("Vorheriges Foto", "Previous photo")}
             disabled={index === 0}
             onClick={() => select(index - 1)}
           >
@@ -142,7 +148,7 @@ export function PhotoViewer({
           </button>
           <button
             className="plain viewerNext"
-            aria-label="Nächstes Foto"
+            aria-label={t("Nächstes Foto", "Next photo")}
             disabled={index === photos.length - 1}
             onClick={() => select(index + 1)}
           >
@@ -152,18 +158,21 @@ export function PhotoViewer({
       )}
       <div className="viewerCaption" aria-live="polite">
         {active.favorite && (
-          <Star20Filled className="starred" aria-label="Favorit" />
+          <Star20Filled
+            className="starred"
+            aria-label={t("Favorit", "Favorite")}
+          />
         )}
         <strong>{title}</strong>
-        {active.hidden && <span>Ausgeblendet</span>}
+        {active.hidden && <span>{t("Ausgeblendet", "Hidden")}</span>}
         {photos.length > 1 && (
           <span>
-            {number(index + 1)} von {number(photos.length)}
+            {number(index + 1)} {t("von", "of")} {number(photos.length)}
           </span>
         )}
         {open && (
           <Button size="small" onClick={open}>
-            Stufe öffnen
+            {t("Stufe öffnen", "Open specimen")}
           </Button>
         )}
       </div>

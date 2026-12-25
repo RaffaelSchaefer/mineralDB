@@ -1,4 +1,5 @@
 use anyhow::{Context, Result};
+use crystal_journey::Language;
 use std::io::Write;
 use tauri::{AppHandle, Manager};
 
@@ -9,9 +10,9 @@ struct PrintPdf {
 }
 impl tauri::Resource for PrintPdf {}
 
-fn print_pdf(bytes: &[u8]) -> Result<PrintPdf> {
+fn print_pdf(bytes: &[u8], lang: Language) -> Result<PrintPdf> {
     let mut file = tempfile::Builder::new()
-        .prefix("Etiketten-")
+        .prefix(lang.t("Etiketten-", "Labels-"))
         .suffix(".pdf")
         .tempfile()?;
     file.write_all(bytes)?;
@@ -20,8 +21,8 @@ fn print_pdf(bytes: &[u8]) -> Result<PrintPdf> {
     })
 }
 
-pub(super) fn open(app: &AppHandle, bytes: &[u8]) -> Result<&'static str> {
-    let pdf = print_pdf(bytes).context("Die Druckdatei konnte nicht erstellt werden.")?;
+pub(super) fn open(app: &AppHandle, bytes: &[u8], lang: Language) -> Result<&'static str> {
+    let pdf = print_pdf(bytes, lang).context("Die Druckdatei konnte nicht erstellt werden.")?;
     tauri_plugin_opener::open_path(&pdf.path, None::<&str>)
         .context("Die Etiketten konnten nicht im PDF-Programm geöffnet werden.")?;
     app.resources_table().add(pdf);
@@ -31,8 +32,13 @@ pub(super) fn open(app: &AppHandle, bytes: &[u8]) -> Result<&'static str> {
 #[test]
 fn print_file_lives_until_resource_is_released() -> Result<()> {
     let bytes = b"%PDF-1.7\n%\xff\n%%EOF\r\n";
-    let pdf = print_pdf(bytes)?;
+    let pdf = print_pdf(bytes, Language::En)?;
     let path = pdf.path.to_path_buf();
+    assert!(path
+        .file_name()
+        .unwrap()
+        .to_string_lossy()
+        .starts_with("Labels-"));
     let mut resources = tauri::ResourceTable::default();
     let id = resources.add(pdf);
     assert!(path.extension().is_some_and(|ext| ext == "pdf"));

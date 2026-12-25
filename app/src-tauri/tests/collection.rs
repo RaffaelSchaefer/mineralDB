@@ -1,6 +1,6 @@
 use anyhow::Result;
 use calamine::{open_workbook, Data, Reader, Xlsx};
-use crystal_journey::{catalog::*, files, import, Request, Store};
+use crystal_journey::{catalog::*, files, import, Language, Request, Store};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use tempfile::tempdir;
@@ -249,6 +249,57 @@ fn xlsx_preserves_selection_order_and_literal_text() -> Result<()> {
     assert_eq!(cells[(2, 0)], "A1");
     assert_eq!(cells[(2, 10)], "90071992547409,91");
     assert!(book.worksheet_formula("Mineralien")?.is_empty());
+    Ok(())
+}
+
+#[test]
+fn xlsx_english_labels_leave_collection_and_photo_data_untouched() -> Result<()> {
+    let dir = tempdir()?;
+    let mut db = open(Path::new(":memory:"))?;
+    let mut fields = specimen("0007");
+    fields.kind = "Kauf".into();
+    fields.source = "Nummer mehrfach vergeben".into();
+    let id = save(&mut db, None, fields, false, &[])?;
+    let lang = Language::from_code(Some("en"));
+    let path = dir.path().join("collection.xlsx");
+    files::export_in(&db, &path, &[id], lang)?;
+    let mut book: Xlsx<_> = open_workbook(path)?;
+    let cells = book.worksheet_range("Minerals")?;
+    assert_eq!(cells[(0, 0)], "Number");
+    assert_eq!(cells[(0, 2)], "Locality");
+    assert_eq!(cells[(0, 5)], "Associated minerals");
+    assert_eq!(cells[(0, 12)], "Photo paths");
+    assert_eq!(cells[(1, 0)], "0007");
+    assert_eq!(cells[(1, 2)], "Menzenschwand, Schwarzwald");
+    assert_eq!(cells[(1, 3)], "Deutschland");
+    assert_eq!(cells[(1, 6)], "Kauf");
+    assert_eq!(cells[(1, 7)], "Nummer mehrfach vergeben");
+    assert_eq!(cells[(1, 10)], 3.57);
+
+    let rows = [
+        [
+            "Ohne.jpg".into(),
+            "Keine Stufe mit dieser Nummer".into(),
+            String::new(),
+        ],
+        [
+            "Doppelt.jpg".into(),
+            "Nummer mehrfach vergeben".into(),
+            "Fluorit, Schwarzwald".into(),
+        ],
+    ];
+    let photos = dir.path().join("photos.xlsx");
+    files::unassigned_in(&photos, &rows, lang)?;
+    let mut book: Xlsx<_> = open_workbook(photos)?;
+    let cells = book.worksheet_range("Unassigned photos")?;
+    assert_eq!(cells[(0, 1)], "Reason");
+    assert_eq!(cells[(1, 1)], "No specimen with this number");
+    assert_eq!(cells[(2, 1)], "Duplicate specimen number");
+    assert_eq!(cells[(2, 0)], "Doppelt.jpg");
+    assert_eq!(cells[(2, 2)], "Fluorit, Schwarzwald");
+    for code in [None, Some("de"), Some("fr")] {
+        assert_eq!(Language::from_code(code).t("de", "en"), "de");
+    }
     Ok(())
 }
 

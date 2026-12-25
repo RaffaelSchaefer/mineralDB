@@ -1,3 +1,4 @@
+import { t } from "../i18n.ts";
 import { useEffect, useState } from "react";
 import { Button, Spinner } from "@fluentui/react-components";
 import {
@@ -19,7 +20,13 @@ import {
 import { arrange, drawLabel, type Item, type Design } from "./design";
 import { type Metrics } from "./fonts";
 import { specimen } from "./output";
-import { nameError, unusedName, type Draft, type Saved } from "./templates";
+import {
+  designName,
+  nameError,
+  unusedName,
+  type Draft,
+  type Saved,
+} from "./templates";
 import { Pager, TinyText, sample } from "./UI";
 import type { Guides } from "./alignment";
 
@@ -54,8 +61,8 @@ export default function LabelEditor({
       initial.name ??
       unusedName(
         initial.design.preset === "Leere Fläche"
-          ? "Mein Design"
-          : initial.design.preset + " – Kopie",
+          ? t("Mein Design", "My design")
+          : designName(initial) + t(" – Kopie", " – Copy"),
         templates,
       ),
   );
@@ -79,7 +86,7 @@ export default function LabelEditor({
     "rows",
     ids?.length ? { ids: [ids[row]] } : null,
   );
-  const entry = ids?.length ? data?.[0] && specimen(data[0]) : sample;
+  const entry = ids?.length ? data?.[0] && specimen(data[0]) : sample();
   const valid =
     sheet.width > 0 &&
     sheet.height > 0 &&
@@ -131,22 +138,26 @@ export default function LabelEditor({
           icon={<ArrowLeft20Regular />}
           onClick={back}
         >
-          Zurück
+          {t("Zurück", "Back")}
         </Button>
-        <h1>{initial.name ? "Design bearbeiten" : "Neues Design"}</h1>
+        <h1>
+          {initial.name
+            ? t("Design bearbeiten", "Edit design")
+            : t("Neues Design", "New design")}
+        </h1>
         <div className="labelHistory">
           <Button
             appearance="subtle"
-            title="Rückgängig"
-            aria-label="Rückgängig"
+            title={t("Rückgängig", "Undo")}
+            aria-label={t("Rückgängig", "Undo")}
             icon={<ArrowUndo20Regular />}
             disabled={!past.length}
             onClick={() => travel(true)}
           />
           <Button
             appearance="subtle"
-            title="Wiederholen"
-            aria-label="Wiederholen"
+            title={t("Wiederholen", "Redo")}
+            aria-label={t("Wiederholen", "Redo")}
             icon={<ArrowRedo20Regular />}
             disabled={!future.length}
             onClick={() => travel(false)}
@@ -158,7 +169,7 @@ export default function LabelEditor({
           disabled={!canSave}
           onClick={() => save({ ...current, name: name.trim() })}
         >
-          Design speichern
+          {t("Design speichern", "Save design")}
         </Button>
       </div>
       {notice && (
@@ -170,7 +181,7 @@ export default function LabelEditor({
         <aside className="labelPanel scroll">
           <div className="labelGroup labelBoxes">
             <label>
-              Designname
+              {t("Designname", "Design name")}
               <input
                 className="labelText"
                 value={name}
@@ -182,7 +193,7 @@ export default function LabelEditor({
             </label>
             {error && <small role="alert">{error}</small>}
             <BoxSize
-              label="Vorschauformat"
+              label={t("Vorschauformat", "Preview size")}
               sheet={sheet}
               resize={(w, h) => {
                 setCustom(false);
@@ -193,13 +204,13 @@ export default function LabelEditor({
             {custom && (
               <div className="labelPair">
                 <Numeric
-                  label="Breite"
+                  label={t("Breite", "Width")}
                   sheet
                   value={sheet.width}
                   change={(w) => resize(w, sheet.height)}
                 />
                 <Numeric
-                  label="Höhe"
+                  label={t("Höhe", "Height")}
                   sheet
                   value={sheet.height}
                   change={(h) => resize(sheet.width, h)}
@@ -207,7 +218,12 @@ export default function LabelEditor({
               </div>
             )}
             {ids && ids.length > 1 && (
-              <Pager page={row} count={ids.length} label="Stufe" go={setRow} />
+              <Pager
+                page={row}
+                count={ids.length}
+                label={t("Stufe", "Specimen")}
+                go={setRow}
+              />
             )}
             {label && <TinyText labels={[label]} />}
           </div>
@@ -225,11 +241,18 @@ export default function LabelEditor({
           />
           {!valid ? (
             <div className="empty" role="alert">
-              Gib gültige Maße zwischen 0 und 5.080 mm ein.
+              {t(
+                "Gib gültige Maße zwischen 0 und 5.080 mm ein.",
+                "Enter dimensions greater than 0 and no larger than 5,080 mm.",
+              )}
             </div>
           ) : loadError || (data && !entry) ? (
             <div role="alert" className="empty">
-              {loadError || "Die Stufe wurde entfernt."}
+              {loadError ||
+                t(
+                  "Die Stufe wurde entfernt.",
+                  "The specimen has been removed.",
+                )}
             </div>
           ) : label && entry ? (
             <Canvas
@@ -244,7 +267,9 @@ export default function LabelEditor({
               move={(i, b) => update(i, { box: b })}
             />
           ) : (
-            <Spinner label="Vorschau wird geladen …" />
+            <Spinner
+              label={t("Vorschau wird geladen …", "Loading preview …")}
+            />
           )}
           {/* Beim ersten Ziehen darf sich das Etikett nicht unter dem Zeiger verschieben. */}
           {!box && <div className="labelPositionSpace" />}

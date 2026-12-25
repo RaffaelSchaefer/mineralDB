@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { Button, Checkbox } from "@fluentui/react-components";
 import { Dismiss20Regular, Options20Regular } from "@fluentui/react-icons";
@@ -5,7 +6,7 @@ import {
   allFields,
   defaultFields,
   fieldGroups,
-  fieldLabels,
+  fieldLabel,
   type FactField,
 } from "./factFields";
 import "./factFields.css";
@@ -33,17 +34,26 @@ function Picker({ fields, save, close }: Props & { close: () => void }) {
       onCancel={close}
     >
       <div className="factPickerHeading">
-        <h2 id="fact-title">Kenndaten auswählen</h2>
+        <h2 id="fact-title">
+          {t("Kenndaten auswählen", "Choose mineral properties")}
+        </h2>
         <Button
           appearance="subtle"
           icon={<Dismiss20Regular />}
-          aria-label="Schließen"
+          aria-label={t("Schließen", "Close")}
           onClick={close}
         />
       </div>
       <p id="fact-description">
-        Diese Auswahl gilt für <strong>alle Stufen auf diesem Gerät</strong>.
-        Pro Mineral erscheinen nur die verfügbaren Werte.
+        {t("Diese Auswahl gilt für", "This selection applies to")}{" "}
+        <strong>
+          {t("alle Stufen auf diesem Gerät", "all specimens on this device")}
+        </strong>
+        .{" "}
+        {t(
+          "Pro Mineral erscheinen nur die verfügbaren Werte.",
+          "Only available properties appear for each mineral.",
+        )}
       </p>
       <div className="factPickerActions">
         <Button
@@ -51,27 +61,27 @@ function Picker({ fields, save, close }: Props & { close: () => void }) {
           appearance="subtle"
           onClick={() => setValues(allFields)}
         >
-          Alle auswählen
+          {t("Alle auswählen", "Select all")}
         </Button>
         <Button size="small" appearance="subtle" onClick={() => setValues([])}>
-          Alle abwählen
+          {t("Alle abwählen", "Clear all")}
         </Button>
         <Button
           size="small"
           appearance="subtle"
           onClick={() => setValues(defaultFields)}
         >
-          Standard
+          {t("Standard", "Defaults")}
         </Button>
       </div>
       <div className="factPickerGroups scroll">
         {fieldGroups.map(([name, group]) => (
-          <fieldset key={name}>
-            <legend>{name}</legend>
+          <fieldset key={name[0]}>
+            <legend>{t(name[0], name[1])}</legend>
             {group.map((field) => (
               <Checkbox
                 key={field}
-                label={fieldLabels[field]}
+                label={fieldLabel(field)}
                 checked={values.includes(field)}
                 onChange={(_, data) =>
                   setValues((prev) =>
@@ -87,9 +97,10 @@ function Picker({ fields, save, close }: Props & { close: () => void }) {
       </div>
       <div className="tools">
         <span aria-live="polite">
-          {values.length} von {allFields.length} ausgewählt
+          {values.length} {t("von", "of")} {allFields.length}{" "}
+          {t("ausgewählt", "selected")}
         </span>
-        <Button onClick={close}>Abbrechen</Button>
+        <Button onClick={close}>{t("Abbrechen", "Cancel")}</Button>
         <Button
           appearance="primary"
           onClick={() => {
@@ -97,7 +108,7 @@ function Picker({ fields, save, close }: Props & { close: () => void }) {
             close();
           }}
         >
-          Übernehmen
+          {t("Übernehmen", "Apply")}
         </Button>
       </div>
     </dialog>
@@ -112,11 +123,19 @@ export default function FactFieldPicker(props: Props) {
         size={props.compact ? "small" : "medium"}
         appearance={props.compact ? "subtle" : "secondary"}
         icon={<Options20Regular />}
-        aria-label="Kenndaten für alle Stufen auswählen"
-        title="Sichtbare Felder für alle Stufen auswählen"
+        aria-label={t(
+          "Kenndaten für alle Stufen auswählen",
+          "Choose mineral properties for all specimens",
+        )}
+        title={t(
+          "Sichtbare Felder für alle Stufen auswählen",
+          "Choose visible fields for all specimens",
+        )}
         onClick={() => setOpen(true)}
       >
-        {props.compact ? "Felder" : "Felder wählen"}
+        {props.compact
+          ? t("Felder", "Fields")
+          : t("Felder wählen", "Choose fields")}
       </Button>
       {open && <Picker {...props} close={() => setOpen(false)} />}
     </>

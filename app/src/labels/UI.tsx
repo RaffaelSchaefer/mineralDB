@@ -1,3 +1,4 @@
+import { locale, t } from "../i18n.ts";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Button } from "@fluentui/react-components";
 import {
@@ -8,16 +9,19 @@ import { number } from "../api";
 import type { Specimen, Mark } from "./design";
 import { pt } from "./design";
 
-export const sample: Specimen = {
+export const sample = (): Specimen => ({
   code: "M-2043",
-  mineral: "Fluorit",
-  companions: "Baryt",
-  place: "Grube Clara, Oberwolfach, Schwarzwald",
-  country: "Deutschland",
-  form: "Würfel",
+  mineral: t("Fluorit", "Fluorite"),
+  companions: t("Baryt", "Barite"),
+  place: t(
+    "Grube Clara, Oberwolfach, Schwarzwald",
+    "Clara Mine, Oberwolfach, Black Forest",
+  ),
+  country: t("Deutschland", "Germany"),
+  form: t("Würfel", "Cube"),
   year: "2018",
   formula: "CaF₂",
-};
+});
 
 export function TinyText({ labels }: { labels: { marks: Mark[] }[] }) {
   const size = labels.reduce(
@@ -31,10 +35,13 @@ export function TinyText({ labels }: { labels: { marks: Mark[] }[] }) {
   return size < 4 ? (
     <output
       className="labelTiny"
-      title="Vergrößere das Feld oder das Etikett, wenn der Text beim Probedruck schwer zu lesen ist."
+      title={t(
+        "Vergrößere das Feld oder das Etikett, wenn der Text beim Probedruck schwer zu lesen ist.",
+        "Enlarge the field or the label if the text is difficult to read on a test print.",
+      )}
     >
-      Kleine Schrift ·{" "}
-      {size.toLocaleString("de-DE", { maximumFractionDigits: 1 })} pt
+      {t("Kleine Schrift", "Small text")} ·{" "}
+      {size.toLocaleString(locale(), { maximumFractionDigits: 1 })} pt
     </output>
   ) : null;
 }
@@ -89,18 +96,18 @@ export function Pager({
         appearance="subtle"
         icon={<ChevronLeft20Regular />}
         disabled={page <= 0}
-        aria-label="Zurückblättern"
+        aria-label={t("Zurückblättern", "Previous page")}
         onClick={() => go(page - 1)}
       />
       <span>
-        {label} {number(page + 1)} von {number(count)}
+        {label} {number(page + 1)} {t("von", "of")} {number(count)}
       </span>
       <Button
         size="small"
         appearance="subtle"
         icon={<ChevronRight20Regular />}
         disabled={page >= count - 1}
-        aria-label="Weiterblättern"
+        aria-label={t("Weiterblättern", "Next page")}
         onClick={() => go(page + 1)}
       />
     </div>

@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import type { ReactNode } from "react";
 import { resultMatches, type ResultField } from "./matches";
 import type { conditions } from "./search";
@@ -14,7 +15,7 @@ export type Highlights = ReturnType<typeof createHighlights>;
 
 export function highlight(value: string, ranges: [number, number][]) {
   if (!ranges.length) return value;
-  if (!value) return <mark>Ohne Angabe</mark>;
+  if (!value) return <mark>{t("Ohne Angabe", "Not specified")}</mark>;
   const parts: ReactNode[] = [];
   let end = 0;
   for (const [from, to] of ranges) {

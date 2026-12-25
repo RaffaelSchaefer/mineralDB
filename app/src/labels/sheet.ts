@@ -1,3 +1,4 @@
+import { t, locale } from "../i18n.ts";
 export const paperFormats = {
   A3: [297, 420],
   A4: [210, 297],
@@ -85,47 +86,78 @@ export function fit(space: number, size: number, gap: number) {
   return rest < 0 ? 0 : 1 + Math.floor(rest / (size + gap));
 }
 
+// Die Vorschau behält berechnete Pläne beim Sprachwechsel im Speicher.
+export function sheetIssue(de: string, en: string) {
+  return {
+    get error(): string {
+      return t(de, en);
+    },
+  };
+}
+
 export function layoutSheet(
   sheet: Sheet,
   count: number,
 ): SheetLayout | { error: string } {
   if (sheet.format !== "custom" && !Object.hasOwn(paperFormats, sheet.format))
-    return { error: "Wähle ein Papierformat." };
+    return sheetIssue("Wähle ein Papierformat.", "Choose a paper size.");
   const { width, height } = paperSize(sheet);
   if (![width, height].every((n) => Number.isFinite(n) && n > 0 && n <= 5080))
-    return {
-      error: "Die Blattmaße müssen größer als 0 und höchstens 5.080 mm sein.",
-    };
+    return sheetIssue(
+      "Die Blattmaße müssen größer als 0 und höchstens 5.080 mm sein.",
+      "Sheet dimensions must be greater than 0 and at most 5,080 mm.",
+    );
   if (![sheet.width, sheet.height].every((n) => Number.isFinite(n) && n > 0))
-    return { error: "Die Etikettenmaße müssen größer als 0 sein." };
+    return sheetIssue(
+      "Die Etikettenmaße müssen größer als 0 sein.",
+      "Label dimensions must be greater than 0.",
+    );
   const { left, right, top, bottom, gapX, gapY, start, copies } = sheet;
   if (
     ![left, right, top, bottom, gapX, gapY].every(
       (n) => Number.isFinite(n) && n >= 0,
     )
   )
-    return { error: "Ränder und Abstände müssen mindestens 0 mm betragen." };
+    return sheetIssue(
+      "Ränder und Abstände müssen mindestens 0 mm betragen.",
+      "Margins and spacing must be at least 0 mm.",
+    );
   const columns = fit(width - left - right, sheet.width, gapX);
   const rows = fit(height - top - bottom, sheet.height, gapY);
   if (!columns || !rows)
-    return {
-      error:
-        "Kein Etikett passt auf das Blatt. Verkleinere die Etiketten oder die Ränder.",
-    };
+    return sheetIssue(
+      "Kein Etikett passt auf das Blatt. Verkleinere die Etiketten oder die Ränder.",
+      "No labels fit on the sheet. Reduce the label size or margins.",
+    );
   const capacity = columns * rows;
   if (capacity > 10_000)
-    return {
-      error: "Vergrößere die Etiketten auf höchstens 10.000 Plätze pro Blatt.",
-    };
+    return sheetIssue(
+      "Vergrößere die Etiketten auf höchstens 10.000 Plätze pro Blatt.",
+      "Increase the label size so no more than 10,000 labels fit on a sheet.",
+    );
   if (!Number.isInteger(start) || start < 1 || start > capacity)
-    return { error: `Wähle eine Startposition zwischen 1 und ${capacity}.` };
+    return {
+      get error() {
+        const limit = capacity.toLocaleString(locale());
+        return t(
+          `Wähle eine Startposition zwischen 1 und ${limit}.`,
+          `Choose a starting position between 1 and ${limit}.`,
+        );
+      },
+    };
   if (!Number.isSafeInteger(copies) || copies < 1)
-    return { error: "Gib eine ganze Zahl ab 1 für die Kopien an." };
+    return sheetIssue(
+      "Gib eine ganze Zahl ab 1 für die Kopien an.",
+      "Enter a whole number of copies, at least 1.",
+    );
 
   const skip = start - 1;
   const total = skip + count * copies;
   if (!Number.isSafeInteger(count) || count < 0 || !Number.isSafeInteger(total))
-    return { error: "Die Anzahl der Etiketten ist ungültig." };
+    return sheetIssue(
+      "Die Anzahl der Etiketten ist ungültig.",
+      "The number of labels is invalid.",
+    );
   const pages = count ? Math.ceil(total / capacity) : 0;
   const stepX = sheet.width + gapX;
   const stepY = sheet.height + gapY;

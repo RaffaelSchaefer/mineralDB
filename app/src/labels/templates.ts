@@ -1,8 +1,11 @@
+import { t } from "../i18n.ts";
 import {
   createDesign,
   fields,
   fonts,
   presets,
+  presetName,
+  isPresetName,
   type Template,
 } from "./design.ts";
 import { orderSheet } from "./order.ts";
@@ -44,10 +47,14 @@ export function savedTemplates(): Saved[] {
     const draft: Draft = JSON.parse(localStorage.getItem(recent) ?? "null");
     if (draft && valid(draft)) {
       const original =
-        list.find((t) => t.name === draft.name)?.design ??
-        createDesign(draft.design.preset);
+        list.find((entry) => entry.name === draft.name)?.design ??
+        // Der frühere Dialog verwendete immer die deutsche Standardfußzeile.
+        createDesign(draft.design.preset, "Mineraliensammlung");
       if (JSON.stringify(draft.design) !== JSON.stringify(original))
-        list.unshift({ ...draft, name: unusedName("Letzter Entwurf", list) });
+        list.unshift({
+          ...draft,
+          name: unusedName(t("Letzter Entwurf", "Last draft"), list),
+        });
     }
   } catch {
     // Gespeicherte Designs bleiben auch bei einem beschädigten Entwurf erhalten.
@@ -60,14 +67,19 @@ export function storeTemplates(list: Saved[]) {
   localStorage.removeItem(recent);
 }
 
-export function builtin(preset: Draft["design"]["preset"]): Draft {
+export function builtin(
+  preset: Draft["design"]["preset"],
+  caption?: string,
+): Draft {
   return {
-    design: createDesign(preset),
+    design: createDesign(preset, caption),
     sheet: { ...orderSheet },
     marks: true,
   };
 }
 
+export const designName = (draft: Draft) =>
+  draft.name ?? presetName(draft.design.preset);
 export const designKey = (draft: Draft) =>
   draft.name ? "saved:" + draft.name : draft.design.preset;
 const standard = "labels.default.v1";
@@ -83,15 +95,18 @@ export function setDefaultKey(value: string) {
 }
 
 export function nameError(name: string, templates: Saved[], original?: string) {
-  const key = name.trim().toLocaleLowerCase("de");
-  if (!key) return "Gib einen Namen ein.";
+  const key = name.trim().toLowerCase();
+  if (!key) return t("Gib einen Namen ein.", "Enter a name.");
   if (
-    presets.some((p) => p.toLocaleLowerCase("de") === key) ||
+    (key !== original?.toLowerCase() && isPresetName(key)) ||
     templates.some(
-      (t) => t.name !== original && t.name.toLocaleLowerCase("de") === key,
+      (entry) => entry.name !== original && entry.name.toLowerCase() === key,
     )
   )
-    return "Dieser Name ist bereits vergeben.";
+    return t(
+      "Dieser Name ist bereits vergeben.",
+      "This name is already in use.",
+    );
   return "";
 }
 

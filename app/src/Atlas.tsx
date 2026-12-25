@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Button, Field, Input, Link } from "@fluentui/react-components";
 import {
@@ -16,14 +17,17 @@ type LinkProps = {
 
 export function AtlasLink({ url, subject, notify }: LinkProps) {
   const label = subject
-    ? `${subject} im Mineralienatlas öffnen`
-    : "Mineralienatlas öffnen";
+    ? t(
+        `${subject} im Mineralienatlas öffnen`,
+        `Open ${subject} in Mineralienatlas`,
+      )
+    : t("Mineralienatlas öffnen", "Open Mineralienatlas");
   return (
     <Link
       type="button"
       className="atlasLink"
       aria-label={label}
-      title={`${label} (Standardbrowser)\n${url}`}
+      title={`${label} (${t("Standardbrowser", "default browser")})\n${url}`}
       onClick={() =>
         request("openAtlas", { url }).catch((e) => notify(String(e), true))
       }
@@ -49,10 +53,18 @@ function PlaceLink({ place, notify }: PlaceProps) {
   if (error) return <small role="alert">{error}</small>;
   if (data === undefined) return null;
   const url = saved === undefined ? data : saved;
-  const label = url ? "Atlas-Link bearbeiten" : "Atlas-Link hinzufügen";
+  const label = url
+    ? t("Atlas-Link bearbeiten", "Edit atlas link")
+    : t("Atlas-Link hinzufügen", "Add atlas link");
   return (
     <div className="placeAtlas">
-      {url && <AtlasLink url={url} subject="Fundort" notify={notify} />}
+      {url && (
+        <AtlasLink
+          url={url}
+          subject={t("Fundort", "locality")}
+          notify={notify}
+        />
+      )}
       <Button
         size="small"
         appearance="subtle"
@@ -148,29 +160,42 @@ function AtlasDialog({
       >
         <h2 id="atlas-title">
           {removing
-            ? "Atlas-Link entfernen?"
+            ? t("Atlas-Link entfernen?", "Remove atlas link?")
             : initial
-              ? "Atlas-Link bearbeiten"
-              : "Fundort mit dem Mineralienatlas verknüpfen"}
+              ? t("Atlas-Link bearbeiten", "Edit atlas link")
+              : t(
+                  "Fundort mit dem Mineralienatlas verknüpfen",
+                  "Link locality to Mineralienatlas",
+                )}
         </h2>
         <p id="atlas-place">
           <strong>{place.name}</strong>
           {place.count > 1 && (
             <span>
-              Die Änderung gilt für alle {number(place.count)} Stufen dieses
-              Fundorts.
+              {t(
+                `Die Änderung gilt für alle ${number(place.count)} Stufen dieses Fundorts.`,
+                `This change applies to all ${number(place.count)} specimens from this locality.`,
+              )}
             </span>
           )}
         </p>
         {removing ? (
-          <p>Der Fundort und seine Koordinaten bleiben erhalten.</p>
+          <p>
+            {t(
+              "Der Fundort und seine Koordinaten bleiben erhalten.",
+              "The locality and its coordinates will be kept.",
+            )}
+          </p>
         ) : (
           <Field
-            label="Link zum Mineralienatlas"
+            label={t("Link zum Mineralienatlas", "Mineralienatlas link")}
             hint={
               error
                 ? undefined
-                : "Füge die HTTPS-Adresse der Fundortseite oder ihren Kurzlink ein."
+                : t(
+                    "Füge die HTTPS-Adresse der Fundortseite oder ihren Kurzlink ein.",
+                    "Paste the HTTPS address of the locality page or its short link.",
+                  )
             }
             validationMessage={error || undefined}
           >
@@ -209,7 +234,7 @@ function AtlasDialog({
                 setRemoving(true);
               }}
             >
-              Link entfernen
+              {t("Link entfernen", "Remove link")}
             </Button>
           )}
           <Button
@@ -218,10 +243,12 @@ function AtlasDialog({
             disabled={busy}
             onClick={cancel}
           >
-            Abbrechen
+            {t("Abbrechen", "Cancel")}
           </Button>
           <Button type="submit" appearance="primary" disabled={disabled}>
-            {removing ? "Link entfernen" : "Speichern"}
+            {removing
+              ? t("Link entfernen", "Remove link")
+              : t("Speichern", "Save")}
           </Button>
         </div>
       </form>

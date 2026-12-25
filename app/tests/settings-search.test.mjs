@@ -13,7 +13,14 @@ function ids(query, tab = "Allgemein", context = collection) {
 }
 
 test("blank searches show only the selected settings tab", () => {
-  const general = new Set(["theme", "size", "convert", "tutorial", "licenses"]);
+  const general = new Set([
+    "language",
+    "theme",
+    "size",
+    "convert",
+    "tutorial",
+    "licenses",
+  ]);
   for (const query of ["", "  \t "]) {
     assert.deepEqual(new Set(ids(query)), general);
     const features = ids(query, "Funktionen");

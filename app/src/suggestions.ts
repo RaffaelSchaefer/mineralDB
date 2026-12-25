@@ -1,3 +1,4 @@
+import { locale } from "./i18n.ts";
 import type { Fields } from "./api";
 
 export type SuggestionField = "mineral" | "place" | "companions" | "source";
@@ -23,12 +24,11 @@ export function contextFor(
   };
 }
 
-const alphabet = new Intl.Collator("de", { numeric: true });
-
 export function rankSuggestions(
   rows: Suggestion[],
   known?: ReadonlyMap<string, number>,
 ) {
+  const alphabet = new Intl.Collator(locale(), { numeric: true });
   const candidates = [...rows];
   if (known) {
     const matches = new Set(rows.map(([name]) => name));
