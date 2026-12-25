@@ -3,7 +3,7 @@
 //! schlägt er vor, siehe `proposals`.
 //! Texte für den Assistenten sind englisch, er antwortet in der Sprache des Gesprächs.
 use crate::{
-    catalog, files,
+    catalog, files, label_data,
     proposals::{self, Proposal},
     DATABASE,
 };
@@ -157,6 +157,17 @@ struct Values {
     /// Names per call, 200 at most.
     #[serde(default = "page")]
     limit: usize,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct Page {
+    /// Specimens per call, 100 at most.
+    #[serde(default = "page")]
+    limit: usize,
+    /// Specimens to skip, for the next page.
+    #[serde(default)]
+    offset: usize,
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -475,7 +486,7 @@ impl Server {
         Ok(json!({"total": total, "values": names}).to_string())
     }
 
-    /// Everything the user shares about one specimen, including saved coordinates and photos.
+    /// Everything the user shares about one specimen, including saved coordinates, photos and the box size in millimetres that its label is printed for.
     #[tool(annotations(title = "Get specimen", read_only_hint = true, open_world_hint = false))]
     fn get_specimen(
         &self,
@@ -502,6 +513,16 @@ impl Server {
                 out.insert("mineralienatlas_url".into(), json!(url));
             }
         }
+        let label = &detail["label"];
+        if !label["size"].is_null() {
+            out.insert("box_size_mm".into(), label["size"].clone());
+        }
+        // Der Vorbesitz nennt wie die Quelle einen Dritten.
+        if let Some(owner) = label["provenance"].as_str().filter(|_| acquisition) {
+            if !owner.is_empty() {
+                out.insert("previous_owner".into(), json!(owner));
+            }
+        }
         let photos: Vec<_> = detail["photos"]
             .as_array()
             .into_iter()
@@ -518,6 +539,31 @@ impl Server {
             out.insert("photos".into(), json!(photos));
         }
         Ok(Value::from(out).to_string())
+    }
+
+    /// The user's label list: specimens waiting to be printed as labels, in the order they were added. `box_size_mm` is the box the label has to fit, without it the default of the print job applies. The list and the box sizes can only be changed by the user in Crystal journey.
+    #[tool(annotations(title = "Label list", read_only_hint = true, open_world_hint = false))]
+    fn label_list(
+        &self,
+        Parameters(Page { limit, offset }): Parameters<Page>,
+    ) -> Result<String, Failure> {
+        let (db, _) = self.open()?;
+        let queue = label_data::queue(&db)?;
+        let queue = queue.as_array().map(Vec::as_slice).unwrap_or_default();
+        let specimens: Vec<_> = queue
+            .iter()
+            .skip(offset)
+            .take(limit.clamp(1, 100))
+            .map(|row| {
+                let mut out =
+                    json!({"id": row["id"], "code": row["code"], "mineral": row["mineral"]});
+                if !row["size"].is_null() {
+                    out["box_size_mm"] = row["size"].clone();
+                }
+                out
+            })
+            .collect();
+        Ok(json!({"total": queue.len(), "offset": offset, "specimens": specimens}).to_string())
     }
 
     /// Show a photo of a specimen as a small preview, 480 pixels at most.

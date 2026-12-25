@@ -197,7 +197,7 @@ fn the_switch_applies_immediately_and_never_creates_a_collection() -> Result<()>
     let mut client = Client::start(home.path())?;
     let tools = client.request("tools/list", json!({}))?;
     let tools = tools["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 6);
+    assert_eq!(tools.len(), 7);
     for tool in tools {
         let name = tool["name"].as_str().unwrap();
         let hints = &tool["annotations"];
@@ -597,11 +597,17 @@ fn results_are_capped() -> Result<()> {
         write(&tx, None, &fields, false, None)?;
     }
     tx.commit()?;
+    db.execute(
+        "INSERT INTO label_queue(specimen_id) SELECT id FROM specimen",
+        [],
+    )?;
     let mut client = Client::start(home.path())?;
     for (limit, expected) in [(json!({}), 25), (json!({"limit": 5000}), 100)] {
-        let found = client.call("search_specimens", limit)?;
-        assert_eq!(found["total"], 253);
-        assert_eq!(found["specimens"].as_array().unwrap().len(), expected);
+        for tool in ["search_specimens", "label_list"] {
+            let found = client.call(tool, limit.clone())?;
+            assert_eq!(found["total"], 253, "{tool}");
+            assert_eq!(found["specimens"].as_array().unwrap().len(), expected);
+        }
     }
     let names = client.call("list_values", json!({"field": "mineral", "limit": 5000}))?;
     assert_eq!(names["total"], 252);
@@ -646,6 +652,53 @@ fn acquisition_and_value_need_their_own_switch() -> Result<()> {
         assert_eq!(shared[key], value, "{key}");
     }
     assert!(!shared.to_string().contains("geheim"));
+    Ok(())
+}
+
+#[test]
+fn labels_are_readable_and_the_previous_owner_needs_the_acquisition_switch() -> Result<()> {
+    let (home, mut store) = collection()?;
+    let size = json!({"width": 40.5, "height": 30.0});
+    ask(
+        &mut store,
+        json!({"action": "assignLabelSize", "ids": [1, 3], "size": size}),
+    )?;
+    ask(
+        &mut store,
+        json!({"action": "changeLabelQueue", "ids": [3, 1, 2], "remove": false}),
+    )?;
+    open(&folder(home.path()).join("Mineralien.sqlite"))?.execute(
+        "UPDATE specimen_label SET provenance='ex. coll. Muster' WHERE specimen_id=1",
+        [],
+    )?;
+    let mut client = Client::start(home.path())?;
+    assert_eq!(
+        client.call("label_list", json!({}))?,
+        json!({"total": 3, "offset": 0, "specimens": [
+            {"id": 3, "code": "B1", "mineral": "Quarz", "box_size_mm": size},
+            {"id": 1, "code": "A10", "mineral": "Fluorit", "box_size_mm": size},
+            {"id": 2, "code": "A2", "mineral": "Fluorit"},
+        ]})
+    );
+    let page = client.call("label_list", json!({"limit": 1, "offset": 2}))?;
+    assert_eq!(
+        page["specimens"],
+        json!([{"id": 2, "code": "A2", "mineral": "Fluorit"}])
+    );
+    let specimen = client.call("get_specimen", json!({"id": 1}))?;
+    assert_eq!(specimen["box_size_mm"], size);
+    assert!(!specimen.to_string().contains("Muster"), "{specimen}");
+    let plain = client.call("get_specimen", json!({"id": 2}))?;
+    assert!(plain.get("box_size_mm").is_none(), "{plain}");
+
+    allow(&mut store, "read", true)?;
+    let shared = client.call("get_specimen", json!({"id": 1}))?;
+    assert_eq!(shared["previous_owner"], "ex. coll. Muster");
+    let plain = client.call("get_specimen", json!({"id": 3}))?;
+    assert!(plain.get("previous_owner").is_none(), "{plain}");
+
+    ask(&mut store, json!({"action": "moveToTrash", "id": 3}))?;
+    assert_eq!(client.call("label_list", json!({}))?["total"], 2);
     Ok(())
 }
 

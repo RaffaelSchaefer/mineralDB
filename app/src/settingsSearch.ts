@@ -392,8 +392,8 @@ const groups: Section[] = [
         available: ({ mcp }) => mcp,
         title: ["Erwerb und Wert einbeziehen", "Include acquisition and value"],
         hint: [
-          "Gibt auch Erwerbsart, Quelle, Jahr, Preis und Wert frei.",
-          "Also share acquisition type, source, year, price and value.",
+          "Gibt auch Erwerbsart, Quelle, Vorbesitz, Jahr, Preis und Wert frei.",
+          "Also share acquisition type, source, previous owner, year, price and value.",
         ],
         keywords: "MCP Claude KI AI Datenschutz privacy",
       },
