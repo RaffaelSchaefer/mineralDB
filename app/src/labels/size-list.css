@@ -77,7 +77,12 @@ button.removeEntry.plain,
   padding: 0 7px;
   gap: 2px;
 }
+.sizeBatch,
+.queueRows {
+  scrollbar-gutter: stable;
+}
 .sizeBatch {
+  overflow: hidden;
   min-height: 40px;
   border-block: 1px solid var(--line);
   font-size: 0.91em;
@@ -95,8 +100,12 @@ button.removeEntry.plain,
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.sizeBatch > output + span {
-  margin-right: 15px;
+.sizeBatch > output + span,
+.queueRows .fixedSize,
+.queueRows button.sizeChoice.plain {
+  flex: 0 0 clamp(90px, 33cqi, 110px);
+  min-width: 0;
+  text-align: center;
 }
 .sizeBatch .fui-Button {
   min-width: 26px;
@@ -147,14 +156,18 @@ button.sizeChoice.plain span,
 }
 button.sizeChoice.plain,
 .fixedSize {
-  gap: 2px;
-  max-width: 39%;
-  justify-content: center;
-  min-height: 30px;
   padding-inline: 6px;
   font-variant-numeric: tabular-nums;
-  border-radius: var(--borderRadiusMedium);
   font-size: 0.93em;
+}
+button.sizeChoice.plain {
+  gap: 2px;
+  justify-content: center;
+  min-height: 30px;
+  border-radius: var(--borderRadiusMedium);
+}
+.sizeBatch button.sizeChoice.plain {
+  max-width: 39%;
 }
 button.sizeChoice.plain svg {
   color: var(--muted);
@@ -221,7 +234,6 @@ button.removeEntry.plain:hover,
   button.sizeChoice.plain,
   .fixedSize {
     padding-inline: 4px;
-    font-size: 0.88em;
   }
   .queueRows li,
   .sizeBatch {

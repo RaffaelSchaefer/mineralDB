@@ -400,7 +400,12 @@ export function SizeList({
                   <button
                     type="button"
                     className="plain queueName"
-                    title={name}
+                    onMouseEnter={({ currentTarget }) => {
+                      const clipped = Array.from(currentTarget.children).some(
+                        (part) => part.scrollWidth > part.clientWidth,
+                      );
+                      currentTarget.title = clipped ? name : "";
+                    }}
                     {...keys}
                     onClick={() => focus(index)}
                   >
