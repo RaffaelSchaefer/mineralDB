@@ -32,7 +32,7 @@ Mineralarten und sind keine Messungen an den eigenen Stufen.
   Der kombinierte Datenauszug steht unter
   [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.de).
 
-## Messreihen und Modelle
+## Messreihen
 
 Die [Messreihen](../src/mineralPatterns.ts) stammen aus dem
 [Handbook of Mineralogy](https://www.handbookofmineralogy.org/) der
@@ -64,14 +64,6 @@ Ziffern in Klammern am Ende einer Maßangabe bezeichnen die Unsicherheit
 der letzten Stellen. Bei gediegenem Silber, Gold und Kupfer kommen die
 optischen Angaben aus denselben Datenblättern.
 
-Die [Kristallmodelle](../src/morphology/forms.ts) werden lokal aus
-geometrischen Formen berechnet. Die Formen orientieren sich am Abschnitt
-„Crystal Data“ des Handbuchs und an Untersuchungen zu
-[Pyrit](https://www.mdpi.com/2073-4352/10/6/535) und
-[Granat](https://www.mdpi.com/2075-163X/12/7/845). Die Farben und
-Proportionen sind illustrativ. Für Arten ohne eigene Zuordnung zeigt
-die App nach Möglichkeit ein gekennzeichnetes Beispiel für das Kristallsystem.
-
 ## Abzug erneuern
 
 Nach der Aktualisierung des Grundkatalogs in `app` einen neuen Cache-Ordner
@@ -87,6 +79,5 @@ npm run test:js
 
 Der zweite Lauf speichert zusätzlich die Dateien `properties-metadata.json`,
 `properties-names.json` und `properties-density.json` im Cache. Bereits
-vorhandene Antworten werden wiederverwendet. Messreihen und Kristallmodelle
-werden getrennt von Hand gepflegt. Datenstand und Änderungen vor einer
-Veröffentlichung prüfen.
+vorhandene Antworten werden wiederverwendet. Die Messreihen werden von Hand
+gepflegt. Datenstand und Änderungen vor einer Veröffentlichung prüfen.

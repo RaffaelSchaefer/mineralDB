@@ -20,7 +20,6 @@ export const fieldLabels = {
   mass: "Formelmasse",
   atoms: "Atome je Formeleinheit",
   composition: "Zusammensetzung",
-  morphology: "Morphologie in 3D",
   reflectance: "Reflexionsspektrum",
   diffraction: "Pulverdiffraktion",
 };
@@ -33,7 +32,7 @@ export const fieldGroups = [
   ["Optik", ["color", "streak", "lustre", "transparency"]],
   ["Chemie", ["mass", "atoms", "composition"]],
   ["IMA", ["symbol", "imaNumber", "imaStatus"]],
-  ["Modelle und Diagramme", ["morphology", "reflectance", "diffraction"]],
+  ["Diagramme", ["reflectance", "diffraction"]],
 ] as const satisfies readonly (readonly [string, readonly FactField[]])[];
 
 export const allFields = Object.keys(fieldLabels) as FactField[];
@@ -45,13 +44,16 @@ export const defaultFields: FactField[] = [
   "strunz",
   "dana",
   "composition",
-  "morphology",
   "reflectance",
   "diffraction",
 ];
 
 export function readFields(value: unknown): FactField[] {
-  if (!Array.isArray(value)) return defaultFields;
-  const valid = allFields.filter((field) => value.includes(field));
-  return value.length && !valid.length ? defaultFields : valid;
+  if (
+    !Array.isArray(value) ||
+    !value.every((field) => typeof field === "string")
+  )
+    return defaultFields;
+  // Entfernte Felder verwerfen, ohne zuvor ausgeblendete Felder einzuschalten.
+  return allFields.filter((field) => value.includes(field));
 }

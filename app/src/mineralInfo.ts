@@ -4,7 +4,6 @@ import properties from "./properties.json" with { type: "json" };
 import { mineralLookup } from "./minerals.ts";
 import { patterns } from "./mineralPatterns.ts";
 import { composition } from "./composition.ts";
-import { hasMorphology } from "./morphology/forms.ts";
 import { fieldLabels, type FactField } from "./factFields.ts";
 
 type Properties = Partial<
@@ -92,7 +91,6 @@ export function mineralInfo(name: string, fields: readonly FactField[]) {
     rows(["mass", "atoms"]),
   ].filter((group) => group.length);
   const diagrams = {
-    morphology: fields.includes("morphology") && hasMorphology(entry),
     composition: fields.includes("composition") && !!chemistry,
     reflectance: fields.includes("reflectance") && !!pattern?.reflection,
     diffraction: fields.includes("diffraction") && !!pattern,

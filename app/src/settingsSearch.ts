@@ -131,7 +131,7 @@ const groups: Group[] = [
         title: "Kenndaten anzeigen",
         hint: "Wähle die sichtbaren Mineralwerte für alle Stufen. Die Daten sind offline verfügbar.",
         keywords:
-          "Mineral Eigenschaften Felder Wikidata Kristallformen 3D Diagramme " +
+          "Mineral Eigenschaften Felder Wikidata Diagramme " +
           Object.values(fieldLabels).join(" "),
       },
       {

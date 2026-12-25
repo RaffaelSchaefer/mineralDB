@@ -34,7 +34,7 @@ test("search across tabs accepts German spellings, case and synonyms", () => {
     "Lapis",
     "Raumgruppe",
     "Härte",
-    "Morphologie",
+    "Kristallsystem",
     "Strunz 9",
     "Zusammensetzung",
     "Reflexionsspektrum",

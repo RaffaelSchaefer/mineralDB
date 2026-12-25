@@ -53,33 +53,8 @@ Handbook of Mineralogy, Mineralogical Society of America
 Selected density, unit cell, optical, reflectance and X-ray powder data.
 The individual entries are available as https://www.handbookofmineralogy.org/pdfs/NAME.pdf
 where NAME is pyrite, silver, gold, copper, galena, magnetite, sphalerite,
-cuprite, quartz, fluorite, calcite or halite. See scripts/properties.md
-for further references on the schematic crystal forms.
+cuprite, quartz, fluorite, calcite or halite.
 https://www.handbookofmineralogy.org/
-
-three.js
-https://threejs.org/
-The MIT License
-
-Copyright © 2010-2026 three.js authors
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
 
 d3-scale, d3-array, d3-color, d3-format, d3-interpolate, d3-time, d3-time-format
 https://d3js.org/

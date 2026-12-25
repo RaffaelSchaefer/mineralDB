@@ -20,6 +20,7 @@ test("the picker lists each preference once and distinguishes an empty choice fr
   );
   assert.deepEqual(readFields(defaultFields), defaultFields);
   assert.deepEqual(readFields([]), []);
+  assert.deepEqual(readFields(["retired"]), []);
   for (const invalid of [
     undefined,
     "mohs",
@@ -86,7 +87,11 @@ test("Pyrit combines independent reference data and calculations, including when
   assert.equal(values.lustre, "Metallglanz");
   assert.equal(values.symbol, "Py");
   assert.equal(values.density, "5,018 g/cm³");
-  assert.ok(Object.values(info.diagrams).every(Boolean));
+  assert.deepEqual(info.diagrams, {
+    composition: true,
+    reflectance: true,
+    diffraction: true,
+  });
   assert.equal(info.pattern.reflection[8], 54.6);
   assert.deepEqual(info.pattern.lines[0], [1.6332, 100]);
 });

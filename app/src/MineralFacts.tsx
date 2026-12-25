@@ -8,7 +8,6 @@ import {
 } from "@fluentui/react-components";
 import {
   Info16Regular,
-  Cube20Regular,
   DataBarHorizontal20Regular,
   DataLine20Regular,
   DataHistogram20Regular,
@@ -18,7 +17,6 @@ import FactFieldPicker from "./FactFieldPicker";
 import { fieldLabels, type FactField } from "./factFields";
 import { dates, mineralInfo } from "./mineralInfo";
 
-const Morphology = lazy(() => import("./morphology/Morphology"));
 const CompositionChart = lazy(() => import("./CompositionChart"));
 const PatternChart = lazy(() => import("./PatternChart"));
 type Info = NonNullable<ReturnType<typeof mineralInfo>>;
@@ -193,7 +191,6 @@ function FactValue({ field, value }: { field: FactField; value: string }) {
 }
 
 const diagrams = {
-  morphology: Cube20Regular,
   composition: DataBarHorizontal20Regular,
   reflectance: DataLine20Regular,
   diffraction: DataHistogram20Regular,
@@ -274,11 +271,6 @@ export default function MineralFacts({
           ))}
         </dl>
       ))}
-      {visible.morphology && (
-        <Panel field="morphology">
-          <Morphology name={entry.name} id={entry.id} system={entry.system} />
-        </Panel>
-      )}
       {visible.composition && chemistry && (
         <Panel field="composition">
           <CompositionChart data={chemistry} />
