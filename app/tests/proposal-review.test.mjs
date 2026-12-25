@@ -101,3 +101,29 @@ test("review follows the selected file across arrivals and advances to an adjace
   assert.equal(reviewPosition([edit, duplicate], stale.name), 1);
   assert.equal(reviewPosition([edit, addition], stale.name), 1);
 });
+
+test("label reviews are searchable without exposing custom text and never bulk accepted", () => {
+  const design = {
+    name: "06",
+    design: {
+      design: { name: "Grüne Reihe", caption: "Privat" },
+      items: [{ field: "text", text: "Sammlername" }],
+    },
+  };
+  const print = {
+    name: "07",
+    print: { layout: design.design, rows: [fluorit] },
+  };
+  const pending = [edit, design, print];
+  const groups = reviewGroups(pending, "");
+  assert.deepEqual(groups.labels, [design, print]);
+  assert.deepEqual(groups.warning, []);
+  assert.deepEqual(groups.edit, [edit]);
+  assert.deepEqual(groups.new, []);
+  assert.deepEqual(reviewGroups(pending, "grune").labels, [design, print]);
+  assert.deepEqual(reviewGroups(pending, "reihe fluorit A1").all, [print]);
+  for (const word of ["Privat", "Sammlername", "1998"])
+    assert.deepEqual(reviewGroups(pending, word).all, []);
+  assert.deepEqual(batch(pending, "accept").names, ["01"]);
+  assert.deepEqual(batch(pending, "discard").names, ["01", "06", "07"]);
+});

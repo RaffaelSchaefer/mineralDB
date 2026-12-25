@@ -28,6 +28,8 @@ import {
   Edit20Regular,
   Settings20Regular,
   SearchRegular,
+  PaintBrush20Regular,
+  Print20Regular,
   Warning16Regular,
   Warning20Regular,
 } from "@fluentui/react-icons";
@@ -64,6 +66,25 @@ function Summary({ entry }: { entry: Entry }) {
         </span>
       </>
     );
+  if ("print" in entry || "design" in entry) {
+    const printing = "print" in entry;
+    const design = printing ? entry.print.layout.design : entry.design.design;
+    return (
+      <>
+        {printing ? <Print20Regular /> : <PaintBrush20Regular />}
+        <span>
+          <span className="reviewItemTitle">
+            <strong>{design.name}</strong>
+          </span>
+          <small>
+            {printing
+              ? t("Druckauftrag", "Print job")
+              : t("Etikettendesign", "Label design")}
+          </small>
+        </span>
+      </>
+    );
+  }
   const { mineral, code, place } = specimen(entry);
   const isNew = entry.id === null;
   const warning = needsReview(entry);
@@ -178,6 +199,7 @@ export default function Proposals({
     all: t("Alle", "All"),
     new: t("Neue Stufen", "New specimens"),
     edit: t("Änderungen", "Changes"),
+    labels: t("Etiketten", "Labels"),
     warning: t("Einzeln prüfen", "Needs review"),
   };
   const select = (i: number) => setView({ ...view, name: visible[i].name });
@@ -240,7 +262,10 @@ export default function Proposals({
   function single(action: "accept" | "discard") {
     return (event: MouseEvent) => {
       if (event.detail < 2)
-        void run({ action, names: [entry.name] }, needsReview(entry));
+        void run(
+          { action, names: [entry.name] },
+          "design" in entry || needsReview(entry),
+        );
     };
   }
 
@@ -267,8 +292,8 @@ export default function Proposals({
             <p>
               {meta.mcp.access === "suggest"
                 ? t(
-                    "Bitte deinen KI-Assistenten, eine Stufe anzulegen oder zu ergänzen. Hier entscheidest du, was du übernimmst.",
-                    "Ask your AI assistant to add a specimen or fill in missing details. You can review its suggestions here.",
+                    "Bitte deinen KI-Assistenten um eine neue Stufe, eine Änderung, ein Etikettendesign oder einen Druckauftrag. Hier prüfst du die Vorschläge.",
+                    "Ask your AI assistant for a new specimen, a change, a label design or a print job. Review the suggestions here.",
                   )
                 : t(
                     "Wähle „Lesen und vorschlagen“, um neue Vorschläge zu erhalten.",
@@ -291,7 +316,10 @@ export default function Proposals({
           input={{ ref: search }}
           value={query}
           aria-label={t("Vorschläge durchsuchen", "Search suggestions")}
-          placeholder={t("Mineral, Nr., Fundort", "Mineral, no., locality")}
+          placeholder={t(
+            "Mineral, Nr., Fundort, Design",
+            "Mineral, no., locality, design",
+          )}
           dismiss={{ "aria-label": t("Suche löschen", "Clear search") }}
           onChange={(_, d) => setView({ filter, query: d.value })}
           onKeyDown={(e) => {
@@ -410,18 +438,22 @@ export default function Proposals({
                   disabled={busy}
                   onClick={single("discard")}
                 >
-                  {t("Verwerfen", "Discard")}
+                  {"print" in entry
+                    ? t("Auftrag entfernen", "Remove job")
+                    : t("Verwerfen", "Discard")}
                 </Button>
-                {entry.error === undefined && (
+                {entry.error === undefined && !("print" in entry) && (
                   <Button
                     appearance="primary"
                     icon={<Checkmark20Regular />}
                     disabled={busy}
                     onClick={single("accept")}
                   >
-                    {needsReview(entry)
-                      ? t("Trotzdem übernehmen", "Accept anyway")
-                      : t("Übernehmen", "Accept")}
+                    {"design" in entry
+                      ? t("Design speichern", "Save design")
+                      : needsReview(entry)
+                        ? t("Trotzdem übernehmen", "Accept anyway")
+                        : t("Übernehmen", "Accept")}
                   </Button>
                 )}
               </div>
@@ -442,8 +474,8 @@ export default function Proposals({
             ) +
             (confirm.skipped
               ? t(
-                  " Vorschläge mit Warnhinweis bleiben offen.",
-                  " Suggestions with a warning stay open.",
+                  " Etiketten und Vorschläge mit Warnhinweis bleiben offen.",
+                  " Labels and suggestions with a warning stay open.",
                 )
               : "")
           }

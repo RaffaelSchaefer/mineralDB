@@ -6,8 +6,10 @@ pub mod files;
 pub mod import;
 pub mod index;
 pub mod label_data;
+mod label_png;
 mod locations;
 pub mod mcp;
+mod mcp_labels;
 mod proposals;
 pub mod suggestions;
 pub mod trash;
@@ -468,7 +470,7 @@ impl Store {
             ProposalNames => json!(proposals::waiting(&self.folder)?),
             Proposals => json!(proposals::list(db, &self.folder)?),
             AcceptProposals { names, confirmed } => {
-                proposals::accept(db, &self.folder, &names, confirmed)?
+                proposals::accept(db, &self.folder, &names, confirmed, lang)?
             }
             DiscardProposals { names } => {
                 proposals::discard(&self.folder, &names)?;

@@ -1,8 +1,10 @@
-//! Vorschläge eines KI-Assistenten, je Stufe eine Datei neben der Datenbank. Der MCP-Prozess legt
-//! sie nur ab. In die Sammlung schreibt erst die App, wenn der Nutzer sie übernimmt.
+//! Eine Datei pro vorgeschlagener Stufe, Etikettendesign oder Druckauftrag.
+//! Der MCP-Prozess legt sie nur ab. In die Sammlung schreibt erst die App.
 use crate::{
     catalog::{self, Fields},
-    files, Language,
+    files,
+    mcp_labels::{self, Job, Layout},
+    Language,
 };
 use anyhow::{ensure, Context, Result};
 use rusqlite::Connection;
@@ -89,14 +91,11 @@ pub(crate) fn waiting(folder: &Path) -> Result<Vec<String>> {
     };
     let mut names: Vec<_> = entries
         .filter_map(|entry| {
-            Some(
-                entry
-                    .ok()?
-                    .file_name()
-                    .to_str()?
-                    .strip_suffix(".json")?
-                    .into(),
-            )
+            let entry = entry.ok()?;
+            if !entry.file_type().ok()?.is_file() {
+                return None;
+            }
+            Some(entry.file_name().to_str()?.strip_suffix(".json")?.into())
         })
         .filter(|name: &String| name.bytes().all(|b| b.is_ascii_digit() || b == b'-'))
         .collect();
@@ -105,24 +104,29 @@ pub(crate) fn waiting(folder: &Path) -> Result<Vec<String>> {
 }
 
 /// Legt alle Vorschläge eines Aufrufs ab oder keinen. Sichtbar werden sie erst vollständig geschrieben.
-pub(crate) fn submit(folder: &Path, proposals: &[Proposal]) -> Result<()> {
+pub(crate) fn submit(folder: &Path, proposals: &[impl Serialize]) -> Result<Vec<String>> {
     fs::create_dir_all(folder.join(INBOX))?;
     let written = proposals
         .iter()
         .map(|proposal| {
             let mut file = NamedTempFile::new_in(folder.join(INBOX))?;
-            file.write_all(&serde_json::to_vec(proposal)?)?;
+            let bytes = serde_json::to_vec(proposal)?;
+            ensure!(bytes.len() <= 1 << 20, "Proposal too large.");
+            file.write_all(&bytes)?;
             Ok(file)
         })
         .collect::<Result<Vec<_>>>()?;
     // Zählt über alle Aufrufe weiter. Zwei in derselben Millisekunde dürfen sich nicht überschreiben.
     static COUNT: AtomicUsize = AtomicUsize::new(0);
     let (stamp, process) = (files::stamp(), std::process::id());
+    let mut names = Vec::new();
     for file in written {
         let n = COUNT.fetch_add(1, Ordering::Relaxed);
-        file.persist(path(folder, &format!("{stamp}-{process}-{n:04}")))?;
+        let name = format!("{stamp}-{process}-{n:04}");
+        file.persist_noclobber(path(folder, &name))?;
+        names.push(name);
     }
-    Ok(())
+    Ok(names)
 }
 
 /// Heutige Angaben einer Stufe, für eine neue Stufe leere.
@@ -137,16 +141,45 @@ pub(crate) fn current(db: &Connection, id: Option<i64>) -> Result<Fields> {
     Ok(serde_json::from_value(detail["fields"].take())?)
 }
 
-fn read(folder: &Path, name: &str) -> Result<Proposal> {
-    // Eigene Dateien sind viel kleiner. Eine fremde darf den Speicher nicht füllen.
-    let file = File::open(path(folder, name))?.take(1 << 20);
-    let proposal: Proposal = serde_json::from_reader(std::io::BufReader::new(file))?;
-    proposal.check()?;
-    Ok(proposal)
+// Das bisherige Dateiformat für Stufen bleibt lesbar.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Entry {
+    Design { design: Layout },
+    Print { print: Job },
+    Specimen(Box<Proposal>),
 }
 
-fn review(db: &Connection, folder: &Path, name: &str) -> Result<Review> {
-    let proposal = read(folder, name).context("Dieser Vorschlag ist nicht lesbar.")?;
+fn read(folder: &Path, name: &str) -> Result<Entry> {
+    // Eigene Dateien sind viel kleiner. Eine fremde darf den Speicher nicht füllen.
+    let file = path(folder, name);
+    let meta = fs::symlink_metadata(&file)?;
+    ensure!(
+        meta.is_file() && meta.len() <= 1 << 20,
+        "Invalid suggestion file."
+    );
+    let file = File::open(file)?.take(1 << 20);
+    let entry = serde_json::from_reader(std::io::BufReader::new(file))?;
+    match &entry {
+        Entry::Specimen(p) => p.check()?,
+        Entry::Design { design } => design.check()?,
+        Entry::Print { print } => print.check()?,
+    }
+    Ok(entry)
+}
+
+pub(crate) fn design(folder: &Path, name: &str) -> Result<Layout> {
+    if name.len() <= 80 && name.bytes().all(|b| b.is_ascii_digit() || b == b'-') {
+        if let Ok(Entry::Design { design }) = read(folder, name) {
+            return Ok(design);
+        }
+    }
+    anyhow::bail!(
+        "Unknown design ID. Use a pending design from prepare_design or a built-in preset."
+    )
+}
+
+fn review(db: &Connection, name: &str, proposal: Proposal) -> Result<Review> {
     let before =
         current(db, proposal.id).context("Diese Stufe ist nicht mehr in deiner Sammlung.")?;
     let (seen, today, changes) = (json!(proposal.before), json!(before), proposal.changes());
@@ -177,12 +210,22 @@ fn review(db: &Connection, folder: &Path, name: &str) -> Result<Review> {
     })
 }
 
+fn item(db: &Connection, folder: &Path, name: &str) -> Result<Value> {
+    Ok(
+        match read(folder, name).context("Dieser Vorschlag ist nicht lesbar.")? {
+            Entry::Specimen(p) => json!(review(db, name, *p)?),
+            Entry::Design { design } => json!({"name": name, "design": design}),
+            Entry::Print { print } => json!({"name": name, "print": print}),
+        },
+    )
+}
+
 pub(crate) fn list(db: &Connection, folder: &Path) -> Result<Vec<Value>> {
     Ok(waiting(folder)?
         .iter()
-        .map(|name| match review(db, folder, name) {
-            Ok(review) => json!(review),
-            Err(error) => json!({"name": name, "error": error.to_string()}),
+        .map(|name| {
+            item(db, folder, name)
+                .unwrap_or_else(|error| json!({"name": name, "error": error.to_string()}))
         })
         .collect())
 }
@@ -194,17 +237,32 @@ pub(crate) fn accept(
     folder: &Path,
     names: &[String],
     confirmed: bool,
+    lang: Language,
 ) -> Result<Value> {
     let (mut accepted, mut left) = (0, 0);
     for name in waiting(folder)?.iter().filter(|name| names.contains(name)) {
-        match review(db, folder, name) {
-            Ok(review) if confirmed || !(review.stale || review.duplicate.is_some()) => {
+        match read(folder, name) {
+            Ok(Entry::Specimen(p)) => {
+                let Ok(review) = review(db, name, *p) else {
+                    left += 1;
+                    continue;
+                };
+                if !confirmed && (review.stale || review.duplicate.is_some()) {
+                    left += 1;
+                    continue;
+                }
                 catalog::save(db, review.id, review.after, confirmed, &[])?;
-                fs::remove_file(path(folder, name))?;
-                accepted += 1;
             }
-            _ => left += 1,
+            Ok(Entry::Design { design }) if confirmed && names.len() == 1 => {
+                mcp_labels::save(db, design, lang)?;
+            }
+            _ => {
+                left += 1;
+                continue;
+            }
         }
+        fs::remove_file(path(folder, name))?;
+        accepted += 1;
     }
     Ok(json!({"accepted": accepted, "left": left}))
 }

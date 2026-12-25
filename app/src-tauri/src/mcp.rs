@@ -4,6 +4,7 @@
 //! Texte für den Assistenten sind englisch, er antwortet in der Sprache des Gesprächs.
 use crate::{
     catalog, files, label_data,
+    mcp_labels::{Prepare, Print, Show},
     proposals::{self, Proposal},
     DATABASE,
 };
@@ -185,7 +186,7 @@ struct PhotoId {
 }
 
 // Fehlende Angaben sind ohnehin erlaubt, und nicht jedes Programm versteht Typlisten mit „null“.
-fn without_null(schema: &mut schemars::Schema) {
+pub(crate) fn without_null(schema: &mut schemars::Schema) {
     let properties = schema.get_mut("properties").and_then(Value::as_object_mut);
     for property in properties.into_iter().flat_map(Map::values_mut) {
         if let Some(name) = property["type"][0].as_str().map(str::to_owned) {
@@ -343,13 +344,18 @@ impl Server {
         Ok((db, self.folder.join(ACQUISITION).is_file()))
     }
 
-    fn suggest(&self, changes: Vec<Change>) -> anyhow::Result<String> {
-        let (db, acquisition) = self.open()?;
+    fn for_suggestions(&self) -> anyhow::Result<(Connection, bool)> {
+        let access = self.open()?;
         ensure!(
             Access::of(&self.folder) == Access::Suggest,
             "The user allows reading only. Only the user can allow suggestions in Crystal journey, \
              in the settings for AI assistants."
         );
+        Ok(access)
+    }
+
+    fn suggest(&self, changes: Vec<Change>) -> anyhow::Result<String> {
+        let (db, acquisition) = self.for_suggestions()?;
         let total = changes.len();
         ensure!(
             (1..=50).contains(&total),
@@ -364,17 +370,7 @@ impl Server {
                 proposals.push(proposal);
             }
         }
-        let waiting = proposals::waiting(&self.folder)?.len() + proposals.len();
-        ensure!(
-            waiting <= proposals::MOST,
-            "Nothing was suggested because too many suggestions are still waiting. Ask the user to \
-             review them in Crystal journey first."
-        );
-        proposals::submit(&self.folder, &proposals).map_err(|error| {
-            // Auch hier stünde der volle Pfad in der Meldung.
-            eprintln!("{error:#}");
-            anyhow!("The suggestions could not be stored on this computer.")
-        })?;
+        let (waiting, _) = self.submit(&proposals)?;
         Ok(json!({
             "suggested": proposals.len(),
             "unchanged": total - proposals.len(),
@@ -383,6 +379,21 @@ impl Server {
                 Crystal journey under \"KI-Vorschläge\" (in English: \"AI suggestions\").",
         })
         .to_string())
+    }
+
+    fn submit(&self, proposals: &[impl Serialize]) -> anyhow::Result<(usize, Vec<String>)> {
+        let waiting = proposals::waiting(&self.folder)?.len() + proposals.len();
+        ensure!(
+            waiting <= proposals::MOST,
+            "Nothing was suggested because too many suggestions are still waiting. Ask the user to \
+             review them in Crystal journey first."
+        );
+        let names = proposals::submit(&self.folder, proposals).map_err(|error| {
+            // Auch hier stünde der volle Pfad in der Meldung.
+            eprintln!("{error:#}");
+            anyhow!("The suggestions could not be stored on this computer.")
+        })?;
+        Ok((waiting, names))
     }
 }
 
@@ -566,6 +577,59 @@ impl Server {
         Ok(json!({"total": queue.len(), "offset": offset, "specimens": specimens}).to_string())
     }
 
+    /// Create an editable label design for review in AI suggestions. Returns a design_id for show_design and layout_print while pending. No existing design is changed.
+    #[tool(annotations(
+        title = "Prepare label design",
+        read_only_hint = false,
+        destructive_hint = false,
+        open_world_hint = false
+    ))]
+    fn prepare_design(&self, Parameters(input): Parameters<Prepare>) -> Result<String, Failure> {
+        let (db, _) = self.for_suggestions()?;
+        let layout = input.layout(&db)?;
+        let (_, names) = self.submit(&[json!({"design": layout})])?;
+        Ok(json!({
+            "design_id": names[0],
+            "next_step": "Preview with show_design or use layout_print before accepting or discarding \
+                this draft. Accept it in AI suggestions to save a new design."
+        })
+        .to_string())
+    }
+
+    /// Show a PNG preview of one label. Uses a sample if no preview specimen was selected. Acquisition year and previous owner require separate permission.
+    #[tool(annotations(
+        title = "Show label design",
+        read_only_hint = true,
+        open_world_hint = false
+    ))]
+    fn show_design(&self, Parameters(input): Parameters<Show>) -> Result<ContentBlock, Failure> {
+        let (db, acquisition) = self.open()?;
+        let png = input.png(&db, &self.folder, acquisition)?;
+        Ok(ContentBlock::image(
+            BASE64_STANDARD.encode(png),
+            "image/png",
+        ))
+    }
+
+    /// Lay out a separate print job in AI suggestions, respecting individual box sizes. Returns page count and up to 100 positions in mm on the first sheet. Only the user can print or save a PDF in the app. Leaves the label list untouched.
+    #[tool(annotations(
+        title = "Lay out print job",
+        read_only_hint = false,
+        destructive_hint = false,
+        open_world_hint = false
+    ))]
+    fn layout_print(&self, Parameters(input): Parameters<Print>) -> Result<String, Failure> {
+        let (db, _) = self.for_suggestions()?;
+        let (job, mut result) = input.plan(&db, &self.folder)?;
+        let (_, names) = self.submit(&[json!({"print":job})])?;
+        result["job_id"] = json!(names[0]);
+        result["next_step"] = json!(
+            "Review this job in Crystal journey under AI suggestions (KI-Vorschläge). \
+             Nothing has been printed."
+        );
+        Ok(result.to_string())
+    }
+
     /// Show a photo of a specimen as a small preview, 480 pixels at most.
     #[tool(annotations(title = "Get photo", read_only_hint = true, open_world_hint = false))]
     fn get_photo(
@@ -605,6 +669,7 @@ minerals, German: Paragenese), a locality with country and a form (habit, size a
 Ausprägung). Names are stored as the user typed them, mostly in German: search for Fluorit, not \
 fluorite, and for Deutschland, not Germany. If a search finds nothing, look up the spelling with \
 list_values. Localities are free text with many variants, so search for their most distinctive part. \
+Use prepare_design for a new label design, show_design for its preview and layout_print for a separate print job. \
 suggest_changes saves nothing by itself, the user reviews every suggestion in the app. Suggest only \
 what the user asked for and spell minerals and localities like existing entries."
 )]

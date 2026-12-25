@@ -101,6 +101,8 @@ test("AI access descriptions and individual setup actions are searchable in eith
   const allowed = { ...collection, mcp: true };
   for (const query of [
     "KI Fotovorschauen",
+    "KI Etikettendesigns",
+    "AI print jobs",
     "AI photo previews",
     "KI Vorschläge",
   ])

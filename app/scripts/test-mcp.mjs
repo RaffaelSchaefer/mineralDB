@@ -34,7 +34,16 @@ const { serverInfo } = await request(1, "initialize", {
 assert.equal(serverInfo.name, "crystal-journey");
 send({ method: "notifications/initialized" });
 const { tools } = await request(2, "tools/list", {});
-assert.ok(tools.some((tool) => tool.name === "search_specimens"));
+for (const name of [
+  "search_specimens",
+  "prepare_design",
+  "show_design",
+  "layout_print",
+])
+  assert.ok(
+    tools.some((tool) => tool.name === name),
+    name,
+  );
 // Ohne Freigabe erklärt der Text, wo sie steht.
 const { content } = await request(3, "tools/call", {
   name: "collection_overview",

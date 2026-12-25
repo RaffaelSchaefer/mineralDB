@@ -1,4 +1,10 @@
-import { Button, MessageBar, MessageBarBody } from "@fluentui/react-components";
+import { lazy, Suspense } from "react";
+import {
+  Button,
+  Spinner,
+  MessageBar,
+  MessageBarBody,
+} from "@fluentui/react-components";
 import {
   ChevronRight16Regular,
   Info16Regular,
@@ -18,6 +24,9 @@ import {
   type Review,
 } from "./proposalReview";
 import { acquisitionKind, searchFieldLabel } from "./search";
+
+const DesignPreview = lazy(() => import("./labels/DesignPreview"));
+const PrintProposal = lazy(() => import("./labels/PrintProposal"));
 
 const lookup = mineralLookup(catalogue);
 type Field = (typeof publicFields)[number] | (typeof privateFields)[number];
@@ -139,6 +148,16 @@ export function ProposalDetail({
           )}
         </p>
       </div>
+    );
+  if ("design" in entry || "print" in entry)
+    return (
+      <Suspense fallback={<Spinner />}>
+        {"design" in entry ? (
+          <DesignPreview layout={entry.design} />
+        ) : (
+          <PrintProposal job={entry.print} />
+        )}
+      </Suspense>
     );
   const { id, before, after, duplicate, stale } = entry;
   const { mineral, code, place } = specimen(entry);

@@ -23,8 +23,7 @@ import { specimen } from "./specimen";
 import { PrintActions } from "./PrintActions";
 import { PrintOptions } from "./PrintOptions";
 import { SpecimenPicker } from "./SpecimenPicker";
-import { planSheet } from "./packing";
-import { type SheetLayout } from "./sheet";
+import { locate, planSheet } from "./packing";
 import { SizeList } from "./SizeList";
 import { designKey, type Draft } from "./templates";
 import { Pager, pagesText } from "./UI";
@@ -56,21 +55,6 @@ type Props = {
   order?: Order;
   metrics: Metrics;
 };
-// Eine Stufe kann durch Kopien auf mehreren Seiten liegen. Beim Umblättern
-// die gewählte Seite behalten, sonst zur ersten passenden Seite springen.
-function locate(layout: SheetLayout, active: number, page: number) {
-  const slots = page < layout.pages ? layout.page(page) : [];
-  if (slots.length && slots[0].index <= active && slots.at(-1)!.index >= active)
-    return page;
-  let left = 0,
-    right = layout.pages - 1;
-  while (left < right) {
-    const mid = Math.floor((left + right) / 2);
-    if (layout.page(mid).at(-1)!.index < active) left = mid + 1;
-    else right = mid;
-  }
-  return left;
-}
 
 export default function PrintSetup({
   navigation,

@@ -1,4 +1,6 @@
 import type { Fields } from "./api";
+import type { Layout } from "./labels/proposedDesign";
+import type { PrintJob } from "./labels/PrintProposal";
 
 export type Review = {
   name: string;
@@ -10,9 +12,13 @@ export type Review = {
   duplicate: string | null;
   stale: boolean;
 };
-export type Entry = Review | { name: string; error: string };
+export type Entry =
+  | Review
+  | { name: string; error: string }
+  | { name: string; error?: undefined; design: Layout }
+  | { name: string; error?: undefined; print: PrintJob };
 export type ReviewView = {
-  filter: "all" | "new" | "edit" | "warning";
+  filter: "all" | "new" | "edit" | "labels" | "warning";
   query: string;
   name?: string;
 };
@@ -33,7 +39,10 @@ export const privateFields = [
 ] as const;
 
 export function needsReview(entry: Entry) {
-  return entry.error !== undefined || entry.stale || entry.duplicate !== null;
+  return (
+    entry.error !== undefined ||
+    ("id" in entry && (entry.stale || entry.duplicate !== null))
+  );
 }
 
 // Gemeinsame Wortfolge bestimmen, damit kleine Korrekturen in langen
@@ -89,22 +98,33 @@ export function reviewGroups(entries: Entry[], query: string) {
     all: [],
     new: [],
     edit: [],
+    labels: [],
     warning: [],
   };
   for (const entry of entries) {
     if (words.length) {
       if (entry.error !== undefined) continue;
       // Auch bei einer Umbenennung unter beiden Namen auffindbar. Private Felder bleiben verdeckt.
-      const text = normalize(
-        [entry.before, entry.after]
-          .flatMap(({ code, mineral, place }) => [code, mineral, place])
-          .join(" "),
-      );
+      const values =
+        "design" in entry
+          ? [entry.design.design.name]
+          : "print" in entry
+            ? [
+                entry.print.layout.design.name,
+                ...entry.print.rows.flatMap(({ code, mineral }) => [
+                  code,
+                  mineral,
+                ]),
+              ]
+            : [entry.before, entry.after].flatMap(
+                ({ code, mineral, place }) => [code, mineral, place],
+              );
+      const text = normalize(values.join(" "));
       if (!words.every((word) => text.includes(word))) continue;
     }
     groups.all.push(entry);
-    if (entry.error === undefined)
-      groups[entry.id === null ? "new" : "edit"].push(entry);
+    if ("id" in entry) groups[entry.id === null ? "new" : "edit"].push(entry);
+    else if (entry.error === undefined) groups.labels.push(entry);
     if (needsReview(entry)) groups.warning.push(entry);
   }
   return groups;
@@ -123,7 +143,7 @@ export function reviewPosition(entries: Entry[], name?: string) {
 export function batch(entries: Entry[], action: "accept" | "discard") {
   const targets =
     action === "accept"
-      ? entries.filter((entry) => !needsReview(entry))
+      ? entries.filter((entry) => "id" in entry && !needsReview(entry))
       : entries;
   return {
     action,

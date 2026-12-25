@@ -133,11 +133,11 @@ OpenFreeMap liefert beim Öffnen online die Grundkarte. Daraus kann der Anbieter
 
 ## KI-Assistenten
 
-Ein KI-Assistent wie Claude kann deine Sammlung auf Wunsch durchsuchen und Fragen dazu beantworten, etwa „Welche Fluorite aus dem Schwarzwald habe ich?“. Wenn du es erlaubst, schlägt er auch neue Stufen und Änderungen vor. Die App bringt dafür einen lokalen Server für das [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) mit.
+Ein KI-Assistent wie Claude kann deine Sammlung auf Wunsch durchsuchen und Fragen dazu beantworten, etwa „Welche Fluorite aus dem Schwarzwald habe ich?“. Wenn du es erlaubst, kann er auch neue Stufen und Änderungen vorschlagen, Etiketten gestalten und Druckbögen vorbereiten. Die App bringt dafür einen lokalen Server für das [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) mit.
 
 1. Wähle unter **Einstellungen → Experimente → KI-Assistenten** den **Zugriff auf die Sammlung**. Er ist anfangs ausgeschaltet.
-   - **Nur lesen:** Der Assistent beantwortet Fragen und kann nichts ändern.
-   - **Lesen und vorschlagen:** Er kann zusätzlich neue Stufen und Änderungen vorschlagen.
+   - **Nur lesen:** Der Assistent beantwortet Fragen und zeigt dir Vorschauen von Fotos und Etiketten.
+   - **Lesen und vorschlagen:** Er kann zusätzlich neue Stufen, Änderungen, Etikettendesigns und Druckaufträge vorschlagen.
 2. Verbinde den Assistenten.
    - **Claude Desktop:** Klicke auf **Eintrag kopieren**. Öffne in Claude **Einstellungen → Entwickler → Konfiguration bearbeiten**, füge den Eintrag in die Datei ein und starte Claude neu. Enthält die Datei schon `mcpServers`, ergänze darin nur `crystal-journey`.
    - **Claude Code:** Klicke auf **Befehl kopieren** und führe ihn einmal im Terminal aus.
@@ -146,7 +146,15 @@ Ein KI-Assistent wie Claude kann deine Sammlung auf Wunsch durchsuchen und Frage
 
 **Vorschläge.** Neue Stufen und Änderungen des Assistenten erscheinen in der Seitenleiste unter **KI-Vorschläge**, jeweils mit dem bisherigen und dem neuen Wert. In die Sammlung kommt nur, was du übernimmst. Ist die Nummer schon vergeben oder wurde die Stufe inzwischen geändert, bestätigst du den Vorschlag einzeln. Erwerb und Wert einer vorhandenen Stufe kann der Assistent nur ändern, wenn du sie einbezogen hast. Er kann nichts löschen, keine Fotos hinzufügen und weder die Etikettenliste noch Dosengrößen ändern. Übernommene Änderungen lassen sich nicht automatisch rückgängig machen. Sichere deine Sammlung deshalb, bevor du viele auf einmal übernimmst.
 
-**Datenschutz.** Was der Assistent abfragt, geht an seinen Anbieter, bei Claude an Anthropic. Er kann Nummer, Mineral, Paragenese, Ausprägung, Fundort samt Koordinaten und Atlas-Link, die Dosengröße, die Etikettenliste, die Dateinamen der Fotos und Fotovorschauen mit höchstens 480 Pixeln lesen. Erwerbsart, Quelle, Vorbesitz für Etiketten, Jahr, Preis und Wert erhält er erst mit **Erwerb und Wert einbeziehen**. Ausgeblendete Fotos, Dateipfade, der Papierkorb und die Originalzeilen des Imports bleiben immer privat. Freitexte liest er so, wie du sie eingetragen hast. Steht in der Ausprägung ein früherer Besitzer („ex. Coll. …“), erfährt er auch diesen Namen. Das Ausschalten gilt sofort. Bereits abgefragte Angaben kann die App nicht zurückholen.
+**Etiketten.** Du kannst zum Beispiel sagen „Entwirf ein Etikett im Stil Kabinett mit dunkelgrünem Rahmen. Zeig es mir mit meiner Stufe A1. Plane anschließend für jede Stufe auf meiner Etikettenliste zwei Exemplare auf DIN A4.“
+
+- `prepare_design` legt einen Entwurf unter **KI-Vorschläge → Etiketten** ab. Mit **Design speichern** übernimmst du ihn als neues, bearbeitbares Design. Gleichnamige Designs und dein Standard bleiben erhalten.
+- `show_design` zeigt eine PNG-Vorschau mit einer Beispielstufe oder einer Stufe aus deiner Sammlung. Für die vier eingebauten Vorlagen genügt **Nur lesen**. Eigene gespeicherte Designs, Bilder und Links aus der Designbibliothek bleiben privat.
+- `layout_print` plant einen separaten Druckauftrag für bis zu 100 Stufen. Die Auswahl oder die aktuelle Etikettenliste bestimmt die Reihenfolge. Individuelle Dosengrößen haben Vorrang. Unter **KI-Vorschläge → Etiketten** kannst du den Bogen und einzelne Etiketten prüfen, ein PDF speichern oder selbst drucken. Der Auftrag bleibt dort, bis du ihn entfernst. Deine Etikettenliste bleibt unverändert.
+
+Solange der Entwurf unter **KI-Vorschläge** liegt, kann der Assistent seine `design_id` für Vorschauen und Druckaufträge verwenden. Wenn du den Entwurf speicherst oder verwirfst, behalten vorbereitete Druckaufträge ihre eigene Kopie. Die Sammelaktion zum Übernehmen überspringt Etikettendesigns und Druckaufträge.
+
+**Datenschutz.** Was der Assistent abfragt, geht an seinen Anbieter, bei Claude an Anthropic. Er kann Nummer, Mineral, Paragenese, Ausprägung, Fundort samt Koordinaten und Atlas-Link, die Dosengröße, die Etikettenliste, Etikettenvorschauen, die Dateinamen der Fotos und Fotovorschauen mit höchstens 480 Pixeln lesen. Erwerbsart, Quelle, Vorbesitz für Etiketten, Jahr, Preis und Wert erhält er erst mit **Erwerb und Wert einbeziehen**. Ausgeblendete Fotos, Dateipfade, der Papierkorb und die Originalzeilen des Imports bleiben immer privat. Freitexte liest er so, wie du sie eingetragen hast. Steht in der Ausprägung ein früherer Besitzer („ex. Coll. …“), erfährt er auch diesen Namen. Das Ausschalten gilt sofort. Bereits abgefragte Angaben kann die App nicht zurückholen.
 
 - Starte den Assistenten nach einem Update von Crystal journey neu, damit er die neue Version verwendet.
 - Der Eintrag enthält den Speicherort der App. Ziehe sie auf dem Mac deshalb zuerst nach „Programme“ und öffne sie dort. Wenn du die App oder das AppImage später verschiebst, kopiere den Eintrag erneut.

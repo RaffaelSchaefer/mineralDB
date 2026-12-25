@@ -197,11 +197,15 @@ fn the_switch_applies_immediately_and_never_creates_a_collection() -> Result<()>
     let mut client = Client::start(home.path())?;
     let tools = client.request("tools/list", json!({}))?;
     let tools = tools["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 7);
+    assert_eq!(tools.len(), 10);
     for tool in tools {
         let name = tool["name"].as_str().unwrap();
         let hints = &tool["annotations"];
-        assert_eq!(hints["readOnlyHint"], name != "suggest_changes", "{tool}");
+        assert_eq!(
+            hints["readOnlyHint"],
+            !matches!(name, "suggest_changes" | "prepare_design" | "layout_print"),
+            "{tool}"
+        );
         assert_ne!(hints["destructiveHint"], true, "{tool}");
         // Nicht jedes Programm löst Verweise auf oder versteht Typlisten mit „null“.
         for unsupported in ["$ref", "\"null\"", "nullable"] {
@@ -211,6 +215,7 @@ fn the_switch_applies_immediately_and_never_creates_a_collection() -> Result<()>
             "list_values" => json!({"field": "mineral"}),
             "get_specimen" => json!({"id": 1}),
             "get_photo" => json!({"photo_id": 1}),
+            "prepare_design" => json!({"name": "Fluorit"}),
             "suggest_changes" => json!({"changes": [{"mineral": "Gold"}]}),
             _ => json!({}),
         };
@@ -786,5 +791,260 @@ fn saving_waits_for_a_running_query() -> Result<()> {
     save(&mut app, None, fields, false, &[])?;
     assert!(start.elapsed() >= Duration::from_millis(200));
     query.join().unwrap()?;
+    Ok(())
+}
+
+fn label_png(client: &mut Client, arguments: Value) -> Result<Vec<u8>> {
+    use base64::{prelude::BASE64_STANDARD, Engine};
+    let image = client.content("show_design", arguments)?;
+    assert_eq!(image["type"], "image");
+    assert_eq!(image["mimeType"], "image/png");
+    Ok(BASE64_STANDARD.decode(image["data"].as_str().context("missing preview")?)?)
+}
+
+#[test]
+fn label_design_and_print_job_are_independent_suggestions() -> Result<()> {
+    let (home, mut store) = collection()?;
+    allow(&mut store, "suggest", false)?;
+    let path = folder(home.path()).join("Mineralien.sqlite");
+    let mut client = Client::start(home.path())?;
+    let old = client.call(
+        "prepare_design",
+        json!({"name":"Dosen","preset":"Kabinett"}),
+    )?;
+    store.execute_in(
+        Request::AcceptProposals {
+            names: vec![old["design_id"].as_str().unwrap().into()],
+            confirmed: true,
+        },
+        crystal_journey::Language::En,
+    )?;
+    let mut library = store.execute(Request::LabelLibrary)?;
+    let items = library["templates"][0]["design"]["items"]
+        .as_array()
+        .unwrap();
+    assert!(items
+        .iter()
+        .any(|i| i["field"] == "caption" && i["text"] == "Mineral collection"));
+    library["favorite"] = json!("saved:Dosen");
+    library["unreadable"] = json!(["Alt"]);
+    store.execute(Request::StoreLabelLibrary {
+        document: library.clone(),
+        migrate: false,
+    })?;
+    ask(
+        &mut store,
+        json!({"action":"assignLabelSize","ids":[3],"size":{"width":50,"height":30}}),
+    )?;
+    ask(
+        &mut store,
+        json!({"action":"changeLabelQueue","ids":[3,1],"remove":false}),
+    )?;
+    let queue = store.execute(Request::LabelQueue)?;
+    let before = fs::read(&path)?;
+    let draft = client.call("prepare_design", json!({
+        "name":" Dosen ", "preset":"Leere Fläche", "specimen_id":3, "paper":"#fff7dd",
+        "items":[{"field":"mineral","font":"Serif","bold":true,"box":{"x":5,"y":5,"w":90,"h":50}},
+                 {"field":"text","text":"Nr. {Nummer}"},{"field":"qr"}]
+    }))?;
+    let id = &draft["design_id"];
+    let png = label_png(&mut client, json!({"design_id":id}))?;
+    let image = image::load_from_memory(&png)?.into_rgb8();
+    assert_eq!(image.dimensions(), (800, 480));
+    assert_eq!(image.get_pixel(0, 0).0, [255, 247, 221]);
+    assert!(image.pixels().any(|p| p.0 == [0; 3]));
+
+    let plan = client.call(
+        "layout_print",
+        json!({
+            "design_id":id, "box_size_mm":{"width":40,"height":30}, "copies":2,
+            "format":"A5","mode":"paper","marks":false,"margin_mm":8,"gap_mm":1
+        }),
+    )?;
+    assert_eq!(plan["labels"], 4);
+    assert_eq!(plan["pages"], 1);
+    let slots = plan["first_page"].as_array().unwrap();
+    assert_eq!(slots.len(), 4);
+    for (slot, (specimen, width)) in slots.iter().zip([(3, 50), (3, 50), (1, 40), (1, 40)]) {
+        assert_eq!(slot["specimen_id"], specimen);
+        assert_eq!(slot["width"], width);
+        assert_eq!(slot["height"], 30);
+    }
+    let (entries, names) = proposals(&mut store)?;
+    assert_eq!(names, json!([id, plan["job_id"]]));
+    let job = &entries[1]["print"];
+    assert_eq!(job["rows"], queue);
+    assert_eq!(job["layout"]["items"], entries[0]["design"]["items"]);
+    assert_eq!(job["sheet"]["gapX"], 1);
+    assert_eq!(job["sheet"]["left"], 8);
+    assert_eq!(job["sheet"]["copies"], 2);
+    assert_eq!(job["mode"], "paper");
+    assert_eq!(job["marks"], false);
+    for confirmed in [false, true] {
+        assert_eq!(
+            accept(&mut store, &names, confirmed)?,
+            json!({"accepted":0,"left":2})
+        );
+    }
+    assert_eq!(accept(&mut store, &json!([id]), false)?["accepted"], 0);
+    assert_eq!(fs::read(&path)?, before);
+    assert_eq!(accept(&mut store, &json!([id]), true)?["accepted"], 1);
+    let saved = store.execute(Request::LabelLibrary)?;
+    assert_eq!(saved["favorite"], library["favorite"]);
+    assert_eq!(saved["unreadable"], library["unreadable"]);
+    assert_eq!(saved["templates"][1], library["templates"][0]);
+    let new = &saved["templates"][0];
+    assert_eq!(new["name"], "Dosen 2");
+    assert_eq!(new["sheet"]["width"], 50);
+    assert_eq!(new["design"]["items"][1]["text"], "Nr. {Nummer}");
+    assert!(!new.to_string().contains("specimen_id"));
+    assert_eq!(
+        accept(&mut store, &json!([plan["job_id"]]), true)?["accepted"],
+        0
+    );
+    assert_eq!(proposals(&mut store)?.0, json!([entries[1]]));
+    assert_eq!(store.execute(Request::LabelQueue)?, queue);
+    Ok(())
+}
+
+#[test]
+fn label_preview_filters_private_fields_before_expanding_placeholders() -> Result<()> {
+    let (home, mut store) = collection()?;
+    allow(&mut store, "suggest", false)?;
+    let mut client = Client::start(home.path())?;
+    let draft = client.call(
+        "prepare_design",
+        json!({
+            "name":"Vorbesitz","specimen_id":1,
+            "items":[{"field":"code"},{"field":"year"},{"field":"provenance"},
+                     {"field":"text","text":"Sammlung {Previous owner}"}]
+        }),
+    )?;
+    let show = json!({"design_id":draft["design_id"]});
+    let baseline = label_png(&mut client, show.clone())?;
+    let db = open(&folder(home.path()).join("Mineralien.sqlite"))?;
+    db.execute("UPDATE specimen SET year='1994' WHERE id=1", [])?;
+    allow(&mut store, "read", true)?;
+    let year = label_png(&mut client, show.clone())?;
+    assert!(year != baseline);
+    db.execute(
+        "INSERT INTO specimen_label(specimen_id,provenance) VALUES(1,'ex. coll. Muster')",
+        [],
+    )?;
+    assert!(label_png(&mut client, show.clone())? != year);
+    allow(&mut store, "read", false)?;
+    assert!(label_png(&mut client, show.clone())? == baseline);
+    assert!(!proposals(&mut store)?.0.to_string().contains("Muster"));
+    store.execute(Request::MoveToTrash { id: 1 })?;
+    let error = client.content("show_design", show).unwrap_err();
+    assert!(
+        error.to_string().contains("Specimen unavailable"),
+        "{error}"
+    );
+    label_png(
+        &mut client,
+        json!({"design_id":draft["design_id"],"specimen_id":2}),
+    )?;
+    allow(&mut store, "off", false)?;
+    assert!(client.content("show_design", json!({})).is_err());
+    Ok(())
+}
+
+#[test]
+fn label_defaults_work_in_read_mode_but_jobs_require_permission() -> Result<()> {
+    let (home, mut store) = collection()?;
+    let mut client = Client::start(home.path())?;
+    let png = label_png(&mut client, json!({}))?;
+    assert_eq!(
+        image::load_from_memory(&png)?.into_rgb8().dimensions(),
+        (800, 600)
+    );
+    for (tool, args) in [
+        ("prepare_design", json!({"name":"Neu"})),
+        ("layout_print", json!({"specimen_ids":[2]})),
+    ] {
+        let error = client.call(tool, args).unwrap_err();
+        assert!(error.to_string().contains("reading only"), "{error}");
+    }
+    assert_eq!(proposals(&mut store)?.1, json!([]));
+    allow(&mut store, "suggest", false)?;
+    let job = client.call(
+        "layout_print",
+        json!({
+            "specimen_ids":[2,1], "copies":2, "format":"A6", "box_size_mm":{"width":80,"height":120}
+        }),
+    )?;
+    assert_eq!(job["pages"], 4);
+    assert_eq!(job["first_page"].as_array().unwrap().len(), 1);
+    assert_eq!(job["first_page"][0]["specimen_id"], 2);
+    let job = &proposals(&mut store)?.0[0]["print"];
+    assert_eq!(job["layout"]["design"]["preset"], "Sammlungsdose");
+    assert_eq!(job["rows"][1]["id"], 1);
+    assert_eq!(job["marks"], true);
+    assert_eq!(store.execute(Request::LabelQueue)?, json!([]));
+    Ok(())
+}
+
+#[test]
+fn invalid_label_requests_leave_the_inbox_and_database_untouched() -> Result<()> {
+    let (home, mut store) = collection()?;
+    allow(&mut store, "suggest", false)?;
+    store.execute(Request::MoveToTrash { id: 3 })?;
+    let root = folder(home.path());
+    let path = root.join("Mineralien.sqlite");
+    let before = fs::read(&path)?;
+    let mut client = Client::start(home.path())?;
+    let invalid = json!({
+        "prepare_design": [
+            {}, {"name":"  "}, {"name":"A","specimen_id":3},
+            {"name":"B","logo":"file:///tmp/test"},
+            {"name":"C","box_size_mm":{"width":0,"height":10}},
+            {"name":"D","ink":"red"},
+            {"name":"E","items":[{"field":"code"},{"field":"code"}]},
+            {"name":"F","items":[{"field":"text"}]},
+            {"name":"G","items":[{"field":"code","box":{"x":99,"y":1,"w":8,"h":10}}]},
+            {"name":"H","items":[{"field":"source"}]}
+        ],
+        "layout_print": [
+            {}, {"specimen_ids":[2,2]}, {"specimen_ids":[3]},
+            {"specimen_ids":[1],"copies":101}, {"specimen_ids":[1],"margin_mm":200},
+            {"specimen_ids":[2],"print":true}, {"specimen_ids":[2],"design_id":"../1"}
+        ],
+        "show_design": [{"specimen_id":3}, {"specimen_id":99}, {"path":"/tmp/test"}]
+    });
+    for (tool, cases) in invalid.as_object().unwrap() {
+        for args in cases.as_array().unwrap() {
+            assert!(
+                client.content(tool, args.clone()).is_err(),
+                "{tool}: {args}"
+            );
+        }
+    }
+    assert_eq!(proposals(&mut store)?.1, json!([]));
+
+    // Selbst ein gültiger Entwurf darf nur aus dem Eingang gelesen werden.
+    let draft = client.call("prepare_design", json!({"name":"Archiv"}))?;
+    let id = draft["design_id"].as_str().unwrap();
+    let inbox = root.join("KI-Eingang");
+    fs::rename(inbox.join(format!("{id}.json")), root.join("1.json"))?;
+    for n in 1..=500 {
+        fs::write(inbox.join(format!("{n}.json")), b"{}")?;
+    }
+    std::os::unix::fs::symlink(root.join("1.json"), inbox.join("502.json"))?;
+    for id in ["../1", "1", "501", "502"] {
+        let error = client
+            .content("show_design", json!({"design_id":id}))
+            .unwrap_err();
+        assert!(!error.to_string().contains("KI-Eingang"), "{error}");
+    }
+    for (tool, args) in [
+        ("prepare_design", json!({"name":"Neu"})),
+        ("layout_print", json!({"specimen_ids":[2]})),
+    ] {
+        let error = client.call(tool, args).unwrap_err();
+        assert!(error.to_string().contains("still waiting"), "{error}");
+    }
+    assert_eq!(fs::read_dir(inbox)?.count(), 501);
+    assert_eq!(fs::read(&path)?, before);
     Ok(())
 }

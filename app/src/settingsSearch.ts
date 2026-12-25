@@ -80,16 +80,16 @@ export const mcpAccess = [
     value: "read",
     title: ["Nur lesen", "Read only"],
     hint: [
-      "Der Assistent kann Stufen, Fundorte und Fotovorschauen abrufen.",
-      "The assistant can view specimens, localities and photo previews.",
+      "Der Assistent kann Stufen, Fundorte, die Etikettenliste, Fotovorschauen und Etikettenvorschauen abrufen.",
+      "The assistant can view specimens, localities, the label list, photo previews and label previews.",
     ],
   },
   {
     value: "suggest",
     title: ["Lesen und vorschlagen", "Read and suggest"],
     hint: [
-      "Du entscheidest, welche neuen Stufen und Änderungen du übernimmst.",
-      "You decide which new specimens and changes to accept.",
+      "Du prüfst neue Stufen, Änderungen, Etikettendesigns und Druckaufträge in der App.",
+      "You review new specimens, changes, label designs and print jobs in the app.",
     ],
   },
 ] satisfies { value: Meta["mcp"]["access"]; title: Text; hint: Text }[];
