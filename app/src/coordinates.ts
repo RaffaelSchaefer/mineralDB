@@ -1,3 +1,5 @@
+import { locale, t } from "./i18n.ts";
+
 const decimal = /\d+(?:[.,]\d+)?/.source;
 const angle = new RegExp(
   String.raw`^(?:([NSOEW])\s?)?([+-]?)(${decimal})(?:\s?°(?:\s?(${decimal})\s?'(?:\s?(${decimal})\s?")?)?)?(?:\s?([NSOEW]))?$`,
@@ -55,21 +57,20 @@ export function parseCoordinates(value: string) {
 }
 
 // Keine Rundung beim erneuten Bearbeiten gespeicherter Koordinaten.
-const german = new Intl.NumberFormat("de-DE", {
-  useGrouping: false,
-  maximumSignificantDigits: 17,
-});
-
 export function formatCoordinates(lat: number, lon: number) {
-  return `${german.format(lat)}; ${german.format(lon)}`;
+  const format = new Intl.NumberFormat(locale(), {
+    useGrouping: false,
+    maximumSignificantDigits: 17,
+  });
+  return format.format(lat) + t("; ", ", ") + format.format(lon);
 }
 
-const degreesLabel = new Intl.NumberFormat("de-DE", {
-  maximumFractionDigits: 6,
-});
-
 export function coordinateLabel(lat: number, lon: number) {
+  const degreesLabel = new Intl.NumberFormat(locale(), {
+    maximumFractionDigits: 6,
+  });
   const north = degreesLabel.format(Math.abs(lat)) + (lat < 0 ? "° S" : "° N");
-  const east = degreesLabel.format(Math.abs(lon)) + (lon < 0 ? "° W" : "° O");
+  const east =
+    degreesLabel.format(Math.abs(lon)) + (lon < 0 ? "° W" : t("° O", "° E"));
   return `${north}, ${east}`;
 }

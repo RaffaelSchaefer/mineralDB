@@ -1,16 +1,36 @@
 import type { Place } from "./api";
+import { t } from "./i18n.ts";
 import type { Candidate, Match } from "./locationMatch";
 
 export type Result = { place: Place; match?: Match };
 export type Group = { rows: Result[]; count: number };
 export type Selection = Map<number, Candidate>;
 export const categories = {
-  mine: "Abbaustellen",
-  locality: "Orte und Gelände",
-  review: "Einzeln prüfen",
-  nearby: "Nur Umgebung",
-  missing: "Ohne Treffer",
+  mine: () => t("Abbaustellen", "Mining sites"),
+  locality: () => t("Orte und Gelände", "Places and terrain"),
+  review: () => t("Einzeln prüfen", "Review individually"),
+  nearby: () => t("Nur Umgebung", "Vicinity only"),
+  missing: () => t("Ohne Treffer", "No match"),
 };
+
+const englishTypes: Record<Candidate["type"], string> = {
+  Abbaustelle: "Mining site",
+  Siedlung: "Settlement",
+  Ortslage: "Locality",
+  Gletscher: "Glacier",
+  "Berg oder Hügel": "Mountain or hill",
+  Einzelobjekt: "Landmark",
+  Gelände: "Terrain",
+};
+
+export function candidateType({ type }: Candidate) {
+  return t(type, englishTypes[type]);
+}
+
+export function matchNote({ note, noteEn }: Match) {
+  return t(note, noteEn);
+}
+
 export type Category = keyof typeof categories;
 export type Filter = Category | "selected";
 

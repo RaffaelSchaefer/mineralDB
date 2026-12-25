@@ -151,8 +151,22 @@ nav button[aria-current]::before {
   border-radius: 4px;
   background: var(--accent);
 }
-nav button:last-child {
+nav .feedbackLinks {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
   margin-top: auto;
+}
+nav .feedbackLinks button.plain {
+  height: auto;
+  min-height: 40px;
+  padding-right: 8px;
+}
+nav .feedbackLinks span svg {
+  position: absolute;
+  right: 10px;
+  top: 12px;
+  color: var(--colorNeutralForeground3);
 }
 .app.collapsed {
   --side: 60px;
@@ -194,8 +208,14 @@ main > .fui-MessageBar {
 .collection h1 {
   margin-bottom: -2px;
 }
-.tools.actions {
-  gap: 4px;
+.collectionTitle .actions {
+  gap: 10px;
+}
+.collectionTitle .actions .fui-Button {
+  min-height: 36px;
+  padding-inline: 14px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .count {
   color: var(--muted);
@@ -210,6 +230,7 @@ main > .fui-MessageBar {
 }
 .table {
   --table-width: 884px;
+  --selection-width: 48px;
   margin-top: 8px;
   position: relative;
 }
@@ -223,12 +244,24 @@ main > .fui-MessageBar {
 .grid {
   display: grid;
   grid-template-columns:
-    48px 36px minmax(122px, 1.4fr) minmax(112px, 1.3fr)
+    var(--selection-width) 36px minmax(122px, 1.4fr) minmax(112px, 1.3fr)
     minmax(128px, 1.55fr) minmax(138px, 2fr) minmax(155px, 2fr)
     minmax(84px, 1fr) 52px;
   align-items: center;
   border-bottom: 1px solid var(--line);
   padding-right: 8px;
+}
+/* Allow for “Associated minerals”, the sort arrow and cell padding. */
+.table:lang(en) .grid {
+  --sort-space: 36px;
+  grid-template-columns:
+    var(--selection-width) 36px
+    minmax(calc(4em + var(--sort-space)), 1.4fr)
+    minmax(calc(3.75em + var(--sort-space)), 1.3fr)
+    minmax(calc(10em + var(--sort-space)), 1.55fr)
+    minmax(calc(2.75em + var(--sort-space)), 1.4fr)
+    minmax(calc(4em + var(--sort-space)), 2fr)
+    minmax(calc(4em + var(--sort-space)), 1fr) 52px;
 }
 .grid.head {
   position: sticky;
@@ -247,6 +280,10 @@ main > .fui-MessageBar {
 .grid.head button:hover {
   color: var(--accent);
 }
+.grid.head button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .grid > * {
   min-width: 0;
 }
@@ -257,7 +294,11 @@ main > .fui-MessageBar {
   white-space: nowrap;
   padding: 0 8px;
 }
+.table.noSelection {
+  --selection-width: 0px;
+}
 .grid.head > button.plain.photoSort {
+  grid-column: 2;
   justify-content: center;
   padding: 0;
   gap: 0;
@@ -273,7 +314,7 @@ main > .fui-MessageBar {
 .grid.head > :last-child {
   justify-content: center;
 }
-.grid > :first-child {
+.grid > .fui-Checkbox {
   display: flex;
   justify-content: center;
   align-items: center;
@@ -332,6 +373,25 @@ button.place.selected {
   min-height: 200px;
   margin: auto;
   color: var(--muted);
+}
+.emptyCollection {
+  overflow: auto;
+  padding-bottom: 22px;
+}
+.emptyCollection .empty {
+  min-height: min-content;
+}
+.emptyCollection h2 {
+  color: var(--colorNeutralForeground1);
+  font-size: 22px;
+  line-height: 1.3;
+}
+.emptyCollection .tools {
+  margin-top: 6px;
+  justify-content: center;
+}
+.emptyCollection .fui-Button {
+  min-height: 38px;
 }
 .empty > svg {
   font-size: 48px;
@@ -528,8 +588,7 @@ button.plain.thumb[aria-pressed="true"] {
 .form h2 {
   margin: 0;
 }
-.form .fui-RadioGroup,
-.settings .fui-RadioGroup {
+.form .fui-RadioGroup {
   flex-wrap: wrap;
   column-gap: 12px;
 }
@@ -543,27 +602,6 @@ button.plain.thumb[aria-pressed="true"] {
   margin-top: 8px;
   gap: 10px;
   overflow-wrap: anywhere;
-}
-.settings {
-  padding-top: 22px;
-}
-.settings h1 {
-  font-size: 24px;
-  line-height: 32px;
-  margin-bottom: 18px;
-}
-.settings article strong {
-  display: block;
-  margin: 10px 0 4px;
-}
-.settings p:last-child {
-  margin-bottom: 0;
-}
-.settings .fui-Switch {
-  margin-left: -8px;
-}
-.settings article .tools {
-  margin-top: 14px;
 }
 .mapPage {
   padding-bottom: 24px;
@@ -743,6 +781,9 @@ button.areaRow strong {
   .app:not(.collapsed) {
     --side: 210px;
   }
+  .size2 nav .feedbackLinks span svg {
+    display: none;
+  }
   .collection,
   .mapPage,
   .sheet {
@@ -773,10 +814,17 @@ button.areaRow strong {
 @media (max-width: 960px) {
   .table {
     --table-width: 708px;
+    --selection-width: 36px;
+  }
+  .table:lang(en) .grid {
+    --sort-space: 28px;
   }
   .grid {
     grid-template-columns:
-      36px 32px 1.1fr 1fr minmax(112px, 1.25fr) minmax(113px, 1.4fr)
+      var(--selection-width) 32px 1.1fr 1fr minmax(112px, 1.25fr) minmax(
+        113px,
+        1.4fr
+      )
       1.4fr 0.8fr 42px;
     padding-right: 4px;
   }

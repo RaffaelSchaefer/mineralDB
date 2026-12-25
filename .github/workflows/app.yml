@@ -2,10 +2,10 @@ name: App
 
 on:
   pull_request:
-    paths: ["app/**", ".github/workflows/app.yml"]
+    paths: ["app/**", ".github/ISSUE_TEMPLATE/**", ".github/workflows/app.yml"]
   push:
     branches: [main]
-    paths: ["app/**", ".github/workflows/app.yml"]
+    paths: ["app/**", ".github/ISSUE_TEMPLATE/**", ".github/workflows/app.yml"]
     # Ein Tag baut alles und veröffentlicht das Release.
     tags: ["v*"]
   # Testbuild ohne Release, die Bundles liegen danach als Artefakte am Lauf.

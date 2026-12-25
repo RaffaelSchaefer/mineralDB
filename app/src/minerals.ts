@@ -1,6 +1,7 @@
 export type Mineral = {
   id: string;
   name: string;
+  english?: string;
   formula?: string;
   system?: string;
   mohs?: string;
@@ -56,7 +57,10 @@ const variants = new Map([
   ["zinckenit", "Zinkenit"],
 ]);
 
-export function mineralLookup(entries: Mineral[]) {
+export function mineralLookup(
+  entries: Mineral[],
+  hasDetails?: (id: string) => boolean,
+) {
   const names = new Map<string, Mineral>();
   const aliases = new Map<string, Mineral | null>();
   for (const entry of entries) {
@@ -66,7 +70,13 @@ export function mineralLookup(entries: Mineral[]) {
       const element = key.split(",")[0];
       if (!names.has(element)) names.set(element, entry);
     }
-    for (const alias of entry.aliases) {
+    const labels = [...entry.aliases];
+    if (entry.english) {
+      labels.push(entry.english);
+      if (key.endsWith(", gediegen"))
+        labels.push(entry.english.replace(/^native | \(native\)$/iu, ""));
+    }
+    for (const alias of labels) {
       const alt = clean(alias).toLowerCase();
       const other = aliases.get(alt);
       aliases.set(alt, other === undefined || other === entry ? entry : null);
@@ -78,8 +88,13 @@ export function mineralLookup(entries: Mineral[]) {
   }
   return (name: string): Mineral | undefined => {
     const key = clean(name).toLowerCase();
+    // Ambiguous aliases, including names shared across languages, stay unresolved.
     const entry = names.get(key) ?? aliases.get(key);
-    if (entry?.formula || entry?.system || entry?.mohs) return entry;
+    if (
+      entry &&
+      (entry.formula || entry.system || entry.mohs || hasDetails?.(entry.id))
+    )
+      return entry;
     return undefined;
   };
 }

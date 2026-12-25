@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 import { useEffect, useMemo, useState } from "react";
 import {
   Button,
@@ -20,6 +21,7 @@ import {
 import type { Map as MapLibre } from "maplibre-gl";
 import { number, request, type Notice, type Place } from "./api";
 import {
+  candidateType,
   categories,
   checked,
   groupResults,
@@ -34,6 +36,7 @@ import {
 import { Confirm } from "./shared";
 import { useLocationScan } from "./useLocationScan";
 import { LocationPreview } from "./LocationPreview";
+import { localities, specimens } from "./PlaceResults";
 
 type Props = {
   places: Place[];
@@ -47,9 +50,6 @@ type Props = {
   notify: Notice;
 };
 type Outcome = { saved: number; specimens: number; skipped: number };
-const placeCount = (n: number) =>
-  number(n) + (n === 1 ? " Fundort" : " Fundorte");
-const specimens = (n: number) => number(n) + (n === 1 ? " Stufe" : " Stufen");
 const kinds = Object.keys(categories) as Category[];
 
 function Sources() {
@@ -60,27 +60,36 @@ function Sources() {
           size="small"
           appearance="subtle"
           icon={<Info20Regular />}
-          aria-label="Zur Fundorterkennung"
-          title="Zur Fundorterkennung"
+          aria-label={t("Zur Fundorterkennung", "About locality matching")}
+          title={t("Zur Fundorterkennung", "About locality matching")}
         />
       </PopoverTrigger>
       <PopoverSurface
         className="locationAbout"
-        aria-label="Zur Fundorterkennung"
+        aria-label={t("Zur Fundorterkennung", "About locality matching")}
       >
-        <h2>Lokaler Abgleich</h2>
+        <h2>{t("Lokaler Abgleich", "Offline matching")}</h2>
         <p>
-          Die App vergleicht Namen, Länder und geografische Hinweise. Mehrere
-          Angaben zur gleichen Abbaustelle lassen sich gemeinsam prüfen. Die
-          Originalnamen bleiben erhalten.
+          {t(
+            "Die App vergleicht Namen, Länder und geografische Hinweise. Mehrere Angaben zur gleichen Abbaustelle lassen sich gemeinsam prüfen. Die Originalnamen bleiben erhalten.",
+            "The app compares names, countries and geographic clues. You can review multiple entries for the same mining site together. The original names are kept.",
+          )}
         </p>
         <p>
-          Die Ortsdaten sind ein Auszug vom 21.12.2026. Kleine Fundstellen
-          können fehlen. Die Grundkarte wird wie gewohnt online geladen.
+          {t(
+            "Die Ortsdaten sind ein Auszug vom 21.12.2026. Kleine Fundstellen können fehlen. Die Grundkarte wird wie gewohnt online geladen.",
+            "The gazetteer is an extract from December 21, 2026. Some small sites may be missing. The base map still loads online.",
+          )}
         </p>
         <small>
-          Wikidata (CC0), GeoNames (CC BY 4.0), © OpenStreetMap-Mitwirkende
-          (ODbL 1.0, ausgewählte Steinbrüche in Mitteleuropa), Natural Earth.
+          Wikidata (CC0), GeoNames (CC BY 4.0), ©{" "}
+          {t("OpenStreetMap-Mitwirkende", "OpenStreetMap contributors")} (ODbL
+          1.0,{" "}
+          {t(
+            "ausgewählte Steinbrüche in Mitteleuropa",
+            "selected quarries in Central Europe",
+          )}
+          ), Natural Earth.
         </small>
       </PopoverSurface>
     </Popover>
@@ -94,14 +103,21 @@ export function LocationReview(props: Props) {
     return (
       <>
         <div className="mapHeading">
-          <h1>Fundorte automatisch erkennen</h1>
-          <Button onClick={() => close()}>Abbrechen</Button>
+          <h1>
+            {t(
+              "Fundorte automatisch erkennen",
+              "Match localities automatically",
+            )}
+          </h1>
+          <Button onClick={() => close()}>{t("Abbrechen", "Cancel")}</Button>
         </div>
         <div className="scanProgress">
           {error ? (
             <>
               <p role="alert">{error}</p>
-              <Button onClick={retry}>Erneut versuchen</Button>
+              <Button onClick={retry}>
+                {t("Erneut versuchen", "Try again")}
+              </Button>
             </>
           ) : (
             <>
@@ -109,17 +125,21 @@ export function LocationReview(props: Props) {
                 size="small"
                 label={
                   done === undefined
-                    ? "Ortsverzeichnis wird geladen …"
-                    : "Fundorte werden abgeglichen …"
+                    ? t(
+                        "Ortsverzeichnis wird geladen …",
+                        "Loading the gazetteer…",
+                      )
+                    : t("Fundorte werden abgeglichen …", "Matching localities…")
                 }
               />
               <ProgressBar
-                aria-label="Fortschritt"
+                aria-label={t("Fortschritt", "Progress")}
                 value={done}
                 max={places.length}
               />
               <p>
-                {number(done ?? 0)} von {placeCount(places.length)} geprüft
+                {number(done ?? 0)} {t("von", "of")} {localities(places.length)}{" "}
+                {t("geprüft", "checked")}
               </p>
             </>
           )}
@@ -155,6 +175,7 @@ function Results({
     [rows, filter, query, selected],
   );
   const mine = filter === "mine";
+  const direct = counts.mine + counts.locality;
   const visible = groups.flatMap((g) => g.rows);
   const current =
     groups.find((g) => g.rows[0].place.id === picked) ?? groups[0];
@@ -185,16 +206,25 @@ function Results({
     setConfirm(false);
     try {
       const result = await request<Outcome>("applyLocations", { locations });
+      const saved = localities(result.saved);
+      const affected = specimens(result.specimens);
+      const skipped =
+        result.skipped === 1
+          ? t(
+              " Ein inzwischen geänderter oder fehlender Fundort wurde übersprungen.",
+              " Skipped 1 changed or missing locality.",
+            )
+          : result.skipped
+            ? t(
+                ` ${number(result.skipped)} inzwischen geänderte oder fehlende Fundorte übersprungen.`,
+                ` Skipped ${number(result.skipped)} changed or missing localities.`,
+              )
+            : "";
       notify(
-        placeCount(result.saved) +
-          " für " +
-          specimens(result.specimens) +
-          " verortet." +
-          (result.skipped
-            ? " " +
-              number(result.skipped) +
-              " inzwischen geänderte oder fehlende Fundorte übersprungen."
-            : ""),
+        t(
+          `${saved} für ${affected} verortet.`,
+          `Mapped ${saved} for ${affected}.`,
+        ) + skipped,
       );
       refresh();
       close();
@@ -208,12 +238,20 @@ function Results({
       <div className="mapHeading">
         <div>
           <div className="tools">
-            <h1>Fundorte automatisch erkennen</h1>
+            <h1>
+              {t(
+                "Fundorte automatisch erkennen",
+                "Match localities automatically",
+              )}
+            </h1>
             <Sources />
           </div>
           <output>
-            {placeCount(rows.length)} geprüft ·{" "}
-            {number(counts.mine + counts.locality)} direkte Vorschläge
+            {localities(rows.length)} {t("geprüft", "checked")} ·{" "}
+            {number(direct)}{" "}
+            {direct === 1
+              ? t("direkter Vorschlag", "direct match")
+              : t("direkte Vorschläge", "direct matches")}
           </output>
         </div>
         <Button
@@ -221,12 +259,12 @@ function Results({
           disabled={saving}
           onClick={() => leave()}
         >
-          Zur Karte
+          {t("Zur Karte", "Back to map")}
         </Button>
       </div>
       {offline && (
         <output className="reviewOffline">
-          Kartenhintergrund nicht verfügbar
+          {t("Kartenhintergrund nicht verfügbar", "Base map unavailable")}
         </output>
       )}
       {current && (
@@ -242,20 +280,26 @@ function Results({
       )}
       <div className="reviewList" aria-busy={saving} inert={saving}>
         <Select
-          aria-label="Trefferart"
+          aria-label={t("Trefferart", "Match type")}
           value={filter}
           onChange={(_, d) => change(d.value as Filter)}
         >
           {kinds.map((k) => (
             <option key={k} value={k}>
-              {categories[k]} · {placeCount(counts[k])}
+              {categories[k]()} · {localities(counts[k])}
             </option>
           ))}
-          <option value="selected">Meine Auswahl ({number(n)})</option>
+          <option value="selected">
+            {t("Meine Auswahl", "My selection")} ({number(n)})
+          </option>
         </Select>
         <SearchBox
-          aria-label="Vorschläge durchsuchen"
-          placeholder="Fundort oder Land suchen"
+          dismiss={{ "aria-label": t("Suche löschen", "Clear search") }}
+          aria-label={t("Vorschläge durchsuchen", "Search suggestions")}
+          placeholder={t(
+            "Fundort oder Land suchen",
+            "Search by locality or country",
+          )}
           value={query}
           onChange={(_, d) => change(filter, d.value)}
         />
@@ -264,8 +308,11 @@ function Results({
             <Checkbox
               label={
                 groups.length === 1
-                  ? "Abbaustelle auswählen"
-                  : "Alle " + number(groups.length) + " Abbaustellen"
+                  ? t("Abbaustelle auswählen", "Select mining site")
+                  : t(
+                      `Alle ${number(groups.length)} Abbaustellen`,
+                      `All ${number(groups.length)} mining sites`,
+                    )
               }
               checked={checked(visible, selected)}
               onChange={(_, d) =>
@@ -273,9 +320,9 @@ function Results({
               }
             />
           ) : (
-            <span>{placeCount(visible.length)}</span>
+            <span>{localities(visible.length)}</span>
           )}
-          <span>Stufen</span>
+          <span>{t("Stufen", "Specimens")}</span>
         </div>
         <div className="scroll reviewRows" key={filter + ":" + query}>
           {groups.slice(0, limit).map((group) => {
@@ -291,7 +338,7 @@ function Results({
               >
                 {isMine && (
                   <Checkbox
-                    aria-label={title + " auswählen"}
+                    aria-label={t(title + " auswählen", "Select " + title)}
                     checked={checked(group.rows, selected)}
                     onChange={(_, d) => {
                       pick(place.id);
@@ -307,7 +354,9 @@ function Results({
                 >
                   <span>
                     {chosen && !isMine && (
-                      <Checkmark16Regular aria-label="Ausgewählt" />
+                      <Checkmark16Regular
+                        aria-label={t("Ausgewählt", "Selected")}
+                      />
                     )}
                     {title}
                     {isMine ? (
@@ -315,7 +364,7 @@ function Results({
                         {[
                           place.country,
                           count > 1
-                            ? placeCount(count)
+                            ? localities(count)
                             : place.name.split(/[,;]/)[1]?.trim(),
                         ]
                           .filter(Boolean)
@@ -325,7 +374,7 @@ function Results({
                       match && (
                         <small>
                           {(chosen ?? match.point).name} ·{" "}
-                          {(chosen ?? match.point).type}
+                          {candidateType(chosen ?? match.point)}
                         </small>
                       )
                     )}
@@ -338,14 +387,25 @@ function Results({
           {!groups.length && (
             <p>
               {query
-                ? "Keine passenden Fundorte gefunden."
+                ? t(
+                    "Keine passenden Fundorte gefunden.",
+                    "No matching localities found.",
+                  )
                 : filter === "selected"
-                  ? "Noch keine Position ausgewählt."
-                  : "Keine Fundorte in dieser Gruppe."}
+                  ? t(
+                      "Noch keine Position ausgewählt.",
+                      "No position selected yet.",
+                    )
+                  : t(
+                      "Keine Fundorte in dieser Gruppe.",
+                      "No localities in this group.",
+                    )}
             </p>
           )}
           {limit < groups.length && (
-            <Button onClick={() => more(limit + 100)}>Weitere anzeigen</Button>
+            <Button onClick={() => more(limit + 100)}>
+              {t("Weitere anzeigen", "Show more")}
+            </Button>
           )}
         </div>
         <div className="reviewFooter">
@@ -354,52 +414,75 @@ function Results({
               <div className="locationLine">
                 <Link
                   onClick={() => change("selected")}
-                  title="Auswahl anzeigen"
+                  title={t("Auswahl anzeigen", "Show selection")}
                 >
-                  {placeCount(n)} · {specimens(total)}
+                  {localities(n)} · {specimens(total)}
                 </Link>
                 <Button
                   appearance="subtle"
                   size="small"
-                  title="Auswahl leeren"
-                  aria-label="Auswahl leeren"
+                  title={t("Auswahl leeren", "Clear selection")}
+                  aria-label={t("Auswahl leeren", "Clear selection")}
                   icon={<Dismiss16Regular />}
                   onClick={() => select(new Map())}
                 />
               </div>
               <Button appearance="primary" onClick={() => setConfirm(true)}>
-                {saving ? "Wird gespeichert …" : "Auswahl übernehmen"}
+                {saving
+                  ? t("Wird gespeichert …", "Saving…")
+                  : t("Auswahl übernehmen", "Apply selection")}
               </Button>
             </>
           ) : (
             <p>
               {mine
-                ? "Wähle die Abbaustellen aus, deren Position du übernehmen möchtest."
+                ? t(
+                    "Wähle die Abbaustellen aus, deren Position du übernehmen möchtest.",
+                    "Select the mining sites whose positions you want to save.",
+                  )
                 : filter === "review" || filter === "locality"
-                  ? "Prüfe jede Position einzeln in der Vorschau."
-                  : "Nur bestätigte Positionen werden gespeichert."}
+                  ? t(
+                      "Prüfe jede Position einzeln in der Vorschau.",
+                      "Check each position in the preview.",
+                    )
+                  : t(
+                      "Nur bestätigte Positionen werden gespeichert.",
+                      "Only confirmed positions will be saved.",
+                    )}
             </p>
           )}
         </div>
       </div>
       {confirm && (
         <Confirm
-          title={placeCount(n) + " verorten?"}
+          title={t(`${localities(n)} verorten?`, `Map ${localities(n)}?`)}
           text={
-            "Die Auswahl gilt für " +
-            specimens(total) +
-            ". " +
+            t(
+              `Die Auswahl gilt für ${specimens(total)}. `,
+              `This selection applies to ${specimens(total)}. `,
+            ) +
             (mines < n
-              ? "Davon hast du " +
-                placeCount(n - mines) +
-                " einzeln ausgewählt. "
+              ? t(
+                  `Davon hast du ${localities(n - mines)} einzeln ausgewählt. `,
+                  `You selected ${localities(n - mines)} individually. `,
+                )
               : "") +
-            "Bereits gespeicherte Positionen bleiben erhalten." +
+            t(
+              "Bereits gespeicherte Positionen bleiben erhalten.",
+              "Previously saved positions will be kept.",
+            ) +
             (hasUndo
-              ? " Danach lässt sich nur diese neue Übernahme rückgängig machen."
+              ? t(
+                  " Danach lässt sich nur diese neue Übernahme rückgängig machen.",
+                  " After saving, you can only undo this new batch.",
+                )
               : "")
           }
-          action={n === 1 ? "Position speichern" : "Positionen speichern"}
+          action={
+            n === 1
+              ? t("Position speichern", "Save position")
+              : t("Positionen speichern", "Save positions")
+          }
           accept={apply}
           cancel={() => setConfirm(false)}
         />

@@ -1,6 +1,8 @@
+import { language, locale, localizeError, type Language } from "./i18n";
 import { invoke } from "@tauri-apps/api/core";
 import { useState, useEffect } from "react";
 import type { Rule } from "./search";
+import type { FactField } from "./factFields";
 
 export interface Place {
   id: number;
@@ -17,6 +19,7 @@ export interface Meta {
   showHidden: boolean;
   count: number;
   onboarding: boolean;
+  trashed: number;
   /** Warnschwelle für außergewöhnlich hohe Werte in Eurocent. */
   valueLimit: number | null;
   refs: number;
@@ -77,40 +80,60 @@ export type Page =
   | "Sammlung"
   | "Fotos"
   | "Fundstellenkarte"
+  | "Etiketten"
   | "Papierkorb"
   | "Einstellungen";
-export type Prefs = {
+export type Features = {
+  galleryEnabled: boolean;
+  mapEnabled: boolean;
+  labelsEnabled: boolean;
+  excelEnabled: boolean;
+};
+export type Prefs = Features & {
+  language: Language;
   theme: "light" | "dark" | "system";
   size: number;
   convert: boolean;
   atlas: boolean;
   mineralFacts: boolean;
+  factFields: FactField[];
   locationSuggestions: boolean;
 };
 export type Notice = (text: string, error?: boolean) => void;
 
-export function request<T>(action: string, params: object = {}): Promise<T> {
-  return invoke("request", { req: { action, ...params } });
+// Keep native error text until render for views that can change language in place.
+export function rawRequest<T>(action: string, params: object = {}): Promise<T> {
+  return invoke<T>("request", {
+    req: { action, ...params },
+    language: language(),
+  });
 }
-export const number = (n: number) => n.toLocaleString("de-DE");
+export function request<T>(action: string, params: object = {}): Promise<T> {
+  return rawRequest<T>(action, params).catch((error) => {
+    throw localizeError(String(error));
+  });
+}
+export const number = (n: number) => n.toLocaleString(locale());
 export function amount(f: Pick<Fields, "cents" | "currency">, convert = false) {
   if (f.cents === null) return "";
   const dm = f.currency === "DM";
   const value = f.cents / 100;
-  return (
-    value.toLocaleString("de-DE", {
-      minimumFractionDigits: f.cents % 100 ? 2 : 0,
-    }) +
-    (dm ? " DM" : " €") +
-    (dm && convert
-      ? " (≈ " +
-        (value / 1.95583).toLocaleString("de-DE", {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        }) +
-        " €)"
-      : "")
-  );
+  const original = value.toLocaleString(locale(), {
+    minimumFractionDigits: f.cents % 100 ? 2 : 0,
+  });
+  const symbol = dm ? "DM" : "€";
+  const formatted =
+    language() === "en"
+      ? (dm ? "DM " : "€") + original
+      : original + " " + symbol;
+  if (!dm || !convert) return formatted;
+  const euros = (value / 1.95583)
+    .toLocaleString(locale(), {
+      style: "currency",
+      currency: "EUR",
+    })
+    .replaceAll("\u00a0", " ");
+  return formatted + " (≈ " + euros + ")";
 }
 export function useQuery<T>(
   action: string,
@@ -132,7 +155,7 @@ export function useQuery<T>(
     let live = true;
     const timer = setTimeout(
       () =>
-        request<T>(action, JSON.parse(key))
+        rawRequest<T>(action, JSON.parse(key))
           .then((data) => {
             if (live) set({ data, key, version });
           })
@@ -146,9 +169,11 @@ export function useQuery<T>(
       clearTimeout(timer);
     };
   }, [key, action, version, delay, revalidate]);
-  return result?.key === key && result.version === version
-    ? result
-    : { data: undefined, error: undefined };
+  if (result?.key !== key || result.version !== version)
+    return { data: undefined, error: undefined };
+  return result.error
+    ? { ...result, error: localizeError(result.error) }
+    : result;
 }
 export const pickPhotos = () => request<string[]>("choosePhotos");
 export function safeName(path: string) {

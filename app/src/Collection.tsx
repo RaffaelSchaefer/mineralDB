@@ -26,14 +26,17 @@ import {
   Image16Regular,
   Link16Regular,
   ImageMultipleRegular,
-  ArrowImport20Regular,
+  BookOpen20Regular,
+  Delete20Regular,
   MoreHorizontal16Regular,
+  Tag20Regular,
 } from "@fluentui/react-icons";
 import {
   initial,
   number,
   useQuery,
   type Detail,
+  type Features,
   type Filter,
   type Row,
   type Meta,
@@ -41,22 +44,27 @@ import {
 } from "./api";
 import { PhotoActions, PhotoViewer } from "./PhotoTools";
 import { Acquisition, exportXlsx, Photo } from "./shared";
-import { canRank, conditions, removeLast, type Search } from "./search";
+import { t } from "./i18n.ts";
+import {
+  canRank,
+  conditions,
+  removeLast,
+  searchFieldLabel,
+  type Search,
+} from "./search";
 import { SearchControls } from "./SearchControls";
 import { createHighlights } from "./Highlight";
 
-const columns = [
-  ["code", "Nummer", "Ohne Nummer"],
-  ["mineral", "Mineral", "Ohne Namen"],
-  ["companions", "Paragenese"],
-  ["form", "Ausprägung"],
-  ["place", "Fundort"],
-  ["country", "Land"],
-] as const;
-const hidden = [
-  ["kind", "Erwerb"],
-  ["value", "Wert"],
-];
+import { listOrder } from "./navigation";
+
+function sortLabel(label: string) {
+  return t(`Nach ${label} sortieren`, `Sort by ${label.toLowerCase()}`);
+}
+
+function specimenLabel(count: number) {
+  return count === 1 ? t("Stufe", "specimen") : t("Stufen", "specimens");
+}
+
 export function useResults(
   f: Filter,
   version: number,
@@ -84,6 +92,10 @@ export function useResults(
 
 type Props = {
   results: ReturnType<typeof useResults>;
+  selection?: ReadonlySet<number>;
+  setSelection: (selection: ReadonlySet<number>) => void;
+  labels: () => void;
+  features: Features;
   anchor?: number;
   meta: Meta;
   filter: Filter;
@@ -93,13 +105,18 @@ type Props = {
   notify: Notice;
   refresh: () => void;
   collection: () => void;
-  startImport: () => void;
+  startTutorial: () => void;
+  showTrash: () => void;
   size: number;
   scrollRef: RefObject<number>;
 };
 export default function Collection({
   meta,
   results: { data: ids, error },
+  selection = new Set<number>(),
+  setSelection,
+  labels,
+  features,
   anchor,
   filter: f,
   change,
@@ -108,11 +125,11 @@ export default function Collection({
   notify,
   refresh,
   collection,
-  startImport,
+  startTutorial,
+  showTrash,
   size,
   scrollRef,
 }: Props) {
-  const [selection, setSelection] = useState(new Set<number>());
   const [exporting, setExporting] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState<Row>();
@@ -130,8 +147,6 @@ export default function Collection({
     scrollRef.current = 0;
     if (list.current) list.current.scrollTop = 0;
     setView((v) => ({ ...v, top: 0 }));
-    // Eine reine Umsortierung ändert die ausgewählten Stufen nicht.
-    if (patch.q !== undefined || patch.rules) setSelection(new Set());
     change({ ...f, ...patch });
   };
   function search(next: Search) {
@@ -182,60 +197,125 @@ export default function Collection({
     "rows",
     visible.length ? { ids: visible } : null,
   );
+  if (!f.photos && !meta.count)
+    return (
+      <section className="collection emptyCollection">
+        <h1>{t("Sammlung", "Collection")}</h1>
+        <div className="empty">
+          <img width="80" height="80" src="/crystal-journey.svg" alt="" />
+          <h2>
+            {meta.trashed
+              ? t("Deine Sammlung ist leer", "Your collection is empty")
+              : t("Deine erste Stufe", "Your first specimen")}
+          </h2>
+          <p>
+            {meta.trashed
+              ? t(
+                  "Du kannst gelöschte Stufen aus dem Papierkorb zurückholen oder eine neue Stufe anlegen.",
+                  "Restore specimens from Trash or add a new specimen.",
+                )
+              : t(
+                  "Starte mit einem Mineralnamen. Fundort und Fotos kannst du direkt beim Anlegen oder später hinzufügen.",
+                  "Start with a mineral name. You can add the locality and photos now or come back to them later.",
+                )}
+          </p>
+          <div className="tools">
+            <Button
+              appearance="primary"
+              data-tutorial="add"
+              icon={<Add20Regular />}
+              onClick={add}
+            >
+              {t("Neue Stufe", "New specimen")}
+            </Button>
+            {meta.trashed ? (
+              <Button icon={<Delete20Regular />} onClick={showTrash}>
+                {t("Zum Papierkorb", "Open Trash")}
+              </Button>
+            ) : (
+              <Button icon={<BookOpen20Regular />} onClick={startTutorial}>
+                {t("Rundgang starten", "Take a tour")}
+              </Button>
+            )}
+          </div>
+        </div>
+      </section>
+    );
   const sortBy = (key: string) =>
     update({ sort: key, desc: f.sort === key ? !f.desc : key === "photo" });
+  const columns = [
+    ["code", t("Nummer", "Number"), t("Ohne Nummer", "No number")],
+    ["mineral", searchFieldLabel("mineral"), t("Ohne Namen", "Unnamed")],
+    ["companions", searchFieldLabel("companions")],
+    ["form", searchFieldLabel("form")],
+    ["place", searchFieldLabel("place")],
+    ["country", searchFieldLabel("country")],
+  ] as const;
+  const hidden = [
+    ["kind", t("Erwerb", "Acquisition")],
+    ["value", t("Wert", "Value")],
+  ];
+  const moreSort = t(
+    "Nach Erwerb oder Wert sortieren",
+    "Sort by acquisition or value",
+  );
   const photoSortLabel =
     f.sort === "photo" && f.desc
-      ? "Stufen ohne Foto zuerst anzeigen"
-      : "Stufen mit Foto zuerst anzeigen";
+      ? t(
+          "Stufen ohne Foto zuerst anzeigen",
+          "Show specimens without photos first",
+        )
+      : t(
+          "Stufen mit Foto zuerst anzeigen",
+          "Show specimens with photos first",
+        );
   const arrow = f.desc ? <ArrowDown16Regular /> : <ArrowUp16Regular />;
+  const selectable = features.excelEnabled || features.labelsEnabled;
   const full = ids?.length && ids.length === selection.size;
   const exportCount = selection.size || ids?.length || 0;
+  const exportLabel =
+    number(exportCount) +
+    (selection.size ? t(" ausgewählte ", " selected ") : " ") +
+    specimenLabel(exportCount);
   async function exportRows() {
     if (!ids?.length || exporting) return;
     setExporting(true);
     try {
-      // Auch bei manueller Auswahl gilt die Reihenfolge der Tabelle.
-      const selected = selection.size
-        ? ids.filter((id) => selection.has(id))
-        : ids;
-      await exportXlsx(selected, notify);
+      await exportXlsx(listOrder(ids, selection), notify);
     } finally {
       setExporting(false);
     }
   }
   const count = (
     <span className="count" aria-live="polite">
-      {selection.size > 0 ? number(selection.size) + " ausgewählt · " : ""}
+      {selectable && selection.size > 0
+        ? number(selection.size) + t(" ausgewählt · ", " selected · ")
+        : ""}
       {ids
-        ? number(ids.length) +
-          " von " +
-          number(total) +
-          " Stufen" +
-          (f.photos ? " mit Foto" : "")
-        : "Suche …"}
+        ? `${number(ids.length)} ${t("von", "of")} ${number(total)} ${specimenLabel(total)}` +
+          (f.photos ? t(" mit Foto", " with photos") : "")
+        : t("Suche …", "Searching …")}
     </span>
   );
-  const toggle = (id: number) =>
-    setSelection((old) => {
-      const next = new Set(old);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
+  const toggle = (id: number) => {
+    const next = new Set(selection);
+    if (!next.delete(id)) next.add(id);
+    setSelection(next);
+  };
   return (
     <section className="collection">
       {zoom && viewer.data?.photos.length ? (
         <PhotoViewer
           photos={viewer.data.photos}
           initialId={zoom.photo!}
-          title={zoom.mineral || zoom.code || "Ohne Namen"}
+          title={zoom.mineral || zoom.code || t("Ohne Namen", "Unnamed")}
           open={() => open(zoom.id)}
           close={() => setZoom(undefined)}
         />
       ) : null}
       {viewer.error && <div role="alert">{viewer.error}</div>}
       <div className="tools collectionTitle">
-        <h1>{f.photos ? "Fotos" : "Sammlung"}</h1>
+        <h1>{f.photos ? t("Fotos", "Photos") : t("Sammlung", "Collection")}</h1>
         {!f.photos && (
           <div className="tools actions">
             <Button
@@ -244,41 +324,60 @@ export default function Collection({
               icon={<Add20Regular />}
               onClick={add}
             >
-              Neue Stufe
+              {t("Neue Stufe", "New specimen")}
             </Button>
-            {!meta.count && (
+            {features.excelEnabled && (
               <Button
+                data-tutorial="excel"
                 appearance="subtle"
-                icon={<ArrowImport20Regular />}
-                onClick={startImport}
+                disabled={!ids?.length || exporting}
+                icon={
+                  exporting ? (
+                    <Spinner size="tiny" />
+                  ) : (
+                    <ArrowExportLtr20Regular />
+                  )
+                }
+                title={t(
+                  `${exportLabel} als Excel-Datei (.xlsx) exportieren`,
+                  `Export ${exportLabel} to Excel (.xlsx)`,
+                )}
+                onClick={exportRows}
               >
-                Importieren
+                {exporting
+                  ? t("Export läuft …", "Exporting …")
+                  : selection.size
+                    ? t("Auswahl als Excel", "Selection to Excel")
+                    : t("Treffer als Excel", "Results to Excel")}
               </Button>
             )}
-            <Button
-              appearance="subtle"
-              disabled={!ids?.length || exporting}
-              icon={
-                exporting ? (
-                  <Spinner size="tiny" />
-                ) : (
-                  <ArrowExportLtr20Regular />
-                )
-              }
-              title={
-                number(exportCount) +
-                (selection.size ? " ausgewählte " : " ") +
-                (exportCount === 1 ? "Stufe" : "Stufen") +
-                " als Excel-Datei (.xlsx) exportieren"
-              }
-              onClick={exportRows}
-            >
-              {exporting
-                ? "Export läuft …"
-                : selection.size
-                  ? "Auswahl als Excel …"
-                  : "Treffer als Excel …"}
-            </Button>
+            {features.labelsEnabled && (
+              <Button
+                data-tutorial="labels"
+                appearance="subtle"
+                disabled={!ids?.length || exporting}
+                icon={<Tag20Regular />}
+                title={
+                  selection.size
+                    ? t(
+                        "Etikettengrößen für die Auswahl festlegen",
+                        "Set label sizes for the selection",
+                      )
+                    : ids && ids.length < meta.count
+                      ? t(
+                          "Etikettengrößen für die Treffer festlegen",
+                          "Set label sizes for the results",
+                        )
+                      : t(
+                          "Leeren Druckauftrag öffnen. Markiere zuerst Stufen oder grenze die Liste ein.",
+                          "Open an empty print job. Select specimens or narrow down the list first.",
+                        )
+                }
+                onClick={labels}
+              >
+                {t("Etiketten", "Labels")}
+              </Button>
+            )}
           </div>
         )}
         {count}
@@ -287,57 +386,66 @@ export default function Collection({
       {error || rowError ? (
         <div role="alert">{error || rowError}</div>
       ) : !ids ? (
-        <Spinner label="Sammlung wird geladen …" />
+        <Spinner label={t("Sammlung wird geladen …", "Loading collection …")} />
       ) : !ids.length ? (
         <div className="empty">
           {total === 0 && f.photos ? (
             <>
               <ImageMultipleRegular />
-              <h2>Keine Fotos sichtbar</h2>
+              <h2>{t("Keine Fotos sichtbar", "No photos visible")}</h2>
               <p>
                 {meta.refs > 0 && (
                   <>
                     {number(meta.refs)}{" "}
                     {meta.refs === 1
-                      ? "Stufe hat einen Fotoverweis"
-                      : "Stufen haben Fotoverweise"}{" "}
-                    aus der Tabelle.
+                      ? t(
+                          "Stufe hat einen Fotoverweis aus der Tabelle.",
+                          "specimen has a photo reference from the spreadsheet.",
+                        )
+                      : t(
+                          "Stufen haben Fotoverweise aus der Tabelle.",
+                          "specimens have photo references from the spreadsheet.",
+                        )}
                     <br />
                   </>
                 )}
-                Öffne eine Stufe und wähle „Foto hinzufügen“ oder ordne einen
-                Fotoordner in den Einstellungen zu.
+                {!meta.count
+                  ? t(
+                      "Lege in der Sammlung eine Stufe an und füge ihr ein Foto hinzu.",
+                      "Add your first specimen in Collection and attach a photo.",
+                    )
+                  : t(
+                      "Öffne eine Stufe und wähle „Foto hinzufügen“. Du kannst jedes Foto direkt auswählen, egal wie die Datei heißt.",
+                      "Open a specimen and choose “Add photo”. You can select any photo, whatever its file name.",
+                    )}
               </p>
               <Button appearance="primary" onClick={collection}>
-                Zur Sammlung
-              </Button>
-            </>
-          ) : total === 0 ? (
-            <>
-              <h2>Deine Sammlung ist leer</h2>
-              <p>
-                Importiere eine ODS-Tabelle oder lege eine neue Stufe an.
-                Gelöschte Stufen kannst du im Papierkorb wiederherstellen.
-              </p>
-              <Button appearance="primary" onClick={startImport}>
-                Sammlung importieren
+                {t("Zur Sammlung", "Go to collection")}
               </Button>
             </>
           ) : (
             <>
-              <h2>Keine Treffer</h2>
+              <h2>{t("Keine Treffer", "No results")}</h2>
               {query.rules.length > 0 && (
                 <Button onClick={() => search(removeLast(f))}>
-                  Letzten Filter entfernen
+                  {t("Letzten Filter entfernen", "Remove last filter")}
                 </Button>
               )}
-              <Button onClick={reset}>Suche und Filter zurücksetzen</Button>
+              <Button onClick={reset}>
+                {t("Suche und Filter zurücksetzen", "Reset search and filters")}
+              </Button>
             </>
           )}
         </div>
       ) : (
         <div
-          className={f.photos ? "gallery scroll" : "table scroll"}
+          className={
+            f.photos
+              ? "gallery scroll"
+              : selectable
+                ? "table scroll"
+                : "table scroll noSelection"
+          }
           ref={list}
           onScroll={(e) => {
             const top = e.currentTarget.scrollTop;
@@ -347,11 +455,13 @@ export default function Collection({
         >
           {!f.photos && (
             <div className="grid head">
-              <Checkbox
-                aria-label="Alle Treffer auswählen"
-                checked={full ? true : selection.size ? "mixed" : false}
-                onChange={() => setSelection(new Set(full ? [] : ids))}
-              />
+              {selectable && (
+                <Checkbox
+                  aria-label={t("Alle Treffer auswählen", "Select all results")}
+                  checked={full ? true : selection.size ? "mixed" : false}
+                  onChange={() => setSelection(new Set(full ? [] : ids))}
+                />
+              )}
               <button
                 type="button"
                 className="plain photoSort"
@@ -367,9 +477,9 @@ export default function Collection({
                   key={key}
                   className="plain"
                   onClick={() => sortBy(key)}
-                  title={"Nach " + label + " sortieren"}
+                  title={sortLabel(label)}
                 >
-                  {label}
+                  <span>{label}</span>
                   {f.sort === key && arrow}
                 </button>
               ))}
@@ -377,8 +487,8 @@ export default function Collection({
                 <MenuTrigger disableButtonEnhancement>
                   <button
                     className="plain"
-                    title="Nach Erwerb oder Wert sortieren"
-                    aria-label="Nach Erwerb oder Wert sortieren"
+                    title={moreSort}
+                    aria-label={moreSort}
                   >
                     <MoreHorizontal16Regular />
                     {hidden.some(([key]) => key === f.sort) && arrow}
@@ -392,14 +502,14 @@ export default function Collection({
                         icon={f.sort === key ? arrow : undefined}
                         onClick={() => sortBy(key)}
                       >
-                        {"Nach " + label + " sortieren"}
+                        {sortLabel(label)}
                       </MenuItem>
                     ))}
                     {ranked && f.sort !== "rank" && (
                       <MenuItem
                         onClick={() => update({ sort: "rank", desc: false })}
                       >
-                        Nach Relevanz sortieren
+                        {t("Nach Relevanz sortieren", "Sort by relevance")}
                       </MenuItem>
                     )}
                   </MenuList>
@@ -424,7 +534,10 @@ export default function Collection({
                     <CardPreview>
                       <button
                         className="plain enlarge"
-                        aria-label={row.mineral + " – Foto vergrößern"}
+                        aria-label={
+                          row.mineral +
+                          t(" – Foto vergrößern", " – Enlarge photo")
+                        }
                         onClick={() => setZoom(row)}
                       >
                         <Photo
@@ -446,7 +559,7 @@ export default function Collection({
                     </CardPreview>
                     <button
                       className="plain photoTitle"
-                      title="Stufe öffnen"
+                      title={t("Stufe öffnen", "Open specimen")}
                       onClick={() => open(row.id)}
                     >
                       <span>
@@ -461,16 +574,22 @@ export default function Collection({
                 ) : (
                   <div
                     className={
-                      "grid row" + (selection.has(row.id) ? " selected" : "")
+                      "grid row" +
+                      (selectable && selection.has(row.id) ? " selected" : "")
                     }
                     key={row.id}
                     style={{ height }}
                   >
-                    <Checkbox
-                      aria-label={"Stufe auswählen " + row.code}
-                      checked={selection.has(row.id)}
-                      onChange={() => toggle(row.id)}
-                    />
+                    {selectable && (
+                      <Checkbox
+                        aria-label={
+                          t("Stufe auswählen ", "Select specimen ") +
+                          (row.code || row.mineral)
+                        }
+                        checked={selection.has(row.id)}
+                        onChange={() => toggle(row.id)}
+                      />
+                    )}
                     <button
                       type="button"
                       className="plain rowData"
@@ -479,16 +598,26 @@ export default function Collection({
                       <span
                         title={
                           row.photo
-                            ? "Foto verknüpft"
+                            ? t("Foto verknüpft", "Photo linked")
                             : row.reference
-                              ? "Fotoverweis aus der Tabelle, keine Datei verknüpft"
+                              ? t(
+                                  "Fotoverweis aus der Tabelle, keine Datei verknüpft",
+                                  "Photo reference from the spreadsheet, no file linked",
+                                )
                               : ""
                         }
                       >
                         {row.photo ? (
-                          <Image16Regular aria-label="Foto verknüpft" />
+                          <Image16Regular
+                            aria-label={t("Foto verknüpft", "Photo linked")}
+                          />
                         ) : row.reference ? (
-                          <Link16Regular aria-label="Nur Fotoverweis" />
+                          <Link16Regular
+                            aria-label={t(
+                              "Nur Fotoverweis",
+                              "Photo reference only",
+                            )}
+                          />
                         ) : null}
                       </span>
                       {columns.map(([key, , fallback]) => (

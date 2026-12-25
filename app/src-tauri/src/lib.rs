@@ -1,6 +1,7 @@
 mod atlas;
 pub mod catalog;
 mod countries;
+mod feedback;
 pub mod files;
 pub mod import;
 pub mod index;
@@ -17,6 +18,38 @@ use std::{
     fs,
     path::{Path, PathBuf},
 };
+
+/// Nur für den aktuellen Aufruf. Pfade der Datenbank und Eingaben bleiben sprachunabhängig.
+#[derive(Clone, Copy, Default)]
+pub enum Language {
+    #[default]
+    De,
+    En,
+}
+
+impl Language {
+    pub fn from_code(code: Option<&str>) -> Self {
+        match code {
+            Some("en") => Self::En,
+            _ => Self::De,
+        }
+    }
+
+    pub fn t(self, de: &'static str, en: &'static str) -> &'static str {
+        match self {
+            Self::De => de,
+            Self::En => en,
+        }
+    }
+
+    fn minerals(self) -> &'static str {
+        self.t("Mineralien", "Minerals")
+    }
+
+    fn unassigned_photos(self) -> &'static str {
+        self.t("Fotos ohne Zuordnung", "Unassigned photos")
+    }
+}
 
 pub struct Store {
     db: Connection,
@@ -95,6 +128,9 @@ pub enum Request {
     OpenAtlas {
         url: String,
     },
+    OpenFeedback {
+        kind: feedback::Kind,
+    },
     Unlink {
         id: i64,
     },
@@ -120,6 +156,8 @@ pub enum Request {
         link_photos: bool,
         #[serde(default)]
         relocate: bool,
+        #[serde(default)]
+        index_photos: bool,
     },
     DismissImport,
     Backup,
@@ -132,9 +170,9 @@ pub enum Request {
 const SHOW_HIDDEN: &str = "AusgeblendeteFotos.anzeigen";
 const ONBOARDING: &str = "Einrichtung.offen";
 
-fn choose_workbook(name: &str) -> Option<PathBuf> {
+fn choose_workbook(name: &str, lang: Language) -> Option<PathBuf> {
     let path = rfd::FileDialog::new()
-        .add_filter("Excel-Arbeitsmappe", &["xlsx"])
+        .add_filter(lang.t("Excel-Arbeitsmappe", "Excel workbook"), &["xlsx"])
         .set_file_name(format!("{name}.xlsx"))
         .save_file()?;
     if path
@@ -194,7 +232,25 @@ impl Store {
         json!(self.import_folder)
     }
 
+    fn restore(&mut self, selected: Option<PathBuf>) -> Result<Value> {
+        let Some(path) = selected else {
+            return Ok(Value::Null);
+        };
+        let safety = files::restore(&mut self.db, &path, &self.folder)?;
+        self.unassigned.clear();
+        self.picked.clear();
+        self.import_folder = None;
+        self.table = None;
+        // Auch eine leere Sicherung schließt die Einrichtung ab.
+        let _ = fs::remove_file(self.folder.join(ONBOARDING));
+        Ok(json!(safety))
+    }
+
     pub fn execute(&mut self, req: Request) -> Result<Value> {
+        self.execute_in(req, Language::default())
+    }
+
+    pub fn execute_in(&mut self, req: Request, lang: Language) -> Result<Value> {
         use Request::*;
         let db = &mut self.db;
         let dialog = rfd::FileDialog::new;
@@ -295,6 +351,10 @@ impl Store {
                 atlas::open(&url)?;
                 Value::Null
             }
+            OpenFeedback { kind } => {
+                feedback::open(kind, lang)?;
+                Value::Null
+            }
             Unlink { id } => {
                 db.execute(
                     "DELETE FROM photo WHERE id=? AND specimen_id NOT IN (SELECT specimen_id FROM trash)",
@@ -329,7 +389,7 @@ impl Store {
             }
             ChoosePhotos => {
                 let files = dialog()
-                    .add_filter("Fotos", &["jpg", "jpeg", "png", "webp"])
+                    .add_filter(lang.t("Fotos", "Photos"), &["jpg", "jpeg", "png", "webp"])
                     .pick_files()
                     .unwrap_or_default();
                 let paths: Vec<_> = files
@@ -354,14 +414,17 @@ impl Store {
                 json!(done)
             }
             SaveUnassigned => {
-                let Some(path) = choose_workbook("Fotos ohne Zuordnung") else {
+                let Some(path) = choose_workbook(lang.unassigned_photos(), lang) else {
                     return Ok(Value::Null);
                 };
-                files::unassigned(&path, &self.unassigned)?;
+                files::unassigned_in(&path, &self.unassigned, lang)?;
                 json!(path)
             }
             ChooseTable => {
-                let Some(path) = dialog().add_filter("Sammlung", &["ods"]).pick_file() else {
+                let Some(path) = dialog()
+                    .add_filter(lang.t("Sammlung", "Collection"), &["ods"])
+                    .pick_file()
+                else {
                     return Ok(Value::Null);
                 };
                 self.select_table(&path)?
@@ -380,11 +443,21 @@ impl Store {
                 folder,
                 link_photos,
                 relocate,
+                index_photos,
             } => {
+                ensure!(
+                    folder.is_some() || !(relocate || index_photos),
+                    "Bitte den Fotoordner erneut auswählen."
+                );
                 let table = import_source(folder.as_deref())?;
-                let source = if relocate { folder.as_deref() } else { None };
-                let mut result =
-                    json!(table.import_for_setup(db, link_photos, source, folder.is_some())?);
+                let source = folder.as_deref().filter(|_| relocate);
+                let index_folder = folder.as_deref().filter(|_| index_photos);
+                let mut result = json!(table.import_for_setup(
+                    db,
+                    link_photos,
+                    source,
+                    index_folder.is_some()
+                )?);
                 // Nach dem Commit darf ein Fehler beim Speichern der Einstellung
                 // keinen zweiten Import nahelegen. Auch der Bestand beendet den Erststart.
                 let selected = self
@@ -397,11 +470,10 @@ impl Store {
                 result["folderError"] = json!(failed);
                 self.table = None;
                 let _ = fs::remove_file(pending);
-                // Der Index hängt nur von der Ordnerwahl ab. Die ODS-Verweise
-                // dürfen fehlen oder auf ein ganz anderes Laufwerk zeigen.
+                // Das Umleiten der ODS-Verweise erlaubt keinen zusätzlichen Ordnerscan.
                 self.unassigned.clear();
-                if let Some(path) = folder {
-                    match index::index(db, &path) {
+                if let Some(path) = index_folder {
+                    match index::index(db, path) {
                         Ok((done, open)) => {
                             self.unassigned = open;
                             result["index"] = json!(done);
@@ -423,7 +495,7 @@ impl Store {
             Backup => {
                 let Some(path) = dialog()
                     .add_filter("SQLite", &["sqlite"])
-                    .set_file_name(format!("Mineralien-{}.sqlite", files::stamp()))
+                    .set_file_name(format!("{}-{}.sqlite", lang.minerals(), files::stamp()))
                     .save_file()
                 else {
                     return Ok(Value::Null);
@@ -431,22 +503,39 @@ impl Store {
                 files::backup(db, &path)?;
                 json!(path)
             }
-            Restore => {
-                let Some(path) = dialog().add_filter("SQLite", &["sqlite"]).pick_file() else {
-                    return Ok(Value::Null);
-                };
-                let safety = files::restore(db, &path, &self.folder)?;
-                self.unassigned.clear();
-                self.picked.clear();
-                json!(safety)
-            }
+            Restore => self.restore(dialog().add_filter("SQLite", &["sqlite"]).pick_file())?,
             Export { ids } => {
-                let Some(path) = choose_workbook("Mineralien") else {
+                let Some(path) = choose_workbook(lang.minerals(), lang) else {
                     return Ok(Value::Null);
                 };
-                files::export(db, &path, &ids)?;
+                files::export_in(db, &path, &ids, lang)?;
                 json!(path)
             }
         })
     }
+}
+
+#[test]
+fn onboarding_only_finishes_after_a_successful_restore_even_if_empty() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let start = || Store::new(dir.path().into());
+    let mut store = start()?;
+    let empty = dir.path().join("empty.sqlite");
+    files::backup(&store.db, &empty)?;
+    store.select_import_folder(dir.path().into());
+    assert_eq!(store.restore(None)?, Value::Null);
+    assert!(store
+        .restore(Some(dir.path().join("missing.sqlite")))
+        .is_err());
+    assert_eq!(store.execute(Request::Meta)?["onboarding"], true);
+    assert_eq!(store.import_folder.as_deref(), Some(dir.path()));
+
+    let safety = store.restore(Some(empty))?;
+    assert!(Path::new(safety.as_str().unwrap()).is_file());
+    assert!(store.import_folder.is_none());
+    drop(store);
+    let meta = start()?.execute(Request::Meta)?;
+    assert_eq!(meta["count"], 0);
+    assert_eq!(meta["onboarding"], false);
+    Ok(())
 }

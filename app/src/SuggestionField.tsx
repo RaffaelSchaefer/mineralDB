@@ -1,6 +1,13 @@
 import { useMemo, useState } from "react";
-import { Combobox, Field, Link, Option } from "@fluentui/react-components";
+import {
+  Combobox,
+  Field,
+  Input,
+  Link,
+  Option,
+} from "@fluentui/react-components";
 import { number, useQuery, type Detail, type Fields } from "./api";
+import { t } from "./i18n.ts";
 import { correction } from "./spelling";
 import {
   contextFor,
@@ -14,13 +21,56 @@ type Props = {
   field: SuggestionField;
   label: string;
   fields: Fields;
+  first?: boolean;
   defaults?: Fields;
   original?: Detail;
   known?: Map<string, number>;
   change: (value: string) => void;
 };
 
-export function SuggestedInput({
+export function SuggestedInput(props: Props) {
+  if (!props.first) return <WithSuggestions {...props} />;
+
+  // Bei der ersten Stufe gibt es noch keine Vorschläge aus der Sammlung.
+  const { field, fields, label, change } = props;
+  const mineral = field === "mineral";
+  return (
+    <Field
+      label={label}
+      required={mineral}
+      hint={
+        mineral
+          ? t(
+              "Der Mineralname reicht. Alles Weitere kannst du später ergänzen.",
+              "Only the mineral name is required. You can add the rest later.",
+            )
+          : undefined
+      }
+    >
+      <Input
+        // oxlint-disable-next-line jsx-a11y/no-autofocus -- The user explicitly opens the first entry form.
+        autoFocus={mineral}
+        autoComplete="off"
+        value={fields[field]}
+        placeholder={
+          mineral
+            ? t("z. B. Quarz", "e.g. Quartz")
+            : field === "place"
+              ? t(
+                  "z. B. Grube Clara, Schwarzwald",
+                  "e.g. Clara Mine, Black Forest",
+                )
+              : field === "companions"
+                ? t("z. B. Quarz, Calcit", "e.g. quartz, calcite")
+                : undefined
+        }
+        onChange={(_, d) => change(d.value)}
+      />
+    </Field>
+  );
+}
+
+function WithSuggestions({
   field,
   label,
   fields,
@@ -73,27 +123,46 @@ export function SuggestedInput({
       hint={
         offer && !open ? (
           <>
-            Meintest du{" "}
+            {t("Meintest du", "Did you mean")}{" "}
             <Link
               as="button"
               type="button"
               onClick={() => replace(alternative)}
             >
-              „{alternative}“
+              {t(`„${alternative}“`, `“${alternative}”`)}
             </Link>
             ?
           </>
         ) : count ? (
-          number(count) + (count === 1 ? " Stufe" : " Stufen")
+          number(count) +
+          (count === 1 ? t(" Stufe", " specimen") : t(" Stufen", " specimens"))
         ) : suggestions.error ? (
-          "Vorschläge sind gerade nicht verfügbar."
+          t(
+            "Vorschläge sind gerade nicht verfügbar.",
+            "Suggestions are currently unavailable.",
+          )
         ) : undefined
       }
     >
       <Combobox
         freeform
         autoComplete="off"
-        placeholder={field === "companions" ? "z. B. Quarz, Calcit" : undefined}
+        expandIcon={{
+          "aria-label": open
+            ? t(
+                `Vorschläge für ${label} schließen`,
+                `Close suggestions for ${label}`,
+              )
+            : t(
+                `Vorschläge für ${label} anzeigen`,
+                `Show suggestions for ${label}`,
+              ),
+        }}
+        placeholder={
+          field === "companions"
+            ? t("z. B. Quarz, Calcit", "e.g. quartz, calcite")
+            : undefined
+        }
         positioning={{ autoSize: false, fallbackPositions: ["above"] }}
         value={value}
         selectedOptions={[]}
@@ -116,7 +185,8 @@ export function SuggestedInput({
         {offer && (
           <Option value={alternative} text={alternative} checkIcon={null}>
             <span>
-              Meintest du <strong>„{alternative}“</strong>?
+              {t("Meintest du", "Did you mean")}{" "}
+              <strong>{t(`„${alternative}“`, `“${alternative}”`)}</strong>?
             </span>
           </Option>
         )}

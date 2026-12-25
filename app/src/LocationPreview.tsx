@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 import { useEffect, useState } from "react";
 import {
   Button,
@@ -11,7 +12,14 @@ import { number, type Notice, type Place } from "./api";
 import { coordinateLabel } from "./coordinates";
 import { mapPoints } from "./mapPoints";
 import { LocationSource } from "./LocationSource";
-import { selectMines, type Group, type Selection } from "./locationSelection";
+import { localities } from "./PlaceResults";
+import {
+  candidateType,
+  matchNote,
+  selectMines,
+  type Group,
+  type Selection,
+} from "./locationSelection";
 import type { Candidate } from "./locationMatch";
 
 type Props = {
@@ -52,6 +60,7 @@ export function LocationPreview({
       .setLngLat(center)
       .addTo(map);
     marker.getElement().title = point.name;
+    marker.getElement().setAttribute("aria-label", point.name);
     map.jumpTo({
       center,
       zoom: nearby ? 10 : point.type === "Abbaustelle" ? 14 : 12,
@@ -68,7 +77,7 @@ export function LocationPreview({
     select(next);
   }
   return (
-    <section className="locationPreview" aria-label="Vorschau">
+    <section className="locationPreview" aria-label={t("Vorschau", "Preview")}>
       {point && match ? (
         <>
           <div className="locationLine">
@@ -76,14 +85,15 @@ export function LocationPreview({
             <LocationSource url={point.source} notify={notify} />
           </div>
           <div className="previewCoords">
-            {point.type} · {coordinateLabel(point.lat, point.lon)}
+            {candidateType(point)} · {coordinateLabel(point.lat, point.lon)}
           </div>
           {single ? (
             <p>{place.name}</p>
           ) : (
             <details className="locationAliases">
               <summary>
-                {number(group.rows.length)} Fundorte in der Sammlung
+                {localities(group.rows.length)}{" "}
+                {t("in der Sammlung", "in the collection")}
               </summary>
               {group.rows.map((row) => (
                 <div className="locationAlias" key={row.place.id}>
@@ -99,22 +109,29 @@ export function LocationPreview({
               ))}
             </details>
           )}
-          {single && <small>{match.note}</small>}
+          {single && <small>{matchNote(match)}</small>}
           {match.kind === "locality" && (
             <p className="locationHint">
-              Die Position zeigt den Ort oder das Gelände. Der genaue Fundpunkt
-              ist unbekannt.
+              {t(
+                "Die Position zeigt den Ort oder das Gelände. Der genaue Fundpunkt ist unbekannt.",
+                "This marker shows the place or area. The exact collection site is unknown.",
+              )}
             </p>
           )}
           {nearby && (
             <p className="locationHint">
-              Der Punkt dient zur Orientierung. Lege die genaue Fundstelle
-              selbst fest.
+              {t(
+                "Der Punkt dient zur Orientierung. Lege die genaue Fundstelle selbst fest.",
+                "This marker is a guide. Set the exact collection site manually.",
+              )}
             </p>
           )}
           {match.kind === "review" && match.alternative && (
             <RadioGroup
-              aria-label="Vorschläge auf der Karte vergleichen"
+              aria-label={t(
+                "Vorschläge auf der Karte vergleichen",
+                "Compare suggestions on the map",
+              )}
               value={alternative ? "other" : "first"}
               onChange={(_, d) => setAlternative(d.value === "other")}
             >
@@ -125,8 +142,10 @@ export function LocationPreview({
                   label={
                     candidate.name +
                     " · " +
-                    candidate.type +
-                    (saved === candidate ? " (ausgewählt)" : "")
+                    candidateType(candidate) +
+                    (saved === candidate
+                      ? t(" (ausgewählt)", " (selected)")
+                      : "")
                   }
                 />
               ))}
@@ -142,10 +161,10 @@ export function LocationPreview({
                   onClick={() => choose(point)}
                 >
                   {saved === point
-                    ? "Aus Auswahl entfernen"
+                    ? t("Aus Auswahl entfernen", "Remove from selection")
                     : saved
-                      ? "Auswahl ändern"
-                      : "Position auswählen"}
+                      ? t("Auswahl ändern", "Change selection")
+                      : t("Position auswählen", "Select position")}
                 </Button>
               )}
               <Button
@@ -154,7 +173,7 @@ export function LocationPreview({
                 icon={<Edit16Regular />}
                 onClick={() => manual(place)}
               >
-                Manuell verorten
+                {t("Manuell verorten", "Set position manually")}
               </Button>
             </div>
           )}
@@ -162,13 +181,18 @@ export function LocationPreview({
       ) : (
         <>
           <h2>{place.name}</h2>
-          <p>Kein passender Eintrag im lokalen Ortsverzeichnis.</p>
+          <p>
+            {t(
+              "Kein passender Eintrag im lokalen Ortsverzeichnis.",
+              "No match in the offline gazetteer.",
+            )}
+          </p>
           <Button
             size="small"
             icon={<Edit16Regular />}
             onClick={() => manual(place)}
           >
-            Manuell verorten
+            {t("Manuell verorten", "Set position manually")}
           </Button>
         </>
       )}

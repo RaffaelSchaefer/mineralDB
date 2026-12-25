@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Place } from "./api";
+import { t } from "./i18n.ts";
 import type { Result } from "./locationSelection";
 import type { Progress, Scan } from "./locationWorker";
 import wiki from "./gazetteer/wikidata.json.gz?url";
@@ -13,20 +14,19 @@ export function useLocationScan(places: Place[]) {
   const [progress, setProgress] = useState<{
     rows?: Result[];
     done?: number;
-    error?: string;
+    error?: "start" | "directory";
   }>({});
   useEffect(() => {
     let worker: Worker;
-    function fail(error: string) {
+    function fail(error: "start" | "directory") {
       worker?.terminate();
       setProgress({ error });
     }
-    const failed = "Die Fundorterkennung konnte nicht gestartet werden.";
     try {
       worker = new Worker(new URL("./locationWorker.ts", import.meta.url), {
         type: "module",
       });
-      worker.onerror = () => fail(failed);
+      worker.onerror = () => fail("start");
       worker.onmessage = ({ data }: MessageEvent<Progress>) => {
         if ("error" in data) return fail(data.error);
         if ("done" in data) return setProgress(data);
@@ -44,11 +44,23 @@ export function useLocationScan(places: Place[]) {
       worker.postMessage(scan);
       return () => worker.terminate();
     } catch {
-      fail(failed);
+      fail("start");
     }
   }, [places, attempt]);
   return {
     ...progress,
+    error:
+      progress.error === "directory"
+        ? t(
+            "Das lokale Ortsverzeichnis konnte nicht gelesen werden.",
+            "Could not read the offline gazetteer.",
+          )
+        : progress.error === "start"
+          ? t(
+              "Die Fundorterkennung konnte nicht gestartet werden.",
+              "Could not start locality matching.",
+            )
+          : undefined,
     retry: () => {
       setProgress({});
       setAttempt((n) => n + 1);

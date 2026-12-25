@@ -1,5 +1,7 @@
 import { Marker, type Map as MapLibre } from "maplibre-gl";
 import { number } from "./api";
+import { t } from "./i18n.ts";
+import { specimens } from "./PlaceResults";
 import {
   displayPosition,
   layoutPins,
@@ -48,9 +50,10 @@ export function showMarkers(
       el.title =
         title +
         " · " +
-        number(pin.count) +
-        (pin.count === 1 ? " Stufe" : " Stufen") +
-        (pin.points.some((p) => !p.exact) ? " · ungefähre Lage" : "");
+        specimens(pin.count) +
+        (pin.points.some((p) => !p.exact)
+          ? t(" · ungefähre Lage", " · approximate position")
+          : "");
       el.setAttribute("aria-label", el.title);
       el.style.width = el.style.height = pinSize(pin.count) + "px";
       el.textContent = number(pin.count);

@@ -1,16 +1,49 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { setLanguage } from "../src/i18n.ts";
 import {
   acceptSearch,
+  acquisitionKind,
+  acquisitionKinds,
   canRank,
   conditions,
   editRule,
   mergeRules,
   parseSearch,
   removeLast,
+  searchFieldLabel,
 } from "../src/search.ts";
 
 const text = (value, exclude = false) => ({ field: "text", value, exclude });
+
+test("translated acquisition labels leave stored rules and search text unchanged", (context) => {
+  context.after(() => setLanguage("de"));
+  const search = {
+    q: "Kauf",
+    rules: [{ field: "kind", value: "Tausch", exclude: false }],
+  };
+  const original = conditions(search);
+  setLanguage("en");
+  assert.equal(searchFieldLabel("place"), "Locality");
+  assert.equal(searchFieldLabel("form"), "Habit");
+  assert.deepEqual(acquisitionKinds.map(acquisitionKind), [
+    "Self-collected",
+    "Purchase",
+    "Trade",
+  ]);
+  assert.equal(acquisitionKind(""), "");
+  assert.equal(acquisitionKind("Other"), "Other");
+  assert.deepEqual(conditions(search), original);
+  assert.equal(original.rules[0].value, "Tausch");
+  setLanguage("de");
+  assert.deepEqual(acquisitionKinds.map(acquisitionKind), [
+    "Eigenfund",
+    "Kauf",
+    "Tausch",
+  ]);
+  assert.equal(searchFieldLabel("form"), "Ausprägung");
+  assert.deepEqual(conditions(search), original);
+});
 
 test("plain search keeps separate required words and intact quoted phrases", () => {
   assert.deepEqual(parseSearch('  Silber Gold "Grube Clara"  '), {

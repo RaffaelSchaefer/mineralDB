@@ -1,0 +1,636 @@
+import { t } from "../i18n.ts";
+import { encode } from "uqr";
+import type { Row } from "../api";
+import type { Sheet } from "./sheet";
+
+export const fields = {
+  mineral: () => "Mineral",
+  code: () => t("Nummer", "Number"),
+  place: () => t("Fundort", "Locality"),
+  country: () => t("Land", "Country"),
+  formula: () => t("Formel", "Formula"),
+  companions: () => t("Paragenese", "Associated minerals"),
+  form: () => t("Ausprägung", "Habit"),
+  year: () => t("Erwerbsjahr", "Acquisition year"),
+  provenance: () => t("Vorbesitz", "Previous owner"),
+  caption: () => t("Sammlungsname", "Collection name"),
+  logo: () => "Logo",
+  qr: () => t("QR-Code", "QR code"),
+  rule: () => t("Trennlinie", "Divider"),
+  text: () => t("Freitext", "Custom text"),
+};
+export type Field = keyof typeof fields;
+export type Specimen = Pick<
+  Row,
+  Exclude<
+    Field,
+    "caption" | "logo" | "qr" | "rule" | "text" | "formula" | "provenance"
+  >
+> & { formula: string };
+export type Box = { x: number; y: number; w: number; h: number };
+export const fonts = {
+  Sans: "DejaVu Sans",
+  Serif: "DejaVu Serif",
+  Mono: "DejaVu Mono",
+  Tinos: "Tinos",
+};
+export type Font = keyof typeof fonts;
+export type Item = {
+  field: Field;
+  visible: boolean;
+  text: string;
+  font: Font;
+  bold: boolean;
+  align: "left" | "center" | "right";
+  // Nennschriftgröße in Punkt bezogen auf ein Etikett von 60 × 30 mm.
+  size: number;
+  color: string;
+  // Frei gesetzte Positionen und Größen in Prozent des Etiketts.
+  box?: Box;
+  withCompanions?: boolean;
+};
+export const presets = [
+  "Sammlungsdose",
+  "Kabinett",
+  "Systematik",
+  "Inventar",
+  "Leere Fläche",
+] as const;
+const presetNames: Record<(typeof presets)[number], string> = {
+  Sammlungsdose: "Specimen box",
+  Kabinett: "Cabinet",
+  Systematik: "Classification",
+  Inventar: "Inventory",
+  "Leere Fläche": "Blank canvas",
+};
+
+// Die deutschen Schlüssel bleiben auch in gespeicherten Designs erhalten.
+export function presetName(preset: Design["preset"]) {
+  return t(preset, presetNames[preset]);
+}
+// Reserve both translations so changing language cannot create duplicate menu entries.
+export function isPresetName(key: string) {
+  return presets.some(
+    (p) => p.toLowerCase() === key || presetNames[p].toLowerCase() === key,
+  );
+}
+export type Design = {
+  preset: (typeof presets)[number];
+  items: Item[];
+  frame: "none" | "single" | "double";
+  ink: string;
+  paper: string;
+  logo?: string;
+};
+export type Template = { design: Design; sheet: Sheet; marks: boolean };
+export const isText = (f: Field) => !["logo", "rule", "qr"].includes(f);
+export const scale = (s: Sheet, design: Design) =>
+  design.preset === "Sammlungsdose"
+    ? Math.min(1, s.width / 28, s.height / 28)
+    : Math.min(s.width / 60, s.height / 30);
+export const pt = 72 / 25.4;
+
+export const defaultCaption = () =>
+  t("Mineraliensammlung", "Mineral collection");
+
+export function createDesign(
+  preset: Design["preset"],
+  captionText: string = defaultCaption(),
+): Design {
+  const classic = preset === "Kabinett";
+  const blue = preset === "Systematik";
+  const blank = preset === "Leere Fläche";
+  const ink = classic ? "#19534c" : blue ? "#224f86" : "#1d2328";
+  const enabled = ["mineral", "place", "country", "code"];
+  if (classic) enabled.push("caption", "logo", "rule");
+  else if (blue) enabled.push("formula", "qr", "rule");
+  else if (!blank) enabled.push("form", "companions");
+  const items = (Object.keys(fields) as Field[])
+    .filter((f) => f !== "text")
+    .map((field): Item => {
+      const title = field === "mineral";
+      const code = field === "code";
+      const caption = field === "caption";
+      return {
+        field,
+        visible: !blank && enabled.includes(field),
+        text: caption ? captionText : "",
+        font: code ? "Mono" : classic && (title || caption) ? "Serif" : "Sans",
+        bold: title || code,
+        align:
+          code && classic
+            ? "right"
+            : (classic || blank) && !caption
+              ? "center"
+              : "left",
+        size: title
+          ? 16
+          : caption
+            ? 8
+            : code && !classic
+              ? 11
+              : field === "place"
+                ? 9
+                : 8,
+        color: ["place", "form", "companions", "formula", "year"].includes(
+          field,
+        )
+          ? "#262b31"
+          : ink,
+      };
+    });
+  if (preset === "Sammlungsdose") {
+    const sizes: Partial<Record<Field, number>> = {
+      mineral: 10,
+      provenance: 6.5,
+      place: 10,
+      code: 8,
+      caption: 6,
+    };
+    for (const item of items) {
+      item.font = "Tinos";
+      item.align = "center";
+      item.color = "#111111";
+      item.visible = Object.hasOwn(sizes, item.field);
+      item.size = sizes[item.field] ?? 8;
+      if (item.field === "mineral") item.withCompanions = true;
+    }
+    return { preset, items, frame: "double", ink: "#111111", paper: "#ffffff" };
+  }
+  return {
+    preset,
+    items,
+    frame: classic ? "double" : blue || blank ? "none" : "single",
+    ink,
+    paper: "#ffffff",
+  };
+}
+
+export function textItem(): Item {
+  return {
+    field: "text",
+    text: t("Eigener Text", "Custom text"),
+    font: "Sans",
+    bold: false,
+    size: 9,
+    align: "center",
+    color: "#1d2328",
+    visible: true,
+  };
+}
+
+// Felder ohne feste Position teilen den verfügbaren Raum. Auch bei fehlenden
+// Werten bleiben gleiche Felder auf einem Druckbogen an derselben Stelle.
+export function arrange(design: Design, sheet: Sheet): Box[] {
+  const boxes = design.items.map(() => ({ x: 5, y: 40, w: 90, h: 20 }));
+  const active = (f: Field) =>
+    design.items.findIndex((i) => i.visible && i.field === f);
+  const logo = active("logo"),
+    code = active("code"),
+    caption = active("caption");
+  const qr = active("qr"),
+    rule = active("rule");
+  const ratio = sheet.height / sheet.width;
+  if (design.preset === "Sammlungsdose") {
+    // Feste Fußzeilen wie auf den Dosen. Der Mittelteil darf bei schmalen
+    // Etiketten vollständig für einen mehrzeiligen Fundort genutzt werden.
+    const inset = ratio < 0.8 ? 5 : 6;
+    let top = 6,
+      bottom = 95;
+    function put(i: number, y: number, h: number) {
+      if (i >= 0) boxes[i] = { x: inset, y, w: 100 - inset * 2, h };
+    }
+    if (caption >= 0) {
+      bottom -= 7;
+      put(caption, bottom, 7);
+    }
+    if (code >= 0) {
+      bottom -= 10;
+      put(code, bottom, 10);
+    }
+    const title = active("mineral"),
+      prev = active("provenance");
+    if (title >= 0) {
+      const h = ratio < 0.72 ? 14 : 21;
+      put(title, top, h);
+      top += h;
+    }
+    if (logo >= 0) {
+      boxes[logo] = { x: inset, y: 6, w: 12, h: 13 };
+      if (title >= 0) {
+        boxes[title].x += 13;
+        boxes[title].w -= 26;
+      } else top += 14;
+    }
+    if (prev >= 0) {
+      put(prev, top, 9);
+      top += 9;
+    }
+    if (rule >= 0) {
+      put(rule, top, 3);
+      top += 3;
+    }
+    let right = inset;
+    if (qr >= 0) {
+      const w = Math.min(35, (bottom - top) * ratio);
+      boxes[qr] = { x: 100 - inset - w, y: top, w, h: bottom - top };
+      right += w + 2;
+    }
+    const body = design.items
+      .map((item, i) =>
+        item.visible &&
+        ![
+          "caption",
+          "code",
+          "mineral",
+          "provenance",
+          "logo",
+          "qr",
+          "rule",
+        ].includes(item.field)
+          ? i
+          : -1,
+      )
+      .filter((i) => i >= 0);
+    const weight = (i: number) => (design.items[i].field === "place" ? 4 : 1);
+    const unit =
+      (bottom - top) / (body.reduce((sum, i) => sum + weight(i), 0) || 1);
+    for (const i of body) {
+      const h = weight(i) * unit;
+      boxes[i] = { x: inset, y: top, w: 100 - inset - right, h };
+      top += h;
+    }
+    return boxes.map((box, i) => design.items[i].box ?? box);
+  }
+  let left = 5,
+    top = 6;
+  if (logo >= 0) {
+    const w = Math.min(20, 17 * ratio);
+    boxes[logo] = { x: left, y: top, w, h: 17 };
+    left += w + 2;
+  }
+  if (caption >= 0)
+    boxes[caption] = {
+      x: left,
+      y: top,
+      w: (code >= 0 ? 67 : 95) - left,
+      h: 17,
+    };
+  if (code >= 0) {
+    const x = caption >= 0 ? 69 : left;
+    boxes[code] = { x, y: top, w: 95 - x, h: 17 };
+  }
+  if (logo >= 0 || caption >= 0 || code >= 0) top += 18;
+  if (rule >= 0) {
+    boxes[rule] = { x: 5, y: top, w: 90, h: 4 };
+    top += 6;
+  }
+  let width = 90;
+  if (qr >= 0) {
+    const w = Math.min(37, (94 - top) * ratio);
+    boxes[qr] = { x: 95 - w, y: top, w, h: 94 - top };
+    width -= w + 2;
+  }
+  const weights: number[] = design.items.map(({ field, visible }) => {
+    if (!visible || ["code", "caption", "logo", "qr", "rule"].includes(field))
+      return 0;
+    return field === "mineral" ? 2 : field === "place" ? 1.4 : 1;
+  });
+  const totalWeight = weights.reduce((sum, n) => sum + n, 0);
+  let unit = (94 - top) / (totalWeight || 1);
+  // Bei freier Gestaltung bleiben die ersten Textfelder gut verschiebbar.
+  if (design.preset === "Leere Fläche") {
+    unit = Math.min(15, unit);
+    top += (94 - top - totalWeight * unit) / 2;
+  }
+  // Die Formel steht unmittelbar unter dem Mineral.
+  const order: Field[] = [
+    "mineral",
+    "provenance",
+    "formula",
+    "form",
+    "companions",
+    "place",
+    "country",
+    "year",
+    "text",
+  ];
+  for (const field of order) {
+    design.items.forEach((item, index) => {
+      if (item.field !== field || !weights[index]) return;
+      const h = weights[index] * unit;
+      boxes[index] = { x: 5, y: top, w: width, h };
+      top += h;
+    });
+  }
+  return boxes.map((box, i) => design.items[i].box ?? box);
+}
+
+export function boundBox(box: Box): Box {
+  const w = Math.max(2, Math.min(100, box.w)),
+    h = Math.max(2, Math.min(100, box.h));
+  return {
+    x: Math.max(0, Math.min(100 - w, box.x)),
+    y: Math.max(0, Math.min(100 - h, box.y)),
+    w,
+    h,
+  };
+}
+
+export function physical(box: Box, s: Sheet): Box {
+  return {
+    x: (box.x * s.width) / 100,
+    y: (box.y * s.height) / 100,
+    w: (box.w * s.width) / 100,
+    h: (box.h * s.height) / 100,
+  };
+}
+
+export type Face = `${Font}${"" | "Bold"}`;
+export const faceOf = (item: Item): Face =>
+  `${item.font}${item.bold ? "Bold" : ""}`;
+export type Measure = (face: Face, text: string) => number;
+export type Mark =
+  | {
+      kind: "text";
+      text: string;
+      face: Face;
+      x: number;
+      y: number;
+      size: number;
+      color: string;
+    }
+  | {
+      kind: "path";
+      d: string;
+      x: number;
+      y: number;
+      scale: number;
+      color: string;
+      stroke?: number;
+    }
+  | { kind: "logo"; box: Box };
+
+// Alle Zeichenpositionen in mm. Vorschau und PDF verwenden dieselben Messwerte.
+function fitText(
+  text: string,
+  item: Item,
+  box: Box,
+  maxSize: number,
+  measure: Measure,
+  isBox: boolean,
+): Mark[] {
+  const face = faceOf(item);
+  // Das vierzackige Trennzeichen der Fußzeile steht nicht in jeder Schrift.
+  const width = (line: string) =>
+    line.includes("✦")
+      ? line.split("✦").reduce((n, part) => n + measure(face, part) + 0.9, -0.9)
+      : measure(face, line);
+  const singleWidth = width(text);
+  let lines = [text];
+  let size = Math.min(maxSize, box.h / 1.2, box.w / singleWidth);
+  // Bei langen Fundorten zuerst einen Umbruch an Wortgrenzen probieren.
+  if (
+    size < maxSize &&
+    text.includes(" ") &&
+    !(isBox && ["code", "caption", "provenance"].includes(item.field))
+  ) {
+    // Ein Bindestrich nach einem importierten Leerzeichen bleibt am Wort.
+    const words = text.split(/ (?!-)/u);
+    const space = width(" ");
+    const lengths = words.map(width);
+    for (let n = 2; n <= Math.min(4, words.length); n++) {
+      const target = Math.min(maxSize, box.h / (1.2 * n));
+      if (target <= size) break;
+      const trial: string[] = [];
+      let current = "",
+        used = 0,
+        widest = 0;
+      for (let j = 0; j < words.length; j++) {
+        if (
+          current &&
+          (used + space + lengths[j]) * target > box.w &&
+          trial.length < n - 1
+        ) {
+          trial.push(current);
+          widest = Math.max(widest, used);
+          current = "";
+          used = 0;
+        }
+        used += lengths[j] + (current ? space : 0);
+        current += (current ? " " : "") + words[j];
+      }
+      trial.push(current);
+      const next = Math.min(target, box.w / Math.max(used, widest));
+      if (next > size) {
+        lines = trial;
+        size = next;
+      }
+    }
+  }
+  if (
+    isBox &&
+    item.field === "mineral" &&
+    item.withCompanions &&
+    box.w / box.h < 6.1 &&
+    singleWidth * maxSize > box.w
+  ) {
+    const words = text.split(" ");
+    if (words.length >= 3) {
+      const pair = [words.slice(0, 2).join(" "), words.slice(2).join(" ")];
+      const doubleSize = Math.min(
+        maxSize,
+        box.h / 2.4,
+        box.w / Math.max(...pair.map(width)),
+      );
+      if (doubleSize > size * 0.72) {
+        size = doubleSize;
+        lines = pair;
+      }
+    }
+  }
+  const result: Mark[] = [];
+  lines.forEach((line, i) => {
+    const spare = box.w - width(line) * size;
+    let x =
+      box.x +
+      (item.align === "left" ? 0 : item.align === "center" ? spare / 2 : spare);
+    const centered = box.h / 2 + (0.345 - (lines.length - 1) * 0.6) * size;
+    const first =
+      isBox && item.field === "place"
+        ? Math.min(centered, box.h * 0.05 + size * 0.95)
+        : centered;
+    const y = box.y + first + i * 1.2 * size;
+    line.split("✦").forEach((part, partIndex) => {
+      if (partIndex) {
+        result.push({
+          kind: "path",
+          x,
+          y: y - size * 0.8,
+          scale: (size * 0.9) / 10,
+          color: item.color,
+          d: "M5 0L6 4L10 5L6 6L5 10L4 6L0 5L4 4Z",
+        });
+        x += size * 0.9;
+      }
+      if (part)
+        result.push({
+          kind: "text",
+          text: part,
+          face,
+          color: item.color,
+          size,
+          x,
+          y,
+        });
+      x += width(part) * size;
+    });
+  });
+  return result;
+}
+
+function crystal(box: Box, color: string): Mark {
+  const size = Math.min(box.w, box.h);
+  return {
+    kind: "path",
+    x: box.x + (box.w - size) / 2,
+    y: box.y + (box.h - size) / 2,
+    scale: size / 24,
+    d: "M12 1L18 6V12L22 9V17L16 22H8L2 17V9L6 12V6ZM6 6L12 10L18 6M12 10V22M6 12L9 15V22M18 12L15 15V22",
+    color,
+    stroke: 1.35,
+  };
+}
+
+function qrCode(box: Box, code: string): Mark[] {
+  const { size, data } = encode(code, { border: 4, ecc: "M" });
+  const side = Math.min(box.w, box.h);
+  const x = box.x + (box.w - side) / 2,
+    y = box.y + (box.h - side) / 2;
+  const scaleFactor = side / size;
+  let d = "";
+  data.forEach((row, j) => {
+    for (let i = 0; i < size; i++) {
+      if (!row[i]) continue;
+      const start = i;
+      while (row[i + 1]) i++;
+      const length = i - start + 1;
+      d += `M${start} ${j}h${length}v1h-${length}Z`;
+    }
+  });
+  return [
+    {
+      kind: "path",
+      x,
+      y,
+      scale: scaleFactor,
+      d: `M0 0H${size}V${size}H0Z`,
+      color: "#ffffff",
+    },
+    { kind: "path", x, y, scale: scaleFactor, d, color: "#000000" },
+  ];
+}
+
+export function drawLabel(
+  { design, sheet }: Template,
+  boxes: Box[],
+  row: Specimen,
+  measure: Measure,
+) {
+  const marks: Mark[] = [];
+  const { width: w, height: h } = sheet;
+  const factor = scale(sheet, design);
+  const isBox = design.preset === "Sammlungsdose";
+  const frame = (inset: number, stroke: number) => {
+    const a = inset * factor;
+    marks.push({
+      kind: "path",
+      x: 0,
+      y: 0,
+      scale: 1,
+      d: `M${a} ${a}H${w - a}V${h - a}H${a}Z`,
+      color: design.ink,
+      stroke: stroke * factor,
+    });
+  };
+  if (design.frame !== "none") frame(isBox ? 0.65 : 0.8, isBox ? 0.38 : 0.28);
+  if (design.frame === "double") frame(isBox ? 1.2 : 1.35, 0.1);
+  const decorationCount = marks.length;
+  design.items.forEach((item, index) => {
+    if (!item.visible) return;
+    const box = physical(boxes[index], sheet);
+    const { field, color } = item;
+    if (field === "logo") {
+      marks.push(design.logo ? { kind: "logo", box } : crystal(box, color));
+    } else if (field === "rule") {
+      marks.push({
+        kind: "path",
+        x: box.x,
+        y: box.y + box.h / 2,
+        scale: 1,
+        d: `M0 0H${box.w}`,
+        color,
+        stroke: Math.min(0.18 * factor, box.h),
+      });
+    } else if (field === "qr") {
+      if (row.code.trim() && new TextEncoder().encode(row.code).length <= 512)
+        marks.push(...qrCode(box, row.code));
+    } else {
+      let value: string;
+      if (field === "text" || field === "caption" || field === "provenance")
+        value = item.text;
+      else if (
+        field === "mineral" &&
+        item.withCompanions &&
+        !design.items.some((i) => i.visible && i.field === "companions")
+      )
+        value = [row.mineral, row.companions.replace(/,\s*/gu, " ")].join(" ");
+      else value = row[field];
+      value = value.trim().replace(/\s+/gu, " ").normalize();
+      if (
+        field === "place" &&
+        design.items.some((i) => i.visible && i.field === "country")
+      ) {
+        const comma = value.lastIndexOf(",");
+        if (
+          comma > 0 &&
+          row.country &&
+          value
+            .slice(comma + 1)
+            .trim()
+            .toLowerCase() === row.country.trim().toLowerCase()
+        )
+          value = value.slice(0, comma).trimEnd();
+      }
+      if (value)
+        marks.push(
+          ...fitText(
+            value,
+            item,
+            box,
+            (item.size * factor) / pt,
+            measure,
+            isBox,
+          ),
+        );
+    }
+  });
+  return { marks, empty: marks.length === decorationCount };
+}
+
+// Schnittmarken reichen nie in das Nachbaretikett. Bei bündigen Etiketten
+// kennzeichnen kurze Striche auf den gemeinsamen Kanten die Schnitte.
+export function cropMarks(sheet: Sheet): Mark {
+  const { width: w, height: h, gapX, gapY } = sheet;
+  const dx = gapX ? Math.min(2, gapX / 2) : -Math.min(1.5, w / 4);
+  const dy = gapY ? Math.min(2, gapY / 2) : -Math.min(1.5, h / 4);
+  return {
+    kind: "path",
+    x: 0,
+    y: 0,
+    scale: 1,
+    color: "#5c5c5c",
+    stroke: 0.1,
+    d: `M${-dx} 0H0V${-dy}M${w + dx} 0H${w}V${-dy}M${-dx} ${h}H0V${h + dy}M${w + dx} ${h}H${w}V${h + dy}`,
+  };
+}

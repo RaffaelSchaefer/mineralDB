@@ -3,6 +3,13 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { gunzipSync } from "node:zlib";
 import { createMatcher } from "../src/locationMatch.ts";
+import { setLanguage } from "../src/i18n.ts";
+import {
+  candidateType,
+  categories,
+  matchNote,
+  prepareSelection,
+} from "../src/locationSelection.ts";
 
 // Deliberately synthetic: a mine near a town, a homonym far away, a town in
 // another country, and an administrative centre far from the actual mine.
@@ -70,6 +77,31 @@ test("dates, diacritics, aliases and mine stems preserve the original source", (
     assert.match(result.note, /Talstadt/);
     assert.equal(result.alternative, undefined);
   }
+});
+
+test("worker results change display language without rematching or changing the saved locality", (ctx) => {
+  ctx.after(() => setLanguage("de"));
+  const place = {
+    id: 17,
+    name: "Grube König bei Talstadt",
+    country: "Deutschland",
+    count: 1,
+  };
+  const match = structuredClone(lookup(place));
+  const rows = [{ place, match }];
+  const selection = new Map([[place.id, match.point]]);
+  const saved = prepareSelection(rows, selection);
+  assert.equal(saved.locations[0].name, place.name);
+  assert.equal(matchNote(match), "Name der Abbaustelle und Talstadt");
+  setLanguage("en");
+  assert.equal(categories[match.kind](), "Mining sites");
+  assert.equal(candidateType(match.point), "Mining site");
+  assert.equal(matchNote(match), "Mining site name and Talstadt");
+  assert.equal(match.point.name, "Grube König");
+  assert.deepEqual(prepareSelection(rows, selection), saved);
+  setLanguage("de");
+  assert.equal(categories[match.kind](), "Abbaustellen");
+  assert.equal(candidateType(match.point), "Abbaustelle");
 });
 
 test("homonyms with equally good evidence are for review, even in one country", () => {

@@ -1,4 +1,11 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useState,
+  type SyntheticEvent,
+} from "react";
 import {
   Button,
   Field,
@@ -12,6 +19,7 @@ import {
 } from "@fluentui/react-components";
 import {
   Add20Regular,
+  ImageAdd20Regular,
   Edit20Regular,
   Delete20Regular,
   ChevronLeft20Regular,
@@ -34,19 +42,51 @@ import {
   type Prefs,
 } from "./api";
 import { Acquisition, Confirm, Crumb, Facts } from "./shared";
+import { language, t } from "./i18n.ts";
 import { AtlasLink, PlaceAtlas } from "./Atlas";
 import { mineralAtlasUrl } from "./minerals";
 import { SpecimenPhotos } from "./SpecimenPhotos";
 import { PlaceResults } from "./PlaceResults";
 import { coordinateLabel } from "./coordinates";
 import { SuggestedInput } from "./SuggestionField";
-import { measurementWarning } from "./measurements";
-import { conditions, type Search } from "./search";
+import { measurementWarning, priceCents, priceInput } from "./measurements";
+import {
+  acquisitionKind,
+  acquisitionKinds,
+  conditions,
+  searchFieldLabel,
+  type Search,
+} from "./search";
 import { createHighlights } from "./Highlight";
 import type { Country } from "./countries";
 import "./reference.css";
+import "./firstSpecimen.css";
 
 const MineralFacts = lazy(() => import("./MineralFacts"));
+
+// Die Werte und unbekannte Spalten aus der Originaldatei unverändert anzeigen.
+const importLabels = new Map([
+  ["A_Code", "A-code"],
+  ["Fundort", "Locality"],
+  ["Ausbildung", "Habit"],
+  ["Paragenese", "Associated minerals"],
+  ["Funddatum", "Date found"],
+  ["Kaufdatum", "Purchase date"],
+  ["Tauschdatum", "Trade date"],
+  ["Kauf_Tauschpreis", "Purchase or trade price"],
+  ["Wert_DM", "Value in DM"],
+  ["Fotolink1", "Photo link 1"],
+  ["Fotolink2", "Photo link 2"],
+]);
+function originalFields(original: Record<string, string>) {
+  if (language() === "de") return original;
+  return Object.fromEntries(
+    Object.entries(original).map(([key, value]) => [
+      importLabels.get(key) ?? key,
+      value,
+    ]),
+  );
+}
 
 type DetailProps = {
   data: Detail;
@@ -54,6 +94,7 @@ type DetailProps = {
   parent: string;
   place?: Place;
   prefs: Prefs;
+  setFactFields: (fields: Prefs["factFields"]) => void;
   back: () => void;
   position: number;
   total: number;
@@ -73,6 +114,7 @@ export function Specimen({
   back,
   place,
   prefs,
+  setFactFields,
   position,
   total,
   step,
@@ -86,7 +128,8 @@ export function Specimen({
 }: DetailProps) {
   const [deleting, setDeleting] = useState(false);
   const { fields: f, original } = data;
-  const title = f.mineral || "Ohne Namen";
+  const title = f.mineral || t("Ohne Namen", "Unnamed");
+  const identifier = title + (f.code ? ` (${f.code})` : "");
   const highlights = useMemo(
     () => createHighlights(conditions(search)),
     [search],
@@ -116,19 +159,19 @@ export function Specimen({
             <Button
               icon={<ChevronLeft20Regular />}
               disabled={position === 0}
-              title="Vorherige Stufe (←)"
-              aria-label="Vorherige Stufe"
+              title={t("Vorherige Stufe (←)", "Previous specimen (←)")}
+              aria-label={t("Vorherige Stufe", "Previous specimen")}
               aria-keyshortcuts="ArrowLeft ArrowUp"
               onClick={() => step(-1)}
             />
             <span aria-live="polite">
-              {number(position + 1)} von {number(total)}
+              {number(position + 1)} {t("von", "of")} {number(total)}
             </span>
             <Button
               icon={<ChevronRight20Regular />}
               disabled={position === total - 1}
-              title="Nächste Stufe (→)"
-              aria-label="Nächste Stufe"
+              title={t("Nächste Stufe (→)", "Next specimen (→)")}
+              aria-label={t("Nächste Stufe", "Next specimen")}
               aria-keyshortcuts="ArrowRight ArrowDown"
               onClick={() => step(1)}
             />
@@ -155,15 +198,17 @@ export function Specimen({
       </div>
       <div className="tools detailActions">
         <Button icon={<Edit20Regular />} onClick={edit}>
-          Bearbeiten
+          {t("Bearbeiten", "Edit")}
         </Button>
-        {place && (
+        {prefs.mapEnabled && place && (
           <Button
             appearance="subtle"
             icon={<Location20Regular />}
             onClick={map}
           >
-            {place.lat === null ? "Fundort verorten" : "Auf Karte zeigen"}
+            {place.lat === null
+              ? t("Fundort verorten", "Locate on map")
+              : t("Auf Karte zeigen", "Show on map")}
           </Button>
         )}
         <Acquisition
@@ -177,7 +222,7 @@ export function Specimen({
           icon={<Delete20Regular />}
           onClick={() => setDeleting(true)}
         >
-          Löschen
+          {t("Löschen", "Delete")}
         </Button>
       </div>
       <div className="columns details">
@@ -190,7 +235,7 @@ export function Specimen({
         <div className="stack">
           <article>
             <div className="detailHeading">
-              <h2>Beschreibung</h2>
+              <h2>{t("Beschreibung", "Description")}</h2>
               {atlasUrl && (
                 <AtlasLink url={atlasUrl} subject={f.mineral} notify={notify} />
               )}
@@ -198,29 +243,37 @@ export function Specimen({
             <Facts
               entries={{
                 Mineral: mineral,
-                Paragenese: highlights.field("companions", f.companions) || "—",
-                Ausprägung: highlights.field("form", f.form) || "—",
-                Nummer: code,
+                [searchFieldLabel("companions")]:
+                  highlights.field("companions", f.companions) || "—",
+                [searchFieldLabel("form")]:
+                  highlights.field("form", f.form) || "—",
+                [t("Nummer", "Number")]: code,
               }}
             />
           </article>
           {prefs.mineralFacts && (
             <Suspense fallback={null}>
-              <MineralFacts name={f.mineral} />
+              <MineralFacts
+                name={f.mineral}
+                fields={prefs.factFields}
+                setFields={setFactFields}
+              />
             </Suspense>
           )}
           <article>
             <div className="detailHeading">
-              <h2>Fundort</h2>
+              <h2>{searchFieldLabel("place")}</h2>
               {prefs.atlas && place && (
                 <PlaceAtlas place={place} notify={notify} />
               )}
             </div>
             <Facts
               entries={{
-                Fundstelle: locality || "Unbekannt",
-                Land: includesCountry && lastComma < 0 ? undefined : country,
-                Koordinaten:
+                [t("Fundstelle", "Site")]:
+                  locality || t("Unbekannt", "Unknown"),
+                [searchFieldLabel("country")]:
+                  includesCountry && lastComma < 0 ? undefined : country,
+                [t("Koordinaten", "Coordinates")]:
                   place?.lat != null && place.lon != null
                     ? coordinateLabel(place.lat, place.lon)
                     : undefined,
@@ -239,8 +292,10 @@ export function Specimen({
           {original && (
             <article>
               <details>
-                <summary>Originaldaten des Imports</summary>
-                <Facts entries={original} />
+                <summary>
+                  {t("Originaldaten des Imports", "Original import data")}
+                </summary>
+                <Facts entries={originalFields(original)} />
               </details>
             </article>
           )}
@@ -248,9 +303,12 @@ export function Specimen({
       </div>
       {deleting && (
         <Confirm
-          title="Stufe löschen?"
-          text={`Möchtest du „${title}${f.code ? " (" + f.code + ")" : ""}“ wirklich in den Papierkorb verschieben? Nach drei Monaten wird die Stufe endgültig gelöscht. Deine Fotodateien bleiben erhalten.`}
-          action="In den Papierkorb"
+          title={t("Stufe löschen?", "Delete specimen?")}
+          text={t(
+            `Möchtest du „${identifier}“ wirklich in den Papierkorb verschieben? Nach drei Monaten wird die Stufe endgültig gelöscht. Deine Fotodateien bleiben erhalten.`,
+            `Move “${identifier}” to Trash? The specimen will be permanently deleted after three months. Your photo files will be kept.`,
+          )}
+          action={t("In den Papierkorb", "Move to Trash")}
           cancel={() => setDeleting(false)}
           accept={moveToTrash}
         />
@@ -281,6 +339,12 @@ const empty: Fields = {
   cents: null,
   currency: "EUR",
 };
+const firstEntry: Fields = { ...empty, kind: "", year: "" };
+
+function revealFields({ currentTarget }: SyntheticEvent<HTMLDetailsElement>) {
+  if (currentTarget.open) currentTarget.scrollIntoView({ block: "nearest" });
+}
+
 type Props = {
   data?: Detail;
   meta: Meta;
@@ -289,10 +353,11 @@ type Props = {
   dirty: () => void;
 };
 export function Editor({ data, meta, back, saved, dirty }: Props) {
-  const [f, set] = useState(data?.fields ?? empty);
-  const [price, setPrice] = useState(
-    f.cents === null ? "" : (f.cents / 100).toFixed(2).replace(".", ","),
-  );
+  const first = !data && meta.count === 0;
+  const defaults = first ? firstEntry : empty;
+  const [f, set] = useState(data?.fields ?? defaults);
+  const [editedPrice, setPrice] = useState<string>();
+  const price = editedPrice ?? priceInput(f.cents);
   const [paths, attach] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -324,17 +389,21 @@ export function Editor({ data, meta, back, saved, dirty }: Props) {
   };
   const suggest = {
     fields: f,
-    defaults: data ? undefined : empty,
+    first,
+    defaults: data ? undefined : defaults,
     original: data,
   };
-  const title = data ? "Stufe bearbeiten" : "Neue Stufe";
-  const value = price.trim().replace(",", ".");
-  const invalid = !!value && !/^\d{1,12}(\.\d{1,2})?$/.test(value);
+  const title = data
+    ? t("Stufe bearbeiten", "Edit specimen")
+    : first
+      ? t("Deine erste Stufe", "Your first specimen")
+      : t("Neue Stufe", "New specimen");
+  const cents = priceCents(price);
+  const invalid = cents === undefined;
   const invalidYear = f.year !== "" && !/^\d{4}$/.test(f.year);
   const future = !invalidYear && Number(f.year) > Number(empty.year);
-  const cents = value && !invalid ? Math.round(Number(value) * 100) : null;
   const highValue =
-    cents !== null &&
+    cents != null &&
     meta.valueLimit != null &&
     cents > meta.valueLimit * (f.currency === "DM" ? 1.95583 : 1);
   const blocked =
@@ -367,13 +436,214 @@ export function Editor({ data, meta, back, saved, dirty }: Props) {
       setError(String(e));
     }
   }
-  return (
-    <section className="sheet">
-      <Crumb
-        parent={data ? data.fields.mineral : "Sammlung"}
-        title={title}
-        back={back}
+  const mineralField = (
+    <SuggestedInput
+      {...suggest}
+      field="mineral"
+      label="Mineral"
+      known={minerals}
+      change={field("mineral")}
+    />
+  );
+  const numberField = (
+    <Field
+      label={
+        first
+          ? t("Nummer (optional)", "Number (optional)")
+          : t("Nummer (A-Code)", "Number (A-code)")
+      }
+      hint={
+        duplicate ? (
+          <Caution>
+            {t(
+              `Bereits für „${duplicate}“ vergeben. Beide Stufen bleiben getrennt.`,
+              `Already assigned to “${duplicate}”. Both specimens will remain separate.`,
+            )}
+          </Caution>
+        ) : undefined
+      }
+    >
+      <Input
+        // oxlint-disable-next-line jsx-a11y/no-autofocus -- The user explicitly opens the editor to enter a specimen number.
+        autoFocus={!first}
+        value={f.code}
+        onChange={(_, d) => field("code")(d.value)}
       />
+    </Field>
+  );
+  const placeField = (
+    <SuggestedInput
+      {...suggest}
+      field="place"
+      label={searchFieldLabel("place")}
+      known={places}
+      change={field("place")}
+    />
+  );
+  const description = (
+    <>
+      <Field
+        label={searchFieldLabel("form")}
+        hint={sizeHint ? <Caution>{sizeHint}</Caution> : undefined}
+      >
+        <Textarea
+          resize="vertical"
+          rows={2}
+          placeholder={t(
+            "z. B. Zwilling, 51 mm × 22 mm",
+            "e.g. twinned crystal, 51 mm × 22 mm",
+          )}
+          value={f.form}
+          onChange={(_, d) => field("form")(d.value)}
+        />
+      </Field>
+      <SuggestedInput
+        {...suggest}
+        label={searchFieldLabel("companions")}
+        field="companions"
+        change={field("companions")}
+      />
+    </>
+  );
+  const acquisition = (
+    <>
+      <Field label={t("Art", "Type")}>
+        <RadioGroup
+          layout="horizontal"
+          value={f.kind}
+          onChange={(_, d) => field("kind")(d.value)}
+        >
+          {[...acquisitionKinds, ""].map((k) => (
+            <Radio
+              key={k}
+              value={k}
+              label={acquisitionKind(k) || t("Unbekannt", "Unknown")}
+            />
+          ))}
+        </RadioGroup>
+      </Field>
+      <Field
+        label={t("Jahr", "Year")}
+        hint={
+          future ? (
+            <Caution>
+              {t(
+                "Das Jahr liegt in der Zukunft.",
+                "This year is in the future.",
+              )}
+            </Caution>
+          ) : undefined
+        }
+        validationMessage={
+          invalidYear
+            ? t("Bitte vier Ziffern eingeben.", "Enter a four-digit year.")
+            : undefined
+        }
+      >
+        <Input
+          value={f.year}
+          inputMode="numeric"
+          onChange={(_, d) => field("year")(d.value)}
+        />
+      </Field>
+      {(f.kind === "Kauf" || f.kind === "Tausch" || f.source || f.price) && (
+        <>
+          <SuggestedInput
+            {...suggest}
+            label={t("Quelle", "Source")}
+            field="source"
+            change={field("source")}
+          />
+          <Field
+            label={t(
+              "Kauf- oder Tauschpreis mit Währung",
+              "Purchase or trade price with currency",
+            )}
+          >
+            <Input
+              value={f.price}
+              onChange={(_, d) => field("price")(d.value)}
+            />
+          </Field>
+        </>
+      )}
+      <Field
+        label={
+          f.currency === "DM"
+            ? t("Wert in D-Mark", "Value in Deutsche marks")
+            : t("Wert in Euro", "Value in euros")
+        }
+        validationMessage={
+          invalid
+            ? t(
+                "Bitte einen Betrag mit höchstens zwei Nachkommastellen eingeben.",
+                "Enter an amount with up to two decimal places.",
+              )
+            : undefined
+        }
+        hint={
+          highValue ? (
+            <Caution>
+              {t(
+                "Ungewöhnlich hoher Wert für diese Sammlung. Stimmt das Komma?",
+                "This value is unusually high for your collection. Check the decimal point.",
+              )}
+            </Caution>
+          ) : f.currency === "DM" ? (
+            t(
+              "Alte Werte bleiben in D-Mark.",
+              "Existing values stay in Deutsche marks.",
+            )
+          ) : undefined
+        }
+      >
+        <Input
+          inputMode="decimal"
+          value={price}
+          onChange={(_, d) => {
+            setPrice(d.value);
+            dirty();
+          }}
+        />
+      </Field>
+    </>
+  );
+  const addPhotos = (
+    <Button
+      type="button"
+      icon={first ? <ImageAdd20Regular /> : <Add20Regular />}
+      onClick={choose}
+    >
+      {first
+        ? t("Fotos hinzufügen", "Add photos")
+        : t("Fotos hinzufügen …", "Add photos …")}
+    </Button>
+  );
+  const photoFiles = paths.map((path) => (
+    <div className="file" key={path}>
+      <span title={path}>{safeName(path)}</span>
+      <Button
+        type="button"
+        aria-label={t(
+          `${safeName(path) || path} aus der Auswahl entfernen`,
+          `Remove ${safeName(path) || path} from selection`,
+        )}
+        appearance="subtle"
+        size="small"
+        icon={<Dismiss16Regular />}
+        onClick={() => attach(paths.filter((p) => p !== path))}
+      />
+    </div>
+  ));
+  return (
+    <section className={first ? "sheet firstSpecimen" : "sheet"}>
+      {!first && (
+        <Crumb
+          parent={data ? data.fields.mineral : t("Sammlung", "Collection")}
+          title={title}
+          back={back}
+        />
+      )}
       <h1>{title}</h1>
       <form
         onSubmit={(e) => {
@@ -381,157 +651,78 @@ export function Editor({ data, meta, back, saved, dirty }: Props) {
           if (!needsConfirmation) void save(false);
         }}
       >
-        <div className="columns">
-          <article className="form">
-            <h2>Stufe</h2>
-            <Field
-              label="Nummer (A-Code)"
-              hint={
-                duplicate ? (
-                  <Caution>{`Bereits für „${duplicate}“ vergeben. Beide Stufen bleiben getrennt.`}</Caution>
-                ) : undefined
-              }
-            >
-              <Input
-                // oxlint-disable-next-line jsx-a11y/no-autofocus -- The user explicitly opens the editor to enter a specimen number.
-                autoFocus
-                value={f.code}
-                onChange={(_, d) => field("code")(d.value)}
-              />
-            </Field>
-            <SuggestedInput
-              {...suggest}
-              field="mineral"
-              label="Mineral"
-              known={minerals}
-              change={field("mineral")}
-            />
-            <SuggestedInput
-              {...suggest}
-              field="place"
-              label="Fundort"
-              known={places}
-              change={field("place")}
-            />
-            <Field
-              label="Ausprägung"
-              hint={sizeHint ? <Caution>{sizeHint}</Caution> : undefined}
-            >
-              <Textarea
-                resize="vertical"
-                rows={2}
-                placeholder="z. B. Zwilling, 51 mm × 22 mm"
-                value={f.form}
-                onChange={(_, d) => field("form")(d.value)}
-              />
-            </Field>
-            <SuggestedInput
-              {...suggest}
-              label="Paragenese"
-              field="companions"
-              change={field("companions")}
-            />
-          </article>
-          <div className="stack">
-            <article className="form">
-              <h2>Erwerb</h2>
-              <Field label="Art">
-                <RadioGroup
-                  layout="horizontal"
-                  value={f.kind}
-                  onChange={(_, d) => field("kind")(d.value)}
-                >
-                  {["Eigenfund", "Kauf", "Tausch", ""].map((k) => (
-                    <Radio key={k} value={k} label={k || "Unbekannt"} />
-                  ))}
-                </RadioGroup>
-              </Field>
-              <Field
-                label="Jahr"
-                hint={
-                  future ? (
-                    <Caution>Das Jahr liegt in der Zukunft.</Caution>
-                  ) : undefined
-                }
-                validationMessage={
-                  invalidYear ? "Bitte vier Ziffern eingeben." : undefined
-                }
-              >
-                <Input
-                  value={f.year}
-                  inputMode="numeric"
-                  onChange={(_, d) => field("year")(d.value)}
-                />
-              </Field>
-              {(f.kind === "Kauf" ||
-                f.kind === "Tausch" ||
-                f.source ||
-                f.price) && (
-                <>
-                  <SuggestedInput
-                    {...suggest}
-                    label="Quelle"
-                    field="source"
-                    change={field("source")}
-                  />
-                  <Field label="Kauf- oder Tauschpreis mit Währung">
-                    <Input
-                      value={f.price}
-                      onChange={(_, d) => field("price")(d.value)}
-                    />
-                  </Field>
-                </>
-              )}
-              <Field
-                label={f.currency === "DM" ? "Wert in D-Mark" : "Wert in Euro"}
-                validationMessage={
-                  invalid
-                    ? "Bitte einen Betrag mit höchstens zwei Nachkommastellen eingeben."
-                    : undefined
-                }
-                hint={
-                  highValue ? (
+        {first ? (
+          <div className="firstFields form">
+            {mineralField}
+            <div className="firstLocation">
+              {numberField}
+              {placeField}
+            </div>
+            <div>
+              <div className="firstPhotos">
+                {addPhotos}
+                <span>
+                  {t(
+                    "Die Bilder bleiben in ihrem Ordner und behalten ihre Dateinamen.",
+                    "Photos keep their original names and stay in their folder.",
+                  )}
+                </span>
+              </div>
+              {photoFiles}
+            </div>
+            <div className="firstDetails">
+              <details onToggle={revealFields}>
+                <summary>
+                  {t(
+                    "Ausprägung und Paragenese",
+                    "Habit and associated minerals",
+                  )}
+                </summary>
+                <div className="form">{description}</div>
+              </details>
+              <details onToggle={revealFields}>
+                <summary>
+                  {t("Erwerb und Wert", "Acquisition and value")}
+                  {(invalid || invalidYear) && (
                     <Caution>
-                      Ungewöhnlich hoher Wert für diese Sammlung. Stimmt das
-                      Komma?
+                      {invalidYear
+                        ? t("Jahr prüfen", "Check the year")
+                        : t("Wert prüfen", "Check the value")}
                     </Caution>
-                  ) : f.currency === "DM" ? (
-                    "Alte Werte bleiben in D-Mark."
-                  ) : undefined
-                }
-              >
-                <Input
-                  inputMode="decimal"
-                  value={price}
-                  onChange={(_, d) => {
-                    setPrice(d.value);
-                    dirty();
-                  }}
-                />
-              </Field>
-            </article>
-            <article>
-              <h2>Fotos</h2>
-              <p>Die Originale bleiben im bisherigen Ordner.</p>
-              <Button type="button" icon={<Add20Regular />} onClick={choose}>
-                Fotos hinzufügen …
-              </Button>
-              {paths.map((path) => (
-                <div className="file" key={path}>
-                  <span title={path}>{safeName(path)}</span>
-                  <Button
-                    type="button"
-                    aria-label="Auswahl entfernen"
-                    appearance="subtle"
-                    size="small"
-                    icon={<Dismiss16Regular />}
-                    onClick={() => attach(paths.filter((p) => p !== path))}
-                  />
-                </div>
-              ))}
-            </article>
+                  )}
+                </summary>
+                <div className="form">{acquisition}</div>
+              </details>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="columns">
+            <article className="form">
+              <h2>{t("Stufe", "Specimen")}</h2>
+              {numberField}
+              {mineralField}
+              {placeField}
+              {description}
+            </article>
+            <div className="stack">
+              <article className="form">
+                <h2>{t("Erwerb", "Acquisition")}</h2>
+                {acquisition}
+              </article>
+              <article>
+                <h2>{t("Fotos", "Photos")}</h2>
+                <p>
+                  {t(
+                    "Die Originale bleiben im bisherigen Ordner.",
+                    "The original files stay in their current folder.",
+                  )}
+                </p>
+                {addPhotos}
+                {photoFiles}
+              </article>
+            </div>
+          </div>
+        )}
         {(error || check.error) && (
           <MessageBar intent="error">
             <MessageBarBody>{error || check.error}</MessageBarBody>
@@ -544,10 +735,12 @@ export function Editor({ data, meta, back, saved, dirty }: Props) {
             disabled={blocked}
             onClick={needsConfirmation ? () => void save(true) : undefined}
           >
-            {needsConfirmation ? "Trotzdem speichern" : "Speichern"}
+            {needsConfirmation
+              ? t("Trotzdem speichern", "Save anyway")
+              : t("Speichern", "Save")}
           </Button>
           <Button type="button" disabled={saving} onClick={back}>
-            Abbrechen
+            {t("Abbrechen", "Cancel")}
           </Button>
         </div>
       </form>

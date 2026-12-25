@@ -1,7 +1,8 @@
+use crate::{index, Language};
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use rusqlite::{Connection, OpenFlags};
 use rust_xlsxwriter::{Format, FormatAlign, IgnoreError, Workbook, Worksheet, XlsxError};
-use std::io::Cursor;
+use std::io::{Cursor, Write};
 use std::path::{Path, PathBuf};
 use tempfile::NamedTempFile;
 
@@ -13,6 +14,19 @@ fn new_file(path: &Path) -> Result<NamedTempFile> {
     Ok(NamedTempFile::new_in(
         path.parent().context("Kein Zielordner")?,
     )?)
+}
+
+pub fn save_pdf(mut path: PathBuf, bytes: &[u8]) -> Result<()> {
+    if !path
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("pdf"))
+    {
+        path.add_extension("pdf");
+    }
+    let mut file = new_file(&path)?;
+    file.write_all(bytes)?;
+    file.persist_noclobber(path)?;
+    Ok(())
 }
 
 pub fn backup(db: &Connection, path: &Path) -> Result<()> {
@@ -124,12 +138,28 @@ fn workbook(
 }
 
 /// Liste der Fotos, die der Fotoindex keiner Stufe zuordnen konnte.
-pub fn unassigned(path: &Path, rows: &[crate::index::Unassigned]) -> Result<()> {
-    let columns = [("Datei", 65), ("Grund", 30), ("Mögliche Stufen", 60)];
-    workbook(path, "Fotos ohne Zuordnung", &columns, |sheet, formats| {
+pub fn unassigned(path: &Path, rows: &[index::Unassigned]) -> Result<()> {
+    unassigned_in(path, rows, Language::default())
+}
+
+pub fn unassigned_in(path: &Path, rows: &[index::Unassigned], lang: Language) -> Result<()> {
+    let columns = [
+        (lang.t("Datei", "File"), 65),
+        (lang.t("Grund", "Reason"), 30),
+        (lang.t("Mögliche Stufen", "Possible specimens"), 60),
+    ];
+    let name = lang.unassigned_photos();
+    workbook(path, name, &columns, |sheet, formats| {
         sheet.set_freeze_panes(1, 0)?;
-        for (i, fields) in rows.iter().enumerate() {
+        for (i, [file, reason, candidates]) in rows.iter().enumerate() {
             let n = i as u32 + 1;
+            // Die Sprache kann sich seit dem Indexlauf geändert haben.
+            let reason = match (lang, reason.as_str()) {
+                (Language::En, index::UNKNOWN_NUMBER) => "No specimen with this number",
+                (Language::En, index::DUPLICATE_NUMBER) => "Duplicate specimen number",
+                (_, original) => original,
+            };
+            let fields = [file.as_str(), reason, candidates.as_str()];
             sheet.write_row_with_format(n, 0, fields, &formats[n as usize % 2])?;
         }
         Ok(rows.len() as u32)
@@ -137,22 +167,26 @@ pub fn unassigned(path: &Path, rows: &[crate::index::Unassigned]) -> Result<()> 
 }
 
 pub fn export(db: &Connection, path: &Path, ids: &[i64]) -> Result<()> {
+    export_in(db, path, ids, Language::default())
+}
+
+pub fn export_in(db: &Connection, path: &Path, ids: &[i64], lang: Language) -> Result<()> {
     let columns = [
-        ("Nummer", 22),
+        (lang.t("Nummer", "Number"), 22),
         ("Mineral", 23),
-        ("Fundort", 48),
-        ("Land", 20),
-        ("Ausbildung", 38),
-        ("Paragenese", 38),
-        ("Erwerb", 15),
-        ("Quelle", 30),
-        ("Jahr", 10),
-        ("Kauf-/Tauschpreis", 24),
-        ("Wert", 21),
-        ("Währung", 13),
-        ("Fotopfade", 65),
+        (lang.t("Fundort", "Locality"), 48),
+        (lang.t("Land", "Country"), 20),
+        (lang.t("Ausbildung", "Habit"), 38),
+        (lang.t("Paragenese", "Associated minerals"), 38),
+        (lang.t("Erwerb", "Acquisition"), 15),
+        (lang.t("Quelle", "Source"), 30),
+        (lang.t("Jahr", "Year"), 10),
+        (lang.t("Kauf-/Tauschpreis", "Purchase or trade price"), 24),
+        (lang.t("Wert", "Value"), 21),
+        (lang.t("Währung", "Currency"), 13),
+        (lang.t("Fotopfade", "Photo paths"), 65),
     ];
-    workbook(path, "Mineralien", &columns, |sheet, formats| {
+    workbook(path, lang.minerals(), &columns, |sheet, formats| {
         // Die Nummer bleibt auch rechts bei den Werten und Fotopfaden sichtbar.
         sheet.set_freeze_panes(1, 1)?;
         let years = formats.clone().map(|f| f.set_align(FormatAlign::Center));

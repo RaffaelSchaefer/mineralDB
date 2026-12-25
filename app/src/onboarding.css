@@ -1,107 +1,190 @@
 main.standalone {
   grid-column: 1 / -1;
 }
-.onboarding {
+.odsImport {
   flex: 1;
   overflow: auto;
-  padding: 28px 32px;
+  padding: clamp(16px, 4vw, 40px);
 }
-.setup-content {
-  width: min(720px, 100%);
+.odsContent {
+  width: min(680px, 100%);
   margin: clamp(0px, (100vh - 690px) / 3, 92px) auto 0;
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
   overflow-wrap: anywhere;
 }
-.setup-intro,
-.setup-row,
-.setup-result {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.setup-intro {
-  gap: 14px;
-  margin-bottom: 4px;
+.odsContent p,
+.odsContent small {
+  color: var(--muted);
   text-wrap: pretty;
 }
-.setup-intro p,
-.setup-hint,
-.onboarding h2 span {
-  color: var(--muted);
-  font-size: var(--fontSizeBase300);
-  font-weight: 400;
-  margin-top: 4px;
-}
-.setup-row {
-  margin-top: 8px;
-  min-height: 44px;
-}
-.setup-row > svg {
-  color: var(--accent);
-  flex-shrink: 0;
-}
-.setup-row .path {
-  flex: 1;
-  min-width: 0;
-}
-.setup-row .fui-Button,
-.setup-result .fui-Button,
-.setup-intro img {
-  flex-shrink: 0;
-}
-.setup-content small {
+.odsContent small {
+  display: block;
+  margin-top: 3px;
   font-size: 0.94em;
-  margin-top: 2px;
-  line-height: 1.45;
+  line-height: 1.4;
 }
-.setup-choice,
-.setup-actions {
+.odsExample {
+  width: 100%;
+  margin: 20px 0 12px;
+  text-align: left;
+  border-collapse: separate;
+  border-spacing: 0;
+  border-radius: var(--borderRadiusMedium);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.odsExample :is(th, td) {
+  padding: 9px 14px;
+}
+.odsExample th {
+  color: var(--accent);
+  background: var(--chosen);
+  font-size: 0.89em;
+  font-weight: 600;
+  padding-block: 4px;
+}
+.odsExample :is(th, td) + :is(th, td) {
+  border-left: 1px solid var(--line);
+}
+.odsExample td {
   border-top: 1px solid var(--line);
-  padding-top: 20px;
+  color: var(--muted);
 }
-.setup-choice .fui-RadioGroup {
-  margin: 4px 0 -6px -6px;
-}
-.setup-choice .setup-relocate {
-  margin: 10px 0 0 20px;
-}
-.setup-choice .fui-Radio strong {
+.odsExample tbody tr:first-child td {
+  font-weight: 600;
+  background: var(--panel);
   color: var(--colorNeutralForeground1);
 }
-.setup-choice small,
-.setup-row small {
-  color: var(--colorNeutralForeground3);
+.odsGuide summary {
+  color: var(--accent);
+  font-weight: 600;
+  width: fit-content;
+  cursor: pointer;
+  padding: 4px 2px;
 }
-.setup-result {
-  align-items: start;
-  margin: 14px 0 0 26px;
-  gap: 6px;
+.odsGuide details p {
+  margin-top: 10px;
 }
-.setup-result > svg {
-  color: var(--colorPaletteGreenForeground1);
+.odsGuide ol {
+  margin-block: 10px 0;
+  padding-left: 0;
+  columns: 2;
+  column-gap: 22px;
+}
+.odsGuide li {
+  break-inside: avoid;
+  margin-left: 28px;
+  padding-left: 4px;
+  line-height: 1.65;
+}
+.odsGuide li::marker {
+  font-weight: 600;
+  color: var(--accent);
+}
+.odsFile,
+.odsPreview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.odsFile > :is(svg, .fui-Button),
+.odsPreview > :is(svg, .fui-Button) {
   flex-shrink: 0;
 }
-.onboarding .setup-error {
+.odsFile > svg {
+  color: var(--accent);
+}
+.odsFile > div {
+  min-width: 0;
+  flex: 1;
+}
+.odsTable {
+  padding: 14px 16px;
+  background: var(--panel);
+  border-radius: var(--borderRadiusMedium);
+  border: 1px solid var(--line);
+}
+.odsLinks > p {
+  margin: 4px 0 8px;
+}
+.odsLinks .fui-RadioGroup,
+.odsIndex .fui-Checkbox {
+  margin-left: -6px;
+}
+.odsRelocate {
+  margin: 8px 0 0 26px;
+}
+.odsFolder {
+  margin-top: 10px;
+}
+.odsFolder small {
+  margin-left: 36px;
+}
+.odsPreview {
+  margin: 12px 0 0 26px;
+  gap: 8px;
+}
+.odsPreview > svg {
+  color: var(--colorPaletteGreenForeground1);
+}
+.odsPreview .odsWarning {
+  color: var(--colorPaletteMarigoldForeground1);
+}
+.odsPreview > [role="alert"] {
   color: var(--colorPaletteRedForeground1);
 }
-.setup-actions {
+.odsIndex .fui-Checkbox label {
+  font-weight: 600;
+}
+.odsIndex strong {
+  white-space: nowrap;
+}
+.odsIndex > :is(p, .odsFolder) {
+  margin-left: 26px;
+}
+.odsIndex p + p,
+.odsIndex .odsFolder + p {
+  margin-top: 6px;
+}
+.odsIndex,
+.odsActions {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.odsActions {
   justify-content: flex-end;
 }
-.setup-actions .fui-Spinner {
+.odsActions .fui-Spinner {
   margin-right: auto;
 }
 @media (max-height: 760px) {
-  .onboarding {
+  .odsImport {
     padding-block: 16px;
   }
-  .setup-content {
-    margin-top: 0;
-    gap: 16px;
+  .odsContent {
+    gap: 15px;
   }
-  .setup-choice,
-  .setup-actions {
-    padding-top: 12px;
+}
+@media (max-width: 540px) {
+  .odsGuide ol {
+    columns: 1;
+  }
+  .odsExample :is(th, td) {
+    padding: 5px 6px;
+  }
+  .odsFile,
+  .odsPreview {
+    flex-wrap: wrap;
+  }
+  .odsFile > div {
+    flex-basis: calc(100% - 36px);
+  }
+  .odsFile > .fui-Button {
+    margin-left: 36px;
+  }
+  .odsPreview > div {
+    flex: 1 1 calc(100% - 28px);
   }
 }

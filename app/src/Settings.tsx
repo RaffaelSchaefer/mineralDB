@@ -1,23 +1,66 @@
-import { useState } from "react";
+import { t } from "./i18n";
+import LanguagePicker from "./LanguagePicker";
+import { useEffect, useRef, useState } from "react";
 import {
   Button,
-  RadioGroup,
-  Radio,
+  SearchBox,
   Spinner,
   Switch,
+  Tab,
+  TabList,
 } from "@fluentui/react-components";
 import {
-  Save20Regular,
-  History20Regular,
+  ArrowLeft20Regular,
   ArrowExportLtr20Regular,
   ArrowImport20Regular,
   ArrowSync20Regular,
-  FolderOpen20Regular,
   BookOpen20Regular,
+  Database20Regular,
+  FolderOpen20Regular,
+  History20Regular,
+  ImageMultiple20Regular,
+  Map20Regular,
+  Options20Regular,
+  Save20Regular,
+  SearchRegular,
+  Settings20Regular,
+  Tag20Regular,
 } from "@fluentui/react-icons";
 import { type Meta, type Prefs, type Notice, number, request } from "./api";
 import { Confirm, exportXlsx } from "./shared";
+import { highlight } from "./Highlight";
+import { matchTerms } from "./matches";
+import FactFieldPicker from "./FactFieldPicker";
+import {
+  settingsGroups,
+  settingsTabs,
+  tabLabel,
+  sizes,
+  themes,
+  type Setting,
+  type SettingsTab,
+  type SettingsView,
+} from "./settingsSearch";
+import licenses from "../THIRD-PARTY-NOTICES.txt?raw";
+import "./settings.css";
+
+const tabIcons = {
+  Allgemein: Settings20Regular,
+  Funktionen: Options20Regular,
+  Fotos: ImageMultiple20Regular,
+  "Daten & Sicherung": Database20Regular,
+};
+
+const featureIcons: Partial<Record<Setting["id"], typeof Map20Regular>> = {
+  galleryEnabled: ImageMultiple20Regular,
+  mapEnabled: Map20Regular,
+  labelsEnabled: Tag20Regular,
+  excelEnabled: ArrowExportLtr20Regular,
+};
+
 type Props = {
+  view?: SettingsView;
+  setView: (view: SettingsView) => void;
   meta: Meta;
   prefs: Prefs;
   setPrefs: (p: Prefs) => void;
@@ -28,6 +71,8 @@ type Props = {
   indexPhotos: () => void;
 };
 export default function Settings({
+  view = { tab: "Allgemein", query: "" },
+  setView,
   meta,
   prefs,
   setPrefs,
@@ -37,6 +82,7 @@ export default function Settings({
   startTutorial,
   indexPhotos,
 }: Props) {
+  const modifier = /Mac/.test(navigator.platform) ? "⌘" : t("Strg", "Ctrl");
   const [confirm, set] = useState(false);
   const [pending, setPending] = useState<string>();
   const busy = !!pending;
@@ -71,9 +117,15 @@ export default function Settings({
       if (action !== "chooseFolder")
         notify(
           {
-            backup: "Sicherung gespeichert in ",
-            restore: "Wiederhergestellt. Vorherige Sammlung gesichert in ",
-            saveUnassigned: "Excel-Liste gespeichert in ",
+            backup: t("Sicherung gespeichert in ", "Backup saved to "),
+            restore: t(
+              "Wiederhergestellt. Vorherige Sammlung gesichert in ",
+              "Collection restored. Previous collection backed up to ",
+            ),
+            saveUnassigned: t(
+              "Excel-Liste gespeichert in ",
+              "Excel spreadsheet saved to ",
+            ),
           }[action] + path,
         );
     } catch (e) {
@@ -82,220 +134,408 @@ export default function Settings({
       setPending(undefined);
     }
   }
+  const { query, tab } = view;
+  const searching = !!query.trim();
+  const ranges = matchTerms(query.trim().split(/\s+/));
+  const mark = (text: string) => highlight(text, ranges(text));
+  const search = useRef<HTMLInputElement>(null);
+  const groups = settingsGroups(query, tab, {
+    count: meta.count,
+    unassigned: meta.unassigned,
+    mapEnabled: prefs.mapEnabled,
+  });
+  const resultCount = groups.reduce((n, group) => n + group.rows.length, 0);
+
+  useEffect(() => {
+    function focusSearch(e: KeyboardEvent) {
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        e.key.toLowerCase() === "f" &&
+        !e.altKey &&
+        !e.shiftKey &&
+        !e.isComposing &&
+        !e.defaultPrevented &&
+        !document.querySelector("dialog[open]")
+      ) {
+        e.preventDefault();
+        search.current?.focus();
+        search.current?.select();
+      }
+    }
+    window.addEventListener("keydown", focusSearch);
+    return () => window.removeEventListener("keydown", focusSearch);
+  }, []);
+
+  function clearSearch() {
+    setView({ tab, query: "" });
+    search.current?.focus();
+  }
+
+  function control({ id, title }: Setting) {
+    switch (id) {
+      case "language":
+        return (
+          <LanguagePicker
+            value={prefs.language}
+            describedBy="hint-language"
+            change={(language) => setPrefs({ ...prefs, language })}
+          />
+        );
+      case "theme":
+        return (
+          <div
+            className="themeOptions"
+            role="radiogroup"
+            aria-label={title}
+            aria-describedby="hint-theme"
+          >
+            {Object.entries(themes()).map(([theme, label]) => (
+              <label key={theme}>
+                <span
+                  className={"schemePreview scheme-" + theme}
+                  aria-hidden="true"
+                >
+                  <span className="schemeWindow" />
+                </span>
+                <input
+                  type="radio"
+                  name="theme"
+                  value={theme}
+                  checked={prefs.theme === theme}
+                  onChange={() =>
+                    setPrefs({ ...prefs, theme: theme as Prefs["theme"] })
+                  }
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+        );
+      case "size":
+        return (
+          <div
+            className="fontSizeOptions"
+            role="radiogroup"
+            aria-label={title}
+            aria-describedby="hint-size"
+          >
+            {sizes().map((size, index) => (
+              <label key={size}>
+                <input
+                  type="radio"
+                  name="size"
+                  value={index}
+                  checked={prefs.size === index}
+                  onChange={() => setPrefs({ ...prefs, size: index })}
+                />
+                <span>{size}</span>
+              </label>
+            ))}
+          </div>
+        );
+      case "tutorial":
+        return (
+          <Button icon={<BookOpen20Regular />} onClick={startTutorial}>
+            {t("Rundgang starten", "Take a tour")}
+          </Button>
+        );
+      case "chooseFolder":
+        return (
+          <Button
+            icon={<FolderOpen20Regular />}
+            disabled={busy}
+            onClick={() => run(id)}
+          >
+            {t("Ordner wählen", "Choose folder")}
+          </Button>
+        );
+      case "indexPhotos":
+        return (
+          <Button
+            icon={<ArrowSync20Regular />}
+            disabled={busy || !meta.folder || !meta.count}
+            onClick={indexPhotos}
+          >
+            {t("Fotos zuordnen", "Match photos")}
+          </Button>
+        );
+      case "saveUnassigned":
+      case "export":
+        return (
+          <Button
+            disabled={busy}
+            icon={
+              pending === id ? (
+                <Spinner size="tiny" />
+              ) : (
+                <ArrowExportLtr20Regular />
+              )
+            }
+            onClick={() => run(id)}
+          >
+            {pending === id
+              ? t("Excel-Datei wird erstellt …", "Creating Excel file…")
+              : id === "export"
+                ? t("Als Excel exportieren", "Export to Excel")
+                : t("Offene Fotos exportieren", "Export unmatched photos")}
+          </Button>
+        );
+      case "backup":
+        return (
+          <Button
+            appearance="primary"
+            icon={<Save20Regular />}
+            disabled={busy}
+            onClick={() => run(id)}
+          >
+            {t("Jetzt sichern", "Back up now")}
+          </Button>
+        );
+      case "restore":
+        return (
+          <Button
+            icon={<History20Regular />}
+            disabled={busy}
+            onClick={() => set(true)}
+          >
+            {t("Wiederherstellen", "Restore")}
+          </Button>
+        );
+      case "import":
+        return (
+          <Button
+            disabled={busy}
+            icon={<ArrowImport20Regular />}
+            onClick={startImport}
+          >
+            {t("ODS importieren", "Import ODS")}
+          </Button>
+        );
+      case "licenses":
+        return null;
+      default:
+        return (
+          <Switch
+            id={"pref-" + id}
+            aria-describedby={"hint-" + id}
+            checked={id === "showHidden" ? meta.showHidden : prefs[id]}
+            disabled={id === "showHidden" && busy}
+            onChange={(_, d) =>
+              id === "showHidden"
+                ? showHidden(d.checked)
+                : setPrefs({ ...prefs, [id]: d.checked })
+            }
+          />
+        );
+    }
+  }
+
+  function setting(row: Setting) {
+    const { id, title, hint } = row;
+    if (id === "licenses")
+      return (
+        <details className="settingsLicenses" key={id}>
+          <summary>{mark(title)}</summary>
+          <pre>{licenses}</pre>
+        </details>
+      );
+    const Icon = featureIcons[id];
+    const hasLabel =
+      id === "showHidden" || (id !== "theme" && id !== "size" && id in prefs);
+    return (
+      <div className="settingRow" key={id}>
+        <div className="settingInfo">
+          {Icon && <Icon aria-hidden="true" />}
+          <div>
+            {hasLabel ? (
+              <label htmlFor={"pref-" + id}>{mark(title)}</label>
+            ) : (
+              <strong>
+                {mark(title)}
+                {id === "saveUnassigned" &&
+                  " (" + number(meta.unassigned) + ")"}
+              </strong>
+            )}
+            {id === "chooseFolder" && (
+              <p className="folderName">
+                {meta.folder ??
+                  t("Noch kein Ordner gewählt.", "No folder selected.")}
+              </p>
+            )}
+            <p id={"hint-" + id}>
+              {mark(
+                id === "mapEnabled" && !prefs.mapEnabled
+                  ? t(
+                      "Aktiviere die Karte, um Fundorte anzuzeigen und die Fundorterkennung zu nutzen.",
+                      "Enable the map to view localities and use locality suggestions.",
+                    )
+                  : (hint ?? ""),
+              )}
+            </p>
+
+            {id === "showHidden" && (
+              <p>
+                {number(meta.photos)}{" "}
+                {meta.photos === 1
+                  ? t(
+                      "Stufe mit sichtbaren Fotos",
+                      "specimen with visible photos",
+                    )
+                  : t(
+                      "Stufen mit sichtbaren Fotos",
+                      "specimens with visible photos",
+                    )}{" "}
+                · {number(meta.refs)}{" "}
+                {t("mit alten Fotoverweisen", "with original photo references")}
+              </p>
+            )}
+            {(id === "import" || id === "export") && (
+              <p>
+                Mineralien.sqlite · {number(meta.count)}{" "}
+                {meta.count === 1
+                  ? t("Stufe", "specimen")
+                  : t("Stufen", "specimens")}{" "}
+                · {number(meta.places.length)}{" "}
+                {meta.places.length === 1
+                  ? t("Fundort", "locality")
+                  : t("Fundorte", "localities")}
+              </p>
+            )}
+          </div>
+        </div>
+        {id === "mineralFacts" ? (
+          <div className="factControls">
+            <FactFieldPicker
+              fields={prefs.factFields}
+              save={(factFields) => setPrefs({ ...prefs, factFields })}
+            />
+            {control(row)}
+          </div>
+        ) : (
+          control(row)
+        )}
+      </div>
+    );
+  }
+
   return (
-    <section className="sheet settings">
-      <h1>Einstellungen</h1>
-      <div className="columns">
-        <div className="stack">
-          <article>
-            <h2>Darstellung</h2>
-            <strong>Farbschema</strong>
-            <RadioGroup
-              aria-label="Farbschema"
-              layout="horizontal"
-              value={prefs.theme}
-              onChange={(_, d) =>
-                setPrefs({ ...prefs, theme: d.value as Prefs["theme"] })
+    <section className="settings" aria-labelledby="settings-title">
+      <div className="settingsHead">
+        <div className="settingsWidth">
+          <div className="settingsTitle">
+            <h1 id="settings-title">{t("Einstellungen", "Settings")}</h1>
+            <SearchBox
+              input={{ ref: search }}
+              aria-label={t("Einstellungen durchsuchen", "Search settings")}
+              placeholder={t("Einstellungen durchsuchen", "Search settings")}
+              contentAfter={!query ? <kbd>{modifier} F</kbd> : undefined}
+              dismiss={
+                query
+                  ? { "aria-label": t("Suche löschen", "Clear search") }
+                  : null
+              }
+              value={query}
+              onChange={(_, data) => setView({ tab, query: data.value })}
+              onKeyDown={(e) => {
+                if (e.key === "Escape" && query && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  clearSearch();
+                }
+              }}
+            />
+          </div>
+          {searching ? (
+            <div className="settingsResults">
+              <Button
+                appearance="subtle"
+                icon={<ArrowLeft20Regular />}
+                onClick={clearSearch}
+              >
+                {t("Zurück zu", "Back to")} {tabLabel(tab)}
+              </Button>
+              <output>
+                {number(resultCount)}{" "}
+                {t(
+                  "Treffer in allen Bereichen",
+                  resultCount === 1
+                    ? "result across all sections"
+                    : "results across all sections",
+                )}
+              </output>
+            </div>
+          ) : (
+            <TabList
+              aria-label={t("Einstellungsbereiche", "Settings sections")}
+              selectedValue={tab}
+              onTabSelect={(_, data) =>
+                setView({ tab: data.value as SettingsTab, query: "" })
               }
             >
-              <Radio value="light" label="Hell" />
-              <Radio value="dark" label="Dunkel" />
-              <Radio value="system" label="Wie System" />
-            </RadioGroup>
-            <strong>Schriftgröße</strong>
-            <RadioGroup
-              aria-label="Schriftgröße"
-              layout="horizontal"
-              value={String(prefs.size)}
-              onChange={(_, d) => setPrefs({ ...prefs, size: Number(d.value) })}
-            >
-              {["Normal", "Groß", "Sehr groß"].map((size, i) => (
-                <Radio key={size} value={String(i)} label={size} />
-              ))}
-            </RadioGroup>
-            <p>Strg und Plus oder Minus ändern die Schriftgröße jederzeit.</p>
-          </article>
-          <article>
-            <h2>Nachschlagen</h2>
-            <div className="referenceSetting">
-              <Switch
-                label="Kenndaten anzeigen"
-                aria-describedby="facts-hint"
-                checked={prefs.mineralFacts}
-                onChange={(_, d) =>
-                  setPrefs({ ...prefs, mineralFacts: d.checked })
-                }
-              />
-              <p id="facts-hint">
-                Formel, Kristallsystem und Mohs-Härte aus Wikidata stehen in den
-                Stufendetails offline zur Verfügung.
-              </p>
-            </div>
-            <div className="referenceSetting">
-              <Switch
-                label="Links zum Mineralienatlas anzeigen"
-                aria-describedby="atlas-hint"
-                checked={prefs.atlas}
-                onChange={(_, d) => setPrefs({ ...prefs, atlas: d.checked })}
-              />
-              <p id="atlas-hint">
-                Erst beim Öffnen im Standardbrowser erhält mineralienatlas.de
-                den Mineralnamen oder den gespeicherten Fundort-Link.
-              </p>
-            </div>
-            <div className="referenceSetting">
-              <Switch
-                label="Fundorterkennung auf der Karte anbieten"
-                aria-describedby="locations-hint"
-                checked={prefs.locationSuggestions}
-                onChange={(_, d) =>
-                  setPrefs({ ...prefs, locationSuggestions: d.checked })
-                }
-              />
-              <p id="locations-hint">
-                Der Abgleich mit Wikidata, GeoNames und OpenStreetMap läuft
-                lokal auf Wunsch. Gespeicherte Positionen bleiben erhalten.
-              </p>
-            </div>
-          </article>
-          <article>
-            <h2>Währung</h2>
-            <p>
-              Neue Werte werden in Euro erfasst. Vorhandene Werte bleiben in
-              D-Mark.
-            </p>
-            <Switch
-              label="DM-Werte zusätzlich in Euro anzeigen (1 € = 1,95583 DM)"
-              checked={prefs.convert}
-              onChange={(_, d) => setPrefs({ ...prefs, convert: d.checked })}
-            />
-          </article>
-          <article>
-            <h2>Erste Schritte</h2>
-            <p>Lerne die wichtigsten Funktionen der Sammlung kennen.</p>
-            <Button icon={<BookOpen20Regular />} onClick={startTutorial}>
-              Tutorial starten
-            </Button>
-          </article>
+              {settingsTabs.map((name, i) => {
+                const Icon = tabIcons[name];
+                return (
+                  <Tab
+                    key={name}
+                    value={name}
+                    id={"settings-tab-" + i}
+                    aria-controls="settings-panel"
+                    icon={<Icon />}
+                  >
+                    {tabLabel(name)}
+                  </Tab>
+                );
+              })}
+            </TabList>
+          )}
         </div>
-        <div className="stack">
-          <article>
-            <h2>Fotos</h2>
+      </div>
+      <div
+        className="settingsBody scroll"
+        id="settings-panel"
+        key={searching ? "query-" + query : tab}
+        role={searching ? undefined : "tabpanel"}
+        aria-labelledby={
+          searching ? undefined : "settings-tab-" + settingsTabs.indexOf(tab)
+        }
+      >
+        {groups.length ? (
+          <div className="settingsWidth">
+            {groups.map((group) => (
+              <section key={group.rows[0].id} className="settingsGroup">
+                <h2>
+                  {searching && !tabLabel(group.tab).includes(group.title) && (
+                    <span>{tabLabel(group.tab)} › </span>
+                  )}
+                  {mark(group.title)}
+                </h2>
+                <div className="settingRows">{group.rows.map(setting)}</div>
+                {group.note && <p className="settingsNote">{group.note}</p>}
+              </section>
+            ))}
+          </div>
+        ) : (
+          <div className="empty">
+            <SearchRegular />
+            <h2>
+              {t("Keine passende Einstellung gefunden", "No matching settings")}
+            </h2>
             <p>
-              Fotos bleiben am ursprünglichen Ort. Die Sammlung speichert den
-              Dateipfad.
-            </p>
-            <p>
-              {number(meta.photos)} Stufen mit sichtbaren Fotos ·{" "}
-              {number(meta.refs)} Stufen mit alten Fotoverweisen
-            </p>
-            <Switch
-              label="Ausgeblendete Fotos anzeigen"
-              checked={meta.showHidden}
-              disabled={busy}
-              onChange={(_, d) => showHidden(d.checked)}
-            />
-            <strong>Fotoordner</strong>
-            <p style={{ overflowWrap: "anywhere" }}>
-              {meta.folder ?? "Noch kein Ordner gewählt."}
-            </p>
-            <p>
-              „Fotos zuordnen“ durchsucht den Ordner samt Unterordnern und
-              verknüpft jedes Bild mit der Stufe, deren Nummer am Anfang des
-              Dateinamens steht. Verknüpfungen zu Dateien, die es nicht mehr
-              gibt, werden entfernt.
-            </p>
-            <div className="tools">
-              <Button
-                icon={<FolderOpen20Regular />}
-                disabled={busy}
-                onClick={() => run("chooseFolder")}
-              >
-                Ordner wählen …
-              </Button>
-              <Button
-                icon={<ArrowSync20Regular />}
-                disabled={busy || !meta.folder || !meta.count}
-                onClick={indexPhotos}
-              >
-                Fotos zuordnen
-              </Button>
-              {meta.unassigned > 0 && (
-                <Button
-                  disabled={busy}
-                  icon={
-                    pending === "saveUnassigned" ? (
-                      <Spinner size="tiny" />
-                    ) : (
-                      <ArrowExportLtr20Regular />
-                    )
-                  }
-                  onClick={() => run("saveUnassigned")}
-                >
-                  Offene Fotos als Excel-Liste … ({number(meta.unassigned)})
-                </Button>
+              {t(
+                "Probiere einen kürzeren Begriff wie „Karte“, „Fotos“ oder „Schrift“.",
+                "Try a shorter term such as “map”, “photos” or “font”.",
               )}
-            </div>
-          </article>
-          <article>
-            <h2>Sicherung</h2>
-            <p>
-              Die Sicherung enthält alle Stufen, den Papierkorb, Fundorte und
-              Fotopfade. Sichere die Fotodateien separat.
             </p>
-            <div className="tools">
-              <Button
-                appearance="primary"
-                icon={<Save20Regular />}
-                disabled={busy}
-                onClick={() => run("backup")}
-              >
-                Jetzt sichern
-              </Button>
-              <Button
-                icon={<History20Regular />}
-                disabled={busy}
-                onClick={() => set(true)}
-              >
-                Wiederherstellen …
-              </Button>
-            </div>
-          </article>
-          <article>
-            <h2>Daten</h2>
-            <p>
-              Mineralien.sqlite · {number(meta.count)} Stufen ·{" "}
-              {number(meta.places.length)} Fundorte
-            </p>
-            {!meta.count ? (
-              <Button icon={<ArrowImport20Regular />} onClick={startImport}>
-                ODS importieren …
-              </Button>
-            ) : (
-              <Button
-                disabled={busy}
-                icon={
-                  pending === "export" ? (
-                    <Spinner size="tiny" />
-                  ) : (
-                    <ArrowExportLtr20Regular />
-                  )
-                }
-                onClick={() => run("export")}
-              >
-                {pending === "export"
-                  ? "Excel-Datei wird erstellt …"
-                  : "Sammlung als Excel-Datei (.xlsx) exportieren …"}
-              </Button>
-            )}
-          </article>
-        </div>
+          </div>
+        )}
       </div>
       {confirm && (
         <Confirm
-          title="Sammlung wiederherstellen?"
-          text="Die ausgewählte Sicherung ersetzt alle aktuellen Stufen und Fotopfade. Vorher wird die bisherige Datenbank im Datenordner gesichert."
-          action="Sicherung auswählen …"
+          title={t("Sammlung wiederherstellen?", "Restore collection?")}
+          text={t(
+            "Die ausgewählte Sicherung ersetzt alle aktuellen Stufen und Fotopfade. Vorher wird die bisherige Datenbank im Datenordner gesichert.",
+            "The selected backup will replace all current specimens and photo paths. The current database will first be backed up in the data folder.",
+          )}
+          action={t("Sicherung auswählen …", "Select backup…")}
           accept={() => run("restore")}
           cancel={() => set(false)}
         />

@@ -5,16 +5,28 @@ Crystal journey für Windows 11 (x64)
    „Trotzdem ausführen“ wählen.
 2. Crystal journey über das Startmenü öffnen. Neue Versionen meldet
    die App beim Start und spielt sie auf Knopfdruck ein.
-3. Eine vorhandene Sammlung öffnet sich automatisch. Auf einem neuen
-   Rechner mit SQLite-Sicherung „Ohne Import starten“ wählen und die
-   Sicherung unter „Einstellungen → Wiederherstellen“ öffnen.
-   Für den ursprünglichen Stand „Tabelle auswählen“ und die Datei
-   „Mineraliensammlung 047 2026.ods“ öffnen. Bei einem Umzug auch den
-   Ordner auswählen, der bisher „Fotodatenbank“ hieß. Die Frage zu den
-   Fotopfaden beantworten und „Sammlung importieren“ wählen. Wer den
-   Import überspringt, kann ihn in der leeren Sammlung nachholen.
-4. Zum Ausprobieren „Menzenschwand“ suchen. Der ursprüngliche Bestand
-   enthält 99 Treffer. Eine Zeile öffnet die Stufe.
+3. Eine vorhandene Sammlung öffnet sich automatisch. Beim ersten Start
+   auf einem neuen Rechner stehen vier Möglichkeiten zur Wahl.
+
+   • „Erste Stufe anlegen“ wählen und den Mineralnamen eingeben.
+     Nummer, Fundort und Fotos sind optional. Direkt ausgewählte Fotos
+     dürfen beliebige Dateinamen haben.
+   • „Rundgang starten“ zeigt die wichtigsten Funktionen.
+   • „Sammlung aus Sicherung öffnen“ liest eine SQLite-Sicherung ein.
+   • „Überspringen“ öffnet die leere Sammlung.
+
+ODS-Import
+
+Nur bei leerer Sammlung ist der Import verfügbar. Unter
+„Einstellungen → Daten & Sicherung → ODS importieren“ die Tabelle
+auswählen. Das erste Tabellenblatt muss die 13 vorgegebenen Spalten
+des ursprünglichen Sammlungsformats enthalten. Die Vorschau prüfen
+und „Sammlung importieren“ wählen.
+
+Bei verschobenem Ordner „Fotodatenbank“ den neuen Speicherort angeben.
+Der Fotoindex ist separat und zunächst ausgeschaltet. Er eignet sich
+für Fotos mit der Stufennummer am Anfang des Dateinamens, zum Beispiel
+„M-2043 Fluorit.jpg“ für die Stufe „M-2043“.
 
 In den Einstellungen erstellt „Jetzt sichern“ eine Datenbanksicherung.
 Die Fotodateien bitte zusätzlich sichern. Sie bleiben im bisherigen Ordner.

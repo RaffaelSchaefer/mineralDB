@@ -35,6 +35,8 @@ const SHARED: usize = 3;
 
 /// Nicht zugeordnetes Foto: Datei, Grund, mögliche Stufen.
 pub type Unassigned = [String; 3];
+pub(crate) const UNKNOWN_NUMBER: &str = "Keine Stufe mit dieser Nummer";
+pub(crate) const DUPLICATE_NUMBER: &str = "Nummer mehrfach vergeben";
 
 struct Entry {
     id: i64,
@@ -187,8 +189,7 @@ pub fn index(db: &mut Connection, folder: &Path) -> Result<(Indexed, Vec<Unassig
             }
             None => {
                 done.unknown += 1;
-                let reason = "Keine Stufe mit dieser Nummer".into();
-                open.push([paths[photo].clone(), reason, String::new()]);
+                open.push([paths[photo].clone(), UNKNOWN_NUMBER.into(), String::new()]);
                 continue;
             }
             Some((same, _)) if same.len() == 1 => {
@@ -209,8 +210,11 @@ pub fn index(db: &mut Connection, folder: &Path) -> Result<(Indexed, Vec<Unassig
                 } else {
                     done.ambiguous += 1;
                     let labels: Vec<_> = same.iter().map(|&e| entries[e].label.as_str()).collect();
-                    let reason = "Nummer mehrfach vergeben".into();
-                    open.push([paths[photo].clone(), reason, labels.join(" | ")]);
+                    open.push([
+                        paths[photo].clone(),
+                        DUPLICATE_NUMBER.into(),
+                        labels.join(" | "),
+                    ]);
                     continue;
                 }
             }

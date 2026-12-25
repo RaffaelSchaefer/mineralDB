@@ -1,11 +1,37 @@
-export type SearchField =
-  | "text"
-  | "mineral"
-  | "companions"
-  | "form"
-  | "country"
-  | "kind"
-  | "place";
+import { t } from "./i18n.ts";
+
+const fieldLabels = {
+  text: ["Volltext", "Full text"],
+  mineral: ["Mineral", "Mineral"],
+  companions: ["Paragenese", "Associated minerals"],
+  form: ["Ausprägung", "Habit"],
+  country: ["Land", "Country"],
+  kind: ["Erwerbsart", "Acquisition type"],
+  place: ["Fundort", "Locality"],
+} as const;
+export type SearchField = keyof typeof fieldLabels;
+export const searchFields = Object.keys(fieldLabels) as SearchField[];
+
+export function searchFieldLabel(field: SearchField) {
+  const [de, en] = fieldLabels[field];
+  return t(de, en);
+}
+
+// Gespeicherte Filter und die Datenbank verwenden die deutschen Werte.
+export const acquisitionKinds = ["Eigenfund", "Kauf", "Tausch"] as const;
+export function acquisitionKind(value: string) {
+  switch (value) {
+    case "Eigenfund":
+      return t("Eigenfund", "Self-collected");
+    case "Kauf":
+      return t("Kauf", "Purchase");
+    case "Tausch":
+      return t("Tausch", "Trade");
+    default:
+      return value;
+  }
+}
+
 export type Rule = {
   field: SearchField;
   /** Fundorte verwenden ihre ID als Text. Ein leerer Feldwert steht für „ohne Angabe“. */
