@@ -28,6 +28,8 @@ import {
   Map20Filled,
   Delete20Regular,
   Delete20Filled,
+  Tag20Regular,
+  Tag20Filled,
   Settings20Regular,
   Settings20Filled,
   Dismiss16Regular,
@@ -51,6 +53,7 @@ import Trash from "./Trash";
 import { countryTotals, locationRule } from "./countries";
 import {
   afterDelete,
+  labelJob,
   mouseDirection,
   resultDirection,
   start,
@@ -63,14 +66,17 @@ import { Confirm } from "./shared";
 import Settings from "./Settings";
 import Onboarding from "./Onboarding";
 import Tutorial from "./Tutorial";
+import type { Order } from "./labels/order";
 import { TitleBar } from "./TitleBar";
 import "./style.css";
 
+const LabelStudio = lazy(() => import("./labels/LabelStudio"));
 const MapPage = lazy(() => import("./MapPage"));
 const pages = [
   ["Sammlung", Library20Regular, Library20Filled],
   ["Fotos", ImageMultiple20Regular, ImageMultiple20Filled],
   ["Fundstellenkarte", Map20Regular, Map20Filled],
+  ["Etiketten", Tag20Regular, Tag20Filled],
   ["Papierkorb", Delete20Regular, Delete20Filled],
   ["Einstellungen", Settings20Regular, Settings20Filled],
 ] as const;
@@ -94,6 +100,7 @@ function getPrefs(): Prefs {
   }
 }
 function App() {
+  const [order, keepOrder] = useState<Order>();
   const [collapsed, toggle] = useState(false);
   const [prefs, setPrefs] = useState(getPrefs);
   const [systemDark, setSystem] = useState(appearance.matches);
@@ -211,6 +218,11 @@ function App() {
       current: {
         ...history.current,
         filter: next,
+        // Beim Umsortieren und beim Wechsel zu den Etiketten bleiben die Häkchen erhalten.
+        selection:
+          next.q === filter.q && next.rules === filter.rules
+            ? history.current.selection
+            : undefined,
         scroll: 0,
         anchor: undefined,
       },
@@ -226,8 +238,17 @@ function App() {
     const next = travel(current, direction);
     if (next !== current) guard(() => display(next));
   }
-  function navigate(to: Page, site?: Place) {
+  function navigate(to: Page, site?: Place, print = false) {
     if (busy) return;
+    if (
+      to === "Sammlung" &&
+      page === "Etiketten" &&
+      history.past.at(-1)?.page === "Sammlung" &&
+      !history.past.at(-1)?.id
+    ) {
+      go(-1);
+      return;
+    }
     if (to === page && !site) {
       if (id) guard(() => display(travel(snapshot(), -1)));
       else if (editing) guard(() => edit(false));
@@ -237,6 +258,9 @@ function App() {
       display(
         visit(snapshot(), {
           page: to,
+          ...(to === "Etiketten" && page === "Sammlung" && !id && ids?.length
+            ? { job: labelJob(ids, history.current.selection), print }
+            : {}),
           focus: site?.id ?? null,
           scroll: 0,
           filter: {
@@ -420,6 +444,7 @@ function App() {
             setManualImport(false);
             if (m.onboarding) setTutorial(true);
             if (summary) {
+              keepOrder(undefined);
               display(
                 start({
                   page: "Sammlung",
@@ -488,6 +513,20 @@ function App() {
           refresh={refreshInPlace}
         />
       );
+    if (page === "Etiketten")
+      return (
+        <Suspense fallback={<Spinner label="Etiketten werden geladen …" />}>
+          <LabelStudio
+            job={history.current.job}
+            order={order}
+            keep={keepOrder}
+            print={!!history.current.print}
+            collection={() => navigate("Sammlung")}
+            mark={mark}
+            guard={guard}
+          />
+        </Suspense>
+      );
     if (page === "Papierkorb")
       return <Trash refresh={refresh} notify={notify} version={cleanup} />;
     if (page === "Einstellungen")
@@ -497,7 +536,10 @@ function App() {
           meta={m}
           setPrefs={setPrefs}
           refresh={(restored) => {
-            if (restored) display(start(history.current));
+            if (restored) {
+              keepOrder(undefined);
+              display(start(history.current));
+            }
             refresh();
           }}
           notify={notify}
@@ -537,6 +579,14 @@ function App() {
           change={change}
           refresh={refresh}
           results={results}
+          selection={history.current.selection}
+          setSelection={(selection) =>
+            setHistory((h) => ({
+              ...h,
+              current: { ...h.current, selection },
+            }))
+          }
+          labels={() => navigate("Etiketten", undefined, true)}
           anchor={anchor}
           open={open}
           add={() => edit(true)}

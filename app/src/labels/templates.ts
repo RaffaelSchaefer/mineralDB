@@ -1,5 +1,11 @@
-import { createDesign, fields, fonts, presets, type Template } from "./design";
-import { boxSizes, defaultSheet, layoutSheet } from "./sheet";
+import {
+  createDesign,
+  fields,
+  fonts,
+  presets,
+  type Template,
+} from "./design.ts";
+import { orderSheet } from "./order.ts";
 
 export type Draft = Template & { name?: string };
 export type Saved = Template & { name: string };
@@ -9,8 +15,12 @@ const recent = "labels.draft.v1";
 function valid(d: Draft) {
   const { design, sheet } = d;
   return (
+    !!design &&
+    !!sheet &&
     presets.includes(design.preset) &&
-    !layoutSheet(sheet, 1).error &&
+    [sheet.width, sheet.height].every(
+      (n) => Number.isFinite(n) && n > 0 && n <= 5080,
+    ) &&
     (!design.logo || design.logo.startsWith("data:image/png;base64,")) &&
     Array.isArray(design.items) &&
     design.items.every(
@@ -25,38 +35,71 @@ function valid(d: Draft) {
   );
 }
 
-export function lastDraft(): Draft {
+export function savedTemplates(): Saved[] {
+  let list: Saved[] = [];
   try {
-    const d: Draft = JSON.parse(localStorage.getItem(recent) ?? "null");
-    if (d && valid(d)) return d;
+    const entries: Saved[] = JSON.parse(localStorage.getItem(library) ?? "[]");
+    list = entries.filter((d) => d?.name?.trim() && valid(d));
+    // Übernehme den letzten ungespeicherten Entwurf aus dem alten Dialog.
+    const draft: Draft = JSON.parse(localStorage.getItem(recent) ?? "null");
+    if (draft && valid(draft)) {
+      const original =
+        list.find((t) => t.name === draft.name)?.design ??
+        createDesign(draft.design.preset);
+      if (JSON.stringify(draft.design) !== JSON.stringify(original))
+        list.unshift({ ...draft, name: unusedName("Letzter Entwurf", list) });
+    }
   } catch {
-    /* Eine defekte lokale Vorlage darf den Editor nicht blockieren. */
+    // Gespeicherte Designs bleiben auch bei einem beschädigten Entwurf erhalten.
   }
-  const [width, height] = boxSizes[1];
+  return list;
+}
+
+export function storeTemplates(list: Saved[]) {
+  localStorage.setItem(library, JSON.stringify(list));
+  localStorage.removeItem(recent);
+}
+
+export function builtin(preset: Draft["design"]["preset"]): Draft {
   return {
-    design: createDesign("Sammlungsdose"),
-    sheet: { ...defaultSheet, width, height },
+    design: createDesign(preset),
+    sheet: { ...orderSheet },
     marks: true,
   };
 }
 
-export function savedTemplates(): Saved[] {
+export const designKey = (draft: Draft) =>
+  draft.name ? "saved:" + draft.name : draft.design.preset;
+const standard = "labels.default.v1";
+export function defaultKey() {
   try {
-    const list: Saved[] = JSON.parse(localStorage.getItem(library) ?? "[]");
-    return list.filter((d) => typeof d.name === "string" && valid(d));
+    return localStorage.getItem(standard) || "Sammlungsdose";
   } catch {
-    return [];
+    return "Sammlungsdose";
   }
 }
-
-// Verbrauchte Plätze und Stückzahlen gelten nur für diesen Druckauftrag.
-export function reusable(d: Draft) {
-  return { ...d, sheet: { ...d.sheet, start: 1, copies: 1 } };
+export function setDefaultKey(value: string) {
+  localStorage.setItem(standard, value);
 }
 
-export function remember(d: Draft) {
-  localStorage.setItem(recent, JSON.stringify(reusable(d)));
+export function nameError(name: string, templates: Saved[], original?: string) {
+  const key = name.trim().toLocaleLowerCase("de");
+  if (!key) return "Gib einen Namen ein.";
+  if (
+    presets.some((p) => p.toLocaleLowerCase("de") === key) ||
+    templates.some(
+      (t) => t.name !== original && t.name.toLocaleLowerCase("de") === key,
+    )
+  )
+    return "Dieser Name ist bereits vergeben.";
+  return "";
 }
-export function storeTemplates(list: Saved[]) {
-  localStorage.setItem(library, JSON.stringify(list));
+
+export function unusedName(name: string, templates: Saved[]) {
+  let candidate = name.slice(0, 70);
+  for (let n = 2; nameError(candidate, templates); n++) {
+    const suffix = " " + n;
+    candidate = name.slice(0, 70 - suffix.length) + suffix;
+  }
+  return candidate;
 }

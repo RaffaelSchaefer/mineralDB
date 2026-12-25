@@ -1,26 +1,16 @@
 .labelEditor {
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  max-height: none;
-  margin: 0;
-  padding: 0;
-  border: none;
-  color: inherit;
+  flex: 1;
   background: var(--base);
   overflow: hidden;
+  container-type: inline-size;
 }
-.labelEditor[open],
+.labelEditor,
 .labelPanel,
 .labelWork {
   display: flex;
   flex-direction: column;
   min-height: 0;
   min-width: 0;
-}
-.labelEditor > header {
-  flex: 0 0 32px;
 }
 .labelHeading,
 .labelBar,
@@ -65,7 +55,7 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: min(31vw, 310px) minmax(0, 1fr);
+  grid-template-columns: clamp(245px, 30cqw, 310px) minmax(0, 1fr);
 }
 .labelPanel {
   border-right: 1px solid var(--line);
@@ -438,7 +428,7 @@
 .labelEditor .confirm .tools {
   margin-top: 18px;
 }
-@media (max-width: 1050px) {
+@container (max-width: 980px) {
   .labelHeading,
   .labelBar,
   .labelTabs,

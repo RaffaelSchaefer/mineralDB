@@ -1,6 +1,4 @@
 import {
-  lazy,
-  Suspense,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -48,7 +46,7 @@ import { canRank, conditions, removeLast, type Search } from "./search";
 import { SearchControls } from "./SearchControls";
 import { createHighlights } from "./Highlight";
 
-const LabelEditor = lazy(() => import("./labels/LabelEditor"));
+import { labelJob } from "./navigation";
 
 const columns = [
   ["code", "Nummer", "Ohne Nummer"],
@@ -89,6 +87,9 @@ export function useResults(
 
 type Props = {
   results: ReturnType<typeof useResults>;
+  selection?: ReadonlySet<number>;
+  setSelection: (selection: ReadonlySet<number>) => void;
+  labels: () => void;
   anchor?: number;
   meta: Meta;
   filter: Filter;
@@ -105,6 +106,9 @@ type Props = {
 export default function Collection({
   meta,
   results: { data: ids, error },
+  selection = new Set<number>(),
+  setSelection,
+  labels,
   anchor,
   filter: f,
   change,
@@ -117,8 +121,6 @@ export default function Collection({
   size,
   scrollRef,
 }: Props) {
-  const [selection, setSelection] = useState(new Set<number>());
-  const [labels, setLabels] = useState<number[]>();
   const [exporting, setExporting] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState<Row>();
@@ -136,8 +138,6 @@ export default function Collection({
     scrollRef.current = 0;
     if (list.current) list.current.scrollTop = 0;
     setView((v) => ({ ...v, top: 0 }));
-    // Eine reine Umsortierung ändert die ausgewählten Stufen nicht.
-    if (patch.q !== undefined || patch.rules) setSelection(new Set());
     change({ ...f, ...patch });
   };
   function search(next: Search) {
@@ -197,16 +197,11 @@ export default function Collection({
   const arrow = f.desc ? <ArrowDown16Regular /> : <ArrowUp16Regular />;
   const full = ids?.length && ids.length === selection.size;
   const exportCount = selection.size || ids?.length || 0;
-  // Für beide Ausgabeformate gilt auch bei manueller Auswahl die Tabellenreihenfolge.
-  const exportIds = () =>
-    selection.size
-      ? (ids?.filter((id) => selection.has(id)) ?? [])
-      : (ids ?? []);
   async function exportRows() {
     if (!ids?.length || exporting) return;
     setExporting(true);
     try {
-      await exportXlsx(exportIds(), notify);
+      await exportXlsx(labelJob(ids, selection).ids, notify);
     } finally {
       setExporting(false);
     }
@@ -223,25 +218,13 @@ export default function Collection({
         : "Suche …"}
     </span>
   );
-  const toggle = (id: number) =>
-    setSelection((old) => {
-      const next = new Set(old);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
+  const toggle = (id: number) => {
+    const next = new Set(selection);
+    if (!next.delete(id)) next.add(id);
+    setSelection(next);
+  };
   return (
     <section className="collection">
-      {labels && (
-        <Suspense
-          fallback={<Spinner size="small" label="Etiketten werden geladen …" />}
-        >
-          <LabelEditor
-            ids={labels}
-            selected={!!selection.size}
-            close={() => setLabels(undefined)}
-          />
-        </Suspense>
-      )}
       {zoom && viewer.data?.photos.length ? (
         <PhotoViewer
           photos={viewer.data.photos}
@@ -303,10 +286,10 @@ export default function Collection({
               icon={<Tag20Regular />}
               title={
                 selection.size
-                  ? "Etiketten für die Auswahl gestalten"
-                  : "Etiketten für alle Treffer gestalten"
+                  ? "Etikettengrößen für die Auswahl festlegen"
+                  : "Etikettengrößen für alle Treffer festlegen"
               }
-              onClick={() => setLabels(exportIds())}
+              onClick={labels}
             >
               Etiketten …
             </Button>

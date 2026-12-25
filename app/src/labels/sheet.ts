@@ -46,7 +46,16 @@ export const defaultSheet: Sheet = {
   copies: 1,
 };
 
-export type Slot = { x: number; y: number; index: number };
+// x/y bezeichnen die linke obere Ecke auf dem Blatt, width/height die
+// Etikettenmaße vor einer optionalen Drehung um 90° im Uhrzeigersinn.
+export type Slot = {
+  x: number;
+  y: number;
+  index: number;
+  width?: number;
+  height?: number;
+  rotated?: boolean;
+};
 export type SheetLayout = {
   error: null;
   width: number;
@@ -55,6 +64,9 @@ export type SheetLayout = {
   rows: number;
   capacity: number;
   pages: number;
+  landscape?: boolean;
+  mixed?: boolean;
+  optimized?: boolean;
   page: (index: number) => Slot[];
 };
 
@@ -68,7 +80,7 @@ export function paperSize(sheet: Sheet) {
 
 // Hinter dem letzten Etikett entfällt der Abstand. Die Toleranz fängt
 // Rundungsfehler bei exakt passenden Dezimalmaßen ab.
-function fit(space: number, size: number, gap: number) {
+export function fit(space: number, size: number, gap: number) {
   const rest = space - size + 1e-9;
   return rest < 0 ? 0 : 1 + Math.floor(rest / (size + gap));
 }

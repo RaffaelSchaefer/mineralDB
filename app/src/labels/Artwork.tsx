@@ -1,7 +1,9 @@
+import { cutMarks } from "./cuts";
 import { useRef, useState, type PointerEvent } from "react";
+import { alignField, type Alignment, type Guides } from "./alignment";
+import { DraftGuides, FieldGuides } from "./Guides";
 import {
   boundBox,
-  cropMarks,
   drawLabel,
   fields,
   type Box,
@@ -12,7 +14,7 @@ import {
 } from "./design";
 import type { SheetLayout } from "./sheet";
 
-function Artwork({ marks, logo }: { marks: Mark[]; logo?: string }) {
+export function Artwork({ marks, logo }: { marks: Mark[]; logo?: string }) {
   return marks.map((mark, i) => {
     if (mark.kind === "text")
       return (
@@ -56,8 +58,6 @@ type PreviewProps = {
   boxes: Box[];
   rows: Specimen[];
   labels: ReturnType<typeof drawLabel>[];
-  first: number;
-  index: number;
   measure: Measure;
 };
 
@@ -75,17 +75,19 @@ export function Canvas({
   rows,
   labels,
   measure,
+  guides,
   selection,
   select,
   move,
 }: PreviewProps & {
+  guides: Guides;
   selection: number;
   select: (index: number) => void;
   move: (index: number, box: Box) => void;
 }) {
   const paper = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
-  const [preview, setPreview] = useState<{ index: number; box: Box }>();
+  const [preview, setPreview] = useState<{ index: number } & Alignment>();
   const {
     design,
     sheet: { width, height },
@@ -97,19 +99,19 @@ export function Canvas({
     ? drawLabel(template, positions, rows[0], measure)
     : labels[0];
   function offset(e: PointerEvent<HTMLButtonElement>, current: Drag) {
-    const bounds = paper.current!.getBoundingClientRect();
-    const dx = ((e.clientX - current.startX) / bounds.width) * 100;
-    const dy = ((e.clientY - current.startY) / bounds.height) * 100;
-    const { box } = current;
-    return boundBox(
-      current.resizing
-        ? {
-            ...box,
-            w: Math.min(100 - box.x, box.w + dx),
-            h: Math.min(100 - box.y, box.h + dy),
-          }
-        : { ...box, x: box.x + dx, y: box.y + dy },
-    );
+    return alignField({
+      box: current.box,
+      resizing: current.resizing,
+      dx: e.clientX - current.startX,
+      dy: e.clientY - current.startY,
+      bounds: paper.current!.getBoundingClientRect(),
+      sheet: template.sheet,
+      others: boxes.filter(
+        (_, i) => i !== current.index && design.items[i].visible,
+      ),
+      guides,
+      alt: e.altKey,
+    });
   }
   function stop() {
     drag.current = null;
@@ -132,7 +134,16 @@ export function Canvas({
           role="img"
           onPointerDown={() => select(-1)}
         >
+          <DraftGuides
+            width={width}
+            height={height}
+            grid={guides.grid}
+            axes={guides.axes}
+          />
           <Artwork marks={marks} logo={design.logo} />
+          {preview && (
+            <FieldGuides width={width} height={height} {...preview} />
+          )}
         </svg>
         {empty && (
           <span className="labelEmpty">
@@ -172,18 +183,24 @@ export function Canvas({
               onPointerMove={(e) => {
                 const current = drag.current;
                 if (current && current.index === i)
-                  setPreview({ index: i, box: offset(e, current) });
+                  setPreview({ index: i, ...offset(e, current) });
               }}
               onPointerCancel={stop}
               onLostPointerCapture={stop}
               onPointerUp={(e) => {
                 const current = drag.current;
-                if (
-                  current &&
-                  current.index === i &&
-                  (e.clientX !== current.startX || e.clientY !== current.startY)
-                )
-                  move(i, offset(e, current));
+                if (current && current.index === i) {
+                  const next = offset(e, current).box;
+                  const before = current.box;
+                  // Am Ausgangspunkt eingerastet bleibt die automatische Position erhalten.
+                  if (
+                    next.x !== before.x ||
+                    next.y !== before.y ||
+                    next.w !== before.w ||
+                    next.h !== before.h
+                  )
+                    move(i, next);
+                }
                 stop();
               }}
               onKeyDown={(e) => {
@@ -213,11 +230,21 @@ export function PrintPreview({
   layout,
   start,
   first,
-}: PreviewProps & { layout: SheetLayout; start: (slot: number) => void }) {
+  active,
+  focus,
+}: Pick<PreviewProps, "template" | "labels"> & {
+  layout: SheetLayout;
+  index: number;
+  first: number;
+  active: number;
+  focus: (index: number) => void;
+  start: (slot: number) => void;
+}) {
   const { sheet, design } = template;
   const { width, height } = layout;
   const slots = layout.page(index);
-  const cuts = template.marks ? cropMarks(sheet) : undefined;
+  const cuts = template.marks ? cutMarks(sheet, layout, index) : [];
+  const pickStart = !layout.optimized && index === 0;
   return (
     <div className="labelStage">
       <div
@@ -231,9 +258,9 @@ export function PrintPreview({
           viewBox={`0 0 ${width} ${height}`}
           aria-label={"Vorschau von Blatt " + (index + 1)}
           role="img"
-          className={index === 0 ? "labelPick" : undefined}
+          className={pickStart ? "labelPick" : undefined}
           onPointerUp={(e) => {
-            if (index !== 0 || e.button !== 0) return;
+            if (!pickStart || e.button !== 0) return;
             const rect = e.currentTarget.getBoundingClientRect();
             const x =
               ((e.clientX - rect.left) * width) / rect.width - sheet.left;
@@ -257,26 +284,46 @@ export function PrintPreview({
             );
           }}
         >
-          {index === 0 && (
+          {pickStart && (
             <title>
               Auf ein Kästchen klicken, um dort mit dem Druck zu beginnen
             </title>
           )}
           {slots.map((slot, i) => {
             const label = labels[slot.index - first];
+            const w = slot.width ?? sheet.width;
+            const h = slot.height ?? sheet.height;
             return (
-              <g key={i} transform={`translate(${slot.x} ${slot.y})`}>
-                <rect
-                  width={sheet.width}
-                  height={sheet.height}
-                  fill={design.paper}
-                />
+              <g
+                key={i}
+                transform={
+                  `translate(${slot.x} ${slot.y})` +
+                  (slot.rotated ? ` translate(${h} 0) rotate(90)` : "")
+                }
+              >
+                <rect width={w} height={h} fill={design.paper} />
                 <Artwork marks={label.marks} logo={design.logo} />
-                {cuts && <Artwork marks={[cuts]} />}
+                {layout.optimized && (
+                  <rect
+                    width={w}
+                    height={h}
+                    className={
+                      "labelTarget" + (slot.index === active ? " selected" : "")
+                    }
+                    onClick={() => focus(slot.index)}
+                  >
+                    <title>
+                      Stufe {slot.index + 1} · {w} × {h} mm
+                    </title>
+                  </rect>
+                )}
               </g>
             );
           })}
-          {index === 0 &&
+          <g pointerEvents="none">
+            <Artwork marks={cuts} />
+          </g>
+          {pickStart &&
             Array.from({ length: layout.capacity }, (_, i) => (
               <rect
                 key={i}

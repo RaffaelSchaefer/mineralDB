@@ -1,6 +1,20 @@
 import type { Filter, Page } from "./api";
 
+export type LabelJob = { ids: number[]; selected: boolean };
+
+export function labelJob(
+  ids: number[],
+  selection?: ReadonlySet<number>,
+): LabelJob {
+  return selection?.size
+    ? { ids: ids.filter((id) => selection.has(id)), selected: true }
+    : { ids, selected: false };
+}
+
 export type Route = {
+  selection?: ReadonlySet<number>;
+  job?: LabelJob;
+  print?: boolean;
   page: Page;
   filter: Filter;
   focus: number | null;
@@ -48,10 +62,23 @@ export function travel(history: History, direction: -1 | 1): History {
 export function afterDelete(history: History, id: number): History {
   const previous = travel(history, -1);
   const keep = (entry: Route) => entry.id !== id;
+  function remove(route: Route) {
+    if (!route.selection?.has(id) && !route.job?.ids.includes(id)) return route;
+    const selection = new Set(route.selection);
+    selection.delete(id);
+    return {
+      ...route,
+      selection,
+      job: route.job && {
+        ...route.job,
+        ids: route.job.ids.filter((i) => i !== id),
+      },
+    };
+  }
   return {
-    past: previous.past.filter(keep),
-    current: { ...previous.current, id: undefined, anchor: undefined },
-    future: previous.future.filter(keep),
+    past: previous.past.filter(keep).map(remove),
+    current: { ...remove(previous.current), id: undefined, anchor: undefined },
+    future: previous.future.filter(keep).map(remove),
   };
 }
 

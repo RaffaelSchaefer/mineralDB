@@ -77,6 +77,7 @@ export type Page =
   | "Sammlung"
   | "Fotos"
   | "Fundstellenkarte"
+  | "Etiketten"
   | "Papierkorb"
   | "Einstellungen";
 export type Prefs = {

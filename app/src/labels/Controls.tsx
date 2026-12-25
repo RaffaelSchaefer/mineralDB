@@ -1,7 +1,14 @@
 import { useState } from "react";
-import { Button, Checkbox } from "@fluentui/react-components";
+import {
+  Button,
+  Checkbox,
+  Popover,
+  PopoverSurface,
+  PopoverTrigger,
+} from "@fluentui/react-components";
 import {
   Add20Regular,
+  Edit20Regular,
   ArrowReset20Regular,
   Delete20Regular,
   TextAlignLeft20Regular,
@@ -28,7 +35,7 @@ import { readLogo } from "./logo";
 export const mm = (n: number) =>
   n.toLocaleString("de-DE", { maximumFractionDigits: 3, useGrouping: false });
 
-function Numeric({
+export function Numeric({
   label,
   value,
   change,
@@ -58,7 +65,17 @@ function Numeric({
           inputMode="decimal"
           aria-label={label}
           aria-invalid={invalid}
-          value={draft ?? (Number.isFinite(value) ? mm(value) : "")}
+          value={
+            draft ??
+            (Number.isFinite(value)
+              ? unit === "pt"
+                ? value.toLocaleString("de-DE", {
+                    maximumFractionDigits: 1,
+                    useGrouping: false,
+                  })
+                : mm(value)
+              : "")
+          }
           onFocus={(e) => e.target.select()}
           onChange={(e) => {
             const text = e.currentTarget.value;
@@ -79,7 +96,9 @@ function Numeric({
 export function PaperControls({
   template,
   change,
+  manual,
 }: {
+  manual: boolean;
   template: Template;
   change: (patch: Partial<Template>) => void;
 }) {
@@ -120,18 +139,20 @@ export function PaperControls({
               <option value="custom">Eigenes</option>
             </select>
           </label>
-          <label>
-            Ausrichtung
-            <select
-              value={s.landscape ? "horizontal" : "vertical"}
-              onChange={(e) =>
-                patch({ landscape: e.target.value === "horizontal" })
-              }
-            >
-              <option value="vertical">Hochformat</option>
-              <option value="horizontal">Querformat</option>
-            </select>
-          </label>
+          {manual && (
+            <label>
+              Ausrichtung
+              <select
+                value={s.landscape ? "horizontal" : "vertical"}
+                onChange={(e) =>
+                  patch({ landscape: e.target.value === "horizontal" })
+                }
+              >
+                <option value="vertical">Hochformat</option>
+                <option value="horizontal">Querformat</option>
+              </select>
+            </label>
+          )}
           {s.format === "custom" && (
             <>
               {size(
@@ -143,19 +164,31 @@ export function PaperControls({
           )}
         </div>
       </div>
-      <div className="labelGroup">
-        <h2>Etiketten</h2>
-        <BoxSize
-          sheet={s}
-          resize={(width, height) => patch({ width, height, start: 1 })}
-        />
-        <div className="labelPair">
-          {size("width", "Breite")}
-          {size("height", "Höhe")}
-          {size("gapX", "Spaltenabstand")}
-          {size("gapY", "Zeilenabstand")}
+      {manual && (
+        <div className="labelGroup">
+          <h2>Etiketten</h2>
+          <BoxSize
+            sheet={s}
+            resize={(width, height) => patch({ width, height, start: 1 })}
+          />
+          <div className="labelPair">
+            {size("width", "Breite")}
+            {size("height", "Höhe")}
+            {size("gapX", "Spaltenabstand")}
+            {size("gapY", "Zeilenabstand")}
+          </div>
         </div>
-      </div>
+      )}
+      {!manual && (
+        <div className="labelGroup">
+          <h2>Etikettenabstand</h2>
+          <div className="labelPair">
+            {size("gapX", "Spaltenabstand")}
+            {size("gapY", "Zeilenabstand")}
+          </div>
+          <small>Bei 0 mm genügt ein Schnitt zwischen zwei Etiketten.</small>
+        </div>
+      )}
       <div className="labelGroup">
         <h2>Blattränder</h2>
         <div className="labelPair">
@@ -168,7 +201,7 @@ export function PaperControls({
       <div className="labelGroup">
         <h2>Druck</h2>
         <div className="labelPair">
-          {size("start", "Startposition", "")}
+          {manual && size("start", "Startposition", "")}
           {size("copies", "Kopien je Stufe", "")}
         </div>
         <Checkbox
@@ -176,10 +209,12 @@ export function PaperControls({
           checked={marks}
           onChange={() => change({ marks: !marks })}
         />
-        <small>
-          Bei angebrochenen Bögen kannst du den ersten freien Platz auf Blatt 1
-          anklicken.
-        </small>
+        {manual && (
+          <small>
+            Bei angebrochenen Bögen kannst du den ersten freien Platz auf Blatt
+            1 anklicken.
+          </small>
+        )}
       </div>
     </>
   );
@@ -215,11 +250,13 @@ export type EditProps = {
   select: (index: number) => void;
 };
 
-function BoxSize({
+export function BoxSize({
   sheet,
   resize,
   custom,
+  label = "Dosenformat",
 }: {
+  label?: string;
   sheet: Sheet;
   resize: (width: number, height: number) => void;
   custom?: () => void;
@@ -229,7 +266,7 @@ function BoxSize({
   );
   return (
     <label className="labelSize">
-      Dosenformat
+      {label}
       <select
         value={size}
         onChange={(e) => {
@@ -253,20 +290,9 @@ function BoxSize({
     </label>
   );
 }
-export function BoxControls({
-  design,
-  sheet,
-  update,
-  resize,
-  custom,
-}: EditProps & {
-  sheet: Sheet;
-  resize: (width: number, height: number) => void;
-  custom: () => void;
-}) {
+export function BoxControls({ design, update }: EditProps) {
   return (
     <div className="labelGroup labelBoxes">
-      <BoxSize sheet={sheet} resize={resize} custom={custom} />
       {(["provenance", "caption"] as const).map((field) => {
         const index = design.items.findIndex((i) => i.field === field);
         const item = design.items[index];
@@ -406,7 +432,9 @@ export function FieldTools({
   update,
   sheet,
   report,
+  compact,
 }: EditProps & {
+  compact: boolean;
   sheet: Sheet;
   report: (message: string) => void;
 }) {
@@ -422,9 +450,10 @@ export function FieldTools({
   const separate = design.items.some(
     (i) => i.visible && i.field === "companions",
   );
-  return (
+  const settings = ["mineral", "text", "caption", "provenance"].includes(
+    field,
+  ) && (
     <>
-      <strong>{fields[field]}</strong>
       {field === "mineral" && (
         <Checkbox
           label="Mit Paragenese"
@@ -458,6 +487,30 @@ export function FieldTools({
           value={item.text}
           onChange={(e) => edit({ text: e.target.value })}
         />
+      )}
+    </>
+  );
+  return (
+    <>
+      <strong>{fields[field]}</strong>
+      {settings && compact ? (
+        <Popover positioning="below-start">
+          <PopoverTrigger disableButtonEnhancement>
+            <Button
+              size="small"
+              appearance="subtle"
+              title={fields[field] + " bearbeiten"}
+              aria-label="Feldinhalt bearbeiten"
+              icon={<Edit20Regular />}
+            />
+          </PopoverTrigger>
+          <PopoverSurface>
+            <h2>{fields[field]}</h2>
+            {settings}
+          </PopoverSurface>
+        </Popover>
+      ) : (
+        settings
       )}
       {isText(field) && (
         <div className="labelFont">
@@ -537,9 +590,7 @@ export function FieldTools({
         </>
       )}
       {field === "qr" && (
-        <span>
-          Enthält nur die Stufennummer. Ohne Nummer bleibt das Feld leer.
-        </span>
+        <span className="labelHint">Enthält die Stufennummer.</span>
       )}
       {field !== "qr" && !(field === "logo" && design.logo) && (
         <Color

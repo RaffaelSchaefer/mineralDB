@@ -49,13 +49,21 @@ Nach der ersten Einrichtung zeigt dir ein kurzes Tutorial direkt in der Sammlung
 
 ## Etiketten für Sammlungsdosen
 
-Markiere in der **Sammlung** die gewünschten Stufen und öffne **Etiketten …** neben dem Excel-Export. Ohne Markierung übernimmt der Editor alle aktuellen Treffer. In beiden Fällen bleibt die Reihenfolge der Liste erhalten.
+### Designs anlegen und verwalten
 
-1. Wähle unter **Gestaltung** eine Vorlage oder beginne mit **Leere Fläche**. **Sammlungsdose** setzt Mineral und Paragenese über den Fundort und die Nummer in einen Doppelrahmen. **Vorbesitz** und **Fußzeile** sind eigene Texte pro Vorlage. Ein leerer Vorbesitz bleibt unbedruckt.
-2. Wähle **25 × 25**, **40 × 30** oder **55 × 37 mm** oder gib unter **Blatt** deine eigenen Maße ein. Dort stellst du auch Papierformat (DIN A3 bis A6 oder eigenes Format), Ausrichtung, Ränder und Abstände ein.
-3. Blende Felder ein oder aus. Ziehe ein Feld an die gewünschte Stelle und ändere seine Größe an der unteren rechten Ecke. Position und Größe kannst du auch in Millimetern eingeben. Die Schrift passt sich dem verfügbaren Platz an. Der QR-Code enthält die Stufennummer. Ein eigenes SVG-Logo wird lokal in ein transparentes PNG umgewandelt.
-4. **Vorlage speichern** merkt sich Gestaltung, Logo und Blatt auf diesem Gerät. Die Vorlagen gehören nicht zur SQLite-Sicherung. Kopien und Startposition gelten für den jeweiligen Auftrag. Bei einem angebrochenen Bogen klickst du in der **Druckvorschau** auf den ersten freien Platz von Blatt 1.
-5. Prüfe lange Fundorte und den Hinweis auf kleine Schrift. Mit **PDF speichern** erhältst du den fertigen Bogen samt optionalen Schnittmarken. **Drucken …** öffnet unter macOS den Druckdialog und unter Windows das PDF-Programm. Wähle beim Drucken **Tatsächliche Größe** oder **100 %** und miss beim ersten Versuch ein Etikett auf Normalpapier nach.
+Öffne **Etiketten → Designs** in der Seitenleiste. Über **Neues Design** startest du mit einer leeren Fläche. Alternativ kannst du eine der vier Vorlagen anpassen. **Sammlungsdose** setzt Mineral, Paragenese, Fundort und Nummer in einen Doppelrahmen. **Vorbesitz** und **Fußzeile** sind frei bearbeitbar. Die Vorschau funktioniert auch ohne ausgewählte Stufen.
+
+- Blende Felder ein oder aus. Ziehe ein Feld an die gewünschte Stelle und ändere seine Größe an der unteren rechten Ecke. Position und Größe kannst du auch in Millimetern eingeben. Die Schrift passt sich dem verfügbaren Platz an. Der QR-Code enthält die Stufennummer. Die App wandelt eigene SVG-Logos lokal in transparente PNGs um.
+- Über die Werkzeugleiste stellst du Schrift, Ausrichtung, Raster, Achsen und Einrasten ein. Mit **Alt** kannst du frei ziehen. **?** erklärt die Bedienung. Die Hilfslinien sind nur im Editor sichtbar.
+- **Design speichern** legt das Design auf diesem Gerät ab. Mit dem Stern bestimmst du den Standard. Unter **…** kannst du eigene Designs umbenennen, duplizieren und löschen. Die Designs gehören nicht zur SQLite-Sicherung.
+
+### Druckauftrag vorbereiten
+
+1. Markiere in der **Sammlung** die gewünschten Stufen und öffne **Etiketten …** neben dem Excel-Export. Ohne Markierung übernimmt der Editor alle aktuellen Treffer. Die Reihenfolge der Liste bleibt erhalten.
+2. Wähle das Design und die Standardgröße. Pro Stufe kannst du **25 × 25**, **40 × 30**, **55 × 37 mm** oder eigene Maße einstellen. Ein Klick auf ein Etikett in der automatischen Vorschau wählt die Stufe in der Liste aus. **Einzelansicht** zeigt sie vergrößert.
+3. Der **Abstand** beträgt zunächst 3 mm. Unter **Blatt & Druck** kannst du Zeilen- und Spaltenabstand getrennt einstellen, Papierformat (DIN A3 bis A6 oder eigenes Format), Ränder, Kopien und Schnittmarken wählen. Bei 0 mm genügt ein gemeinsamer Schnitt zwischen den Etiketten.
+4. **Gerade Schnitte** ordnet die Etiketten in Reihen an. **Papier sparen** probiert zusätzlich gedrehte Etiketten aus. Die Auswahl zeigt den jeweiligen Blattbedarf an. Für **Vorgestanzter Bogen** verwendest du ein einheitliches Raster. Klicke auf Blatt 1 den ersten freien Platz an.
+5. Mit **PDF speichern** erhältst du den fertigen Druckbogen. **Drucken …** öffnet unter macOS den Druckdialog und unter Windows das PDF-Programm. Wähle **Tatsächliche Größe** oder **100 %** und miss beim ersten Versuch ein Etikett auf Normalpapier nach.
 
 ## Kenndaten und Mineralienatlas
 

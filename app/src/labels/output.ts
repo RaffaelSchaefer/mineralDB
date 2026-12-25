@@ -4,13 +4,13 @@ import { mineralLookup } from "../minerals";
 import data from "../minerals.json";
 import {
   arrange,
-  cropMarks,
   drawLabel,
+  type Box,
   type Template,
   type Specimen,
 } from "./design";
 import type { Metrics } from "./fonts";
-import type { SheetLayout } from "./sheet";
+import type { SheetLayout, Slot } from "./sheet";
 
 const lookup = mineralLookup(data.entries);
 
@@ -26,6 +26,26 @@ export function specimen(row: Row): Specimen {
     year,
     formula:
       lookup(mineral)?.formula?.replace(/\s*\*\s*(?=[^*]*H₂O)/gu, "·") ?? "",
+  };
+}
+
+// Das Motiv wird vor dem Drehen im ursprünglichen Dosenformat gesetzt.
+export function labelLayouts(template: Template) {
+  const cache = new Map<string, { template: Template; boxes: Box[] }>();
+  return (slot: Pick<Slot, "width" | "height">) => {
+    const width = slot.width ?? template.sheet.width;
+    const height = slot.height ?? template.sheet.height;
+    const key = `${width}x${height}`;
+    let result = cache.get(key);
+    if (!result) {
+      const sheet = { ...template.sheet, width, height };
+      result = {
+        template: { ...template, sheet },
+        boxes: arrange(template.design, sheet),
+      };
+      cache.set(key, result);
+    }
+    return result;
   };
 }
 
@@ -56,12 +76,11 @@ export async function output(
     rows.push(...entries.map(specimen));
     status(`${rows.length} von ${ids.length} Stufen geladen`);
   }
-  const boxes = arrange(template.design, template.sheet);
-  const cuts = cropMarks(template.sheet);
+  const layoutFor = labelLayouts(template);
   const needsQr = template.design.items.some(
     (i) => i.visible && i.field === "qr",
   );
-  function draw(index: number) {
+  function draw(index: number, slot: Slot) {
     signal.throwIfAborted();
     const row = rows[index];
     const name = row.code || row.mineral || String(index + 1);
@@ -69,7 +88,8 @@ export async function output(
       throw new Error(
         `Die Nummer von Stufe ${index + 1} ist zu lang für einen QR-Code.`,
       );
-    const { marks, empty } = drawLabel(template, boxes, row, metrics.measure);
+    const { template: sized, boxes } = layoutFor(slot);
+    const { marks, empty } = drawLabel(sized, boxes, row, metrics.measure);
     if (empty)
       throw new Error(
         `Das Etikett für „${name}“ ist leer. Blende ein weiteres Feld ein.`,
@@ -82,7 +102,6 @@ export async function output(
           `Die Schrift enthält das Zeichen „${missing}“ bei „${name}“ nicht. Wähle eine andere Schrift.`,
         );
     }
-    if (template.marks) marks.push(cuts);
     return marks;
   }
   const bytes = await makePdf(template, layout, draw, metrics.bytes, (page) =>

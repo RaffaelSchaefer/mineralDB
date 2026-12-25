@@ -11,6 +11,22 @@ const design = { paper: "#ff0000" };
 const sheet = { ...defaultSheet, start: 24, copies: 2 };
 const layout = layoutSheet(sheet, 1);
 const template = { design, sheet };
+const slots = [
+  { index: 3, x: 11, y: 7, width: 55, height: 37, rotated: true },
+  { index: 0, x: 48, y: 7, width: 40, height: 30 },
+];
+const packed = {
+  ...layout,
+  optimized: true,
+  mixed: true,
+  pages: 1,
+  page: () => slots,
+};
+const logo =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAAD0lEQVR4nGOQ0LvqVeACAAbTAhoH5nNfAAAAAElFTkSuQmCC";
+const Sans = readFileSync(
+  new URL(import.meta.resolve("dejavu-fonts-ttf/ttf/DejaVuSans.ttf")),
+);
 
 // Inspect the saved PDF, including the actual drawing commands in points.
 function content(page) {
@@ -83,9 +99,6 @@ test("print at actual size, keep used slots blank and carry copies to the next p
 });
 
 test("embed a font once for all labels and preserve the baseline and type size", async () => {
-  const Sans = readFileSync(
-    new URL(import.meta.resolve("dejavu-fonts-ttf/ttf/DejaVuSans.ttf")),
-  );
   const draw = () => [
     {
       kind: "text",
@@ -149,8 +162,6 @@ test("embed all of Tinos to preserve the glyphs in box labels", async () => {
 });
 
 test("center a 2:1 logo in its square box without stretching or embedding it twice", async () => {
-  const logo =
-    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAAD0lEQVR4nGOQ0LvqVeACAAbTAhoH5nNfAAAAAElFTkSuQmCC";
   const draw = () => [{ kind: "logo", box: { x: 4, y: 3, w: 10, h: 10 } }];
   const bytes = await makePdf(
     { sheet, design: { ...design, logo } },
@@ -173,6 +184,93 @@ test("center a 2:1 logo in its square box without stretching or embedding it twi
     body.match(/(\S+) 0 0 (\S+) 0 0 cm\n1 0 0 1 0 0 cm\n\/Logo Do/).slice(1),
     [10, 5],
   );
+});
+
+test("turn all artwork clockwise together while keeping the next label upright", async () => {
+  const seen = [];
+  const draw = (index, slot) => {
+    seen.push([index, slot]);
+    if (!slot.rotated) return [];
+    return [
+      {
+        kind: "text",
+        text: "A",
+        face: "Sans",
+        size: 3,
+        x: 3,
+        y: 9,
+        color: "#000000",
+      },
+      {
+        kind: "path",
+        x: 1,
+        y: 2,
+        scale: 1,
+        d: "M0 0H2",
+        stroke: 0.1,
+        color: "#000000",
+      },
+      { kind: "logo", box: { x: 4, y: 3, w: 10, h: 10 } },
+    ];
+  };
+  const bytes = await makePdf(
+    { sheet, design: { ...design, logo } },
+    packed,
+    draw,
+    { Sans },
+    () => {},
+  );
+  assert.deepEqual(
+    seen,
+    slots.map((slot) => [slot.index, slot]),
+  );
+  const doc = await PDFDocument.load(bytes);
+  const body = content(doc.getPage(0));
+  // The CTM sends (u, -v) to (48 - v, 290 - u) in bottom-up PDF space.
+  const [turned, upright] = body.split("Q\nQ\n");
+  assertMm(turned.match(/^q\n0 -1 1 0 (\S+) (\S+) cm/).slice(1), [48, 290]);
+  assertMm(turned.match(/(.+) re\nf/)[1].split(" "), [0, -37, 55, 37]);
+  assertMm(turned.match(/1 0 0 1 (\S+) (\S+) Tm/).slice(1), [3, -9]);
+  const origins = [...turned.matchAll(/1 0 0 1 (\S+) (-\S+) cm/g)];
+  assertMm(origins[0].slice(1), [1, -2]);
+  assertMm(origins[1].slice(1), [4, -10.5]);
+  assert.match(turned, /\/Logo Do/);
+  assertMm(upright.match(/(.+) re\nf/)[1].split(" "), [48, 260, 40, 30]);
+  assert.doesNotMatch(upright, / cm\n/);
+});
+
+test("paint merged cut lines once at page coordinates after all packed backgrounds", async () => {
+  const bytes = await makePdf(
+    { ...template, marks: true },
+    packed,
+    () => [],
+    {},
+    () => {},
+  );
+  const doc = await PDFDocument.load(bytes);
+  const body = content(doc.getPage(0));
+  const cuts = body.slice(body.lastIndexOf(" re\nf\n"));
+  assertMm(cuts.match(/1 0 0 1 (\S+) (\S+) cm/).slice(1), [0, 297]);
+  // The shared edge ends at 7 + 55 mm and extends 2 mm at both ends.
+  assert.equal(cuts.match(/48 5 m\n48 64 l/g)?.length, 1);
+  assert.equal(body.match(/\nS\n/g)?.length, 1);
+});
+
+test("crop marks follow occupied slots on each page of a manual grid", async () => {
+  const bytes = await makePdf(
+    { ...template, marks: true },
+    layout,
+    () => [],
+    {},
+    () => {},
+  );
+  const doc = await PDFDocument.load(bytes);
+  for (const [i, page] of doc.getPages().entries()) {
+    const body = content(page);
+    const translate = body.match(/1 0 0 1 (\S+) (\S+) cm/);
+    assertMm(translate.slice(1), i === 0 ? [140, 42] : [10, 287]);
+    assert.equal(body.match(/\nS\n/g)?.length, 1);
+  }
 });
 
 test("do not produce a blank PDF for an empty selection", async () => {

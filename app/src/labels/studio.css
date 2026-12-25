@@ -1,0 +1,410 @@
+.studioHeading {
+  gap: 30px;
+  padding: 0 24px;
+  flex-shrink: 0;
+}
+.studioHeading .labelTabs {
+  align-self: stretch;
+  border: 0;
+  padding: 0;
+  margin-right: auto;
+  gap: 22px;
+}
+.jobCount,
+.designTitle small {
+  border-radius: 12px;
+  padding: 1px 8px;
+  background: var(--chosen);
+  color: var(--accent);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+}
+.designLibrary {
+  padding: 24px;
+}
+.designLibrary h2 {
+  font-size: 18px;
+}
+.designLibrary p {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+.designCards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+  margin: 16px 0 30px;
+}
+.designCard {
+  padding: 0;
+  min-width: 0;
+  background: var(--base);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: var(--shadow2);
+}
+.designCard:hover,
+.designCard:focus-within {
+  border-color: var(--colorNeutralStroke1Hover);
+  box-shadow: var(--shadow4);
+}
+button.designOpen.plain {
+  width: 100%;
+  display: block;
+}
+.designThumb {
+  display: grid;
+  place-items: center;
+  height: clamp(166px, 17cqw, 210px);
+  container-type: size;
+  background:
+    radial-gradient(var(--line) 0.9px, transparent 1px) 50% 50% / 14px 14px,
+    var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.designThumb .labelPaper {
+  box-shadow:
+    0 1px 4px #12263926,
+    0 6px 12px #12263912;
+}
+.designTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px 6px;
+  font-size: 1.08em;
+}
+.designTitle strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.designActions.tools {
+  flex-wrap: nowrap;
+  gap: 2px;
+  padding: 0 6px 8px;
+}
+.designActions.tools > button {
+  min-width: 24px;
+  padding-inline: 4px;
+  white-space: nowrap;
+}
+.favoriteDesign {
+  margin-left: auto;
+}
+.favoriteDesign[aria-pressed="true"] svg {
+  color: var(--accent);
+}
+.labelEditor .confirm form h2 {
+  margin-bottom: 16px;
+}
+.labelEditor .labelPanel.scroll {
+  display: block;
+}
+.labelBody.printBody {
+  grid-template-columns: clamp(290px, 32cqw, 354px) minmax(0, 1fr);
+}
+.printBody .labelGroup {
+  padding: 14px 16px;
+  gap: 10px;
+}
+.designChoice,
+.sheetChoice,
+.previewNavigation {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.designChoice {
+  align-items: flex-end;
+}
+.designChoice label {
+  flex: 1;
+}
+.sheetChoice,
+.previewNavigation {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-size: 0.94em;
+  font-variant-numeric: tabular-nums;
+}
+.printBody .sizeGroup {
+  padding-bottom: 8px;
+}
+.printBody .sizeGroup .tools {
+  justify-content: space-between;
+  min-height: 28px;
+}
+.printBar {
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-block: 8px;
+}
+.printBar > button:first-of-type {
+  margin-right: auto;
+}
+.previewNavigation {
+  padding: 10px 20px 0;
+  gap: 4px;
+}
+.previewNavigation .labelPager {
+  gap: 4px;
+}
+.printBody .labelStage {
+  margin: 14px 24px 20px;
+}
+.labelTarget {
+  cursor: pointer;
+  fill: transparent;
+  vector-effect: non-scaling-stroke;
+}
+.labelTarget:hover,
+.labelTarget.selected {
+  stroke: #0f6cbd;
+  stroke-width: 2px;
+}
+.labelTarget:hover {
+  fill: #0f6cbd14;
+}
+.labelSummary {
+  gap: 8px;
+}
+.labelSummary small {
+  color: var(--muted);
+}
+.labelBoxes:empty {
+  display: none;
+}
+.labelEditor .labelPanel small[role="alert"],
+.labelEditor .confirm small[role="alert"] {
+  color: var(--colorStatusDangerForeground1);
+}
+@container (max-width:980px) {
+  .studioHeading {
+    gap: 20px;
+    padding-inline: 16px;
+  }
+  .designLibrary {
+    padding: 18px;
+  }
+  .printBar,
+  .previewNavigation {
+    padding-inline: 10px;
+  }
+  .printBar {
+    gap: 4px;
+  }
+  .printBody .labelStage {
+    margin: 12px 14px;
+  }
+  .printBody .labelGroup {
+    padding-inline: 12px;
+  }
+  .labelSummary {
+    font-size: 13px;
+  }
+}
+@container workspace (max-width:560px) {
+  .printBar h2 {
+    display: none;
+  }
+  .printBar > button:first-of-type {
+    margin-right: auto;
+  }
+  .labelPosition {
+    font-size: 12px;
+  }
+}
+@container (max-width:715px) {
+  .studioHeading {
+    gap: 12px;
+  }
+  .studioHeading .labelTabs {
+    gap: 12px;
+  }
+  .studioHeading .labelTabs svg {
+    display: none;
+  }
+  .labelBody.printBody {
+    grid-template-columns: 270px minmax(0, 1fr);
+  }
+  .printBar > button:first-of-type {
+    margin-right: 0;
+  }
+  .labelPosition .labelNumber > span {
+    width: 64px;
+  }
+  .labelBar {
+    flex-wrap: wrap;
+  }
+  .labelStage {
+    margin-inline: 8px;
+  }
+}
+
+.firstDesign {
+  margin-bottom: 26px;
+}
+@container (max-width: 1030px) {
+  .designCards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (min-width: 1450px) {
+  .designCards {
+    grid-template-columns: repeat(auto-fill, minmax(315px, 1fr));
+  }
+}
+.sizeDefaults {
+  display: grid;
+  grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.labelWork {
+  container: workspace / inline-size;
+}
+.labelWork .labelTools {
+  flex-wrap: nowrap;
+  gap: 5px;
+  padding: 8px 12px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.labelTools strong,
+.labelTools .labelHint {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.labelTools .labelFont {
+  gap: 3px;
+  flex-shrink: 0;
+}
+.labelTools .labelFont select {
+  width: 125px;
+}
+.labelTools .labelNumber {
+  width: 69px;
+}
+.labelTools .labelText {
+  min-width: 88px;
+  flex-shrink: 1;
+}
+.labelTools .fui-Checkbox {
+  white-space: nowrap;
+}
+.labelTools .moreGuides,
+.inlineGuides {
+  margin-left: auto;
+}
+.labelTools .moreGuides {
+  flex-shrink: 0;
+}
+.inlineGuides,
+.gridStep {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.inlineGuides {
+  flex-shrink: 0;
+  border-left: 1px solid var(--line);
+  padding-left: 10px;
+}
+.gridStep {
+  font-size: 13px;
+  gap: 6px;
+}
+.inlineGuides select,
+.guideMenu .gridStep select {
+  font-size: 13px;
+  font-family: inherit;
+  background: var(--base);
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  height: 30px;
+  width: 75px;
+  padding-inline: 5px;
+}
+.app .guideMenu {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+}
+.guideMenu .gridStep {
+  padding-left: 6px;
+  justify-content: space-between;
+}
+.app .guideMenu button {
+  justify-content: flex-start;
+}
+.inlineGuides [aria-pressed="true"],
+.guideMenu [aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--chosen);
+}
+.labelHelp {
+  width: min(385px, 90vw);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.labelHelp dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  margin-block: 14px;
+}
+.labelHelp dt {
+  font-weight: 600;
+}
+.labelHelp p {
+  color: var(--muted);
+}
+@container workspace (max-width:620px) {
+  .labelWork .labelTools {
+    gap: 3px;
+    padding-inline: 8px;
+  }
+  .labelTools .labelFont select {
+    width: 105px;
+  }
+  .labelTools .labelFont {
+    gap: 1px;
+  }
+  .labelTools .labelNumber {
+    width: 61px;
+  }
+  .labelTools .labelText {
+    width: 100px;
+  }
+  .labelTools .labelUpload {
+    font-size: 12px;
+  }
+}
+@container workspace (max-width:495px) {
+  .labelTools strong {
+    display: none;
+  }
+  .labelTools .labelFont select {
+    width: 92px;
+  }
+  .labelTools .labelNumber > span {
+    padding-inline: 4px;
+  }
+  .labelBar h2 {
+    font-size: 13px;
+  }
+  .labelPosition {
+    gap: 5px;
+  }
+  .labelPosition label {
+    gap: 3px;
+  }
+  .labelPosition .labelNumber > span {
+    width: 58px;
+    padding-inline: 4px;
+  }
+}

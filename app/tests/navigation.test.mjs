@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   afterDelete,
+  labelJob,
   mouseDirection,
   resultDirection,
   start,
@@ -61,4 +62,35 @@ test("a detail at the start of a truncated history still returns to its list", (
   const first = start(detail);
   assert.equal(travel(first, -1).current.id, undefined);
   assert.equal(afterDelete(first, detail.id).current.id, undefined);
+});
+
+test("label jobs keep list order, and back keeps selection, filter and scroll", () => {
+  const selection = new Set([25, 4]);
+  const ids = [12, 4, 17, 25];
+  const collection = { ...list, selection };
+  const labels = { ...list, page: "Etiketten", job: labelJob(ids, selection) };
+  assert.deepEqual(labels.job, { ids: [4, 25], selected: true });
+  assert.deepEqual(labelJob(ids, new Set()), { ids, selected: false });
+  assert.deepEqual(
+    travel(visit(start(collection), labels), -1).current,
+    collection,
+  );
+});
+
+test("deleting a selected specimen also removes it from older label jobs", () => {
+  const selection = new Set([21, 33]);
+  const collection = { ...list, selection };
+  const labels = {
+    ...list,
+    page: "Etiketten",
+    job: labelJob([21, 33], selection),
+  };
+  const history = visit(visit(start(labels), collection), {
+    ...collection,
+    id: 21,
+  });
+  const result = afterDelete(history, 21);
+  assert.deepEqual([...result.current.selection], [33]);
+  assert.deepEqual(result.past[0].job.ids, [33]);
+  assert.ok(selection.has(21));
 });
