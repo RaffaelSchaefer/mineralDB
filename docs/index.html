@@ -20,7 +20,7 @@
   <meta property="og:image:alt" content="Titanit vom Bellerberg in der Eifel, fotografiert von Klaus Schäfer">
   <link rel="icon" href="assets/crystal-journey.svg" type="image/svg+xml">
   <link rel="preload" as="font" type="font/woff2" href="assets/manrope.woff2" crossorigin>
-  <link rel="stylesheet" href="site.css?v=3">
+  <link rel="stylesheet" href="site.css?v=4">
   <script defer src="site.js?v=3"></script>
 </head>
 <body>
@@ -212,10 +212,10 @@
           <div class="view">
             <input id="labels" aria-describedby="labels-text" type="radio" name="ansicht">
             <label for="labels">Etiketten gestalten <svg aria-hidden="true"><use href="#chevron"/></svg></label>
-            <p id="labels-text">Kombiniere Felder, Schriften und eigene SVGs. Richte sie am Raster aus und speichere dein Design als Vorlage für weitere Stufen.</p>
+            <p id="labels-text">Füge dein Logo und ein Hintergrundbild ein. Regle die Deckkraft für beide getrennt und verlinke jede Stufe per QR-Code.</p>
             <figure>
-              <a class="screen" href="screenshots/de/labels.webp" aria-label="Etiketten gestalten vergrößern">
-                <img src="screenshots/de/labels.webp" width="2560" height="1600" loading="lazy" alt="Etiketteneditor mit einer eigenen Vorlage für Titanit">
+              <a class="screen" href="screenshots/de/labels.webp?v=1.1" aria-label="Etiketteneditor vergrößern">
+                <img src="screenshots/de/labels.webp?v=1.1" width="2560" height="1600" loading="lazy" alt="Titanit-Etikett mit Logo und QR-Code im Editor. Die Deckkraft des Hintergrundbilds ist auf 38 % eingestellt.">
                 <svg aria-hidden="true"><use href="#expand"/></svg>
               </a>
             </figure>
@@ -223,10 +223,10 @@
           <div class="view">
             <input id="print" aria-describedby="print-text" type="radio" name="ansicht">
             <label for="print">Druckbogen und PDF <svg aria-hidden="true"><use href="#chevron"/></svg></label>
-            <p id="print-text">Lege die Größe für jede Dose fest. Optimiere den Bogen für gerade Schnitte oder weniger Papier und drucke ihn direkt oder als PDF.</p>
+            <p id="print-text">Kombiniere mehrere Dosengrößen auf einem Blatt. Prüfe alle Etiketten, bevor du den Auftrag druckst oder als PDF speicherst.</p>
             <figure>
-              <a class="screen" href="screenshots/de/print.webp" aria-label="Druckbogen und PDF vergrößern">
-                <img src="screenshots/de/print.webp" width="2560" height="1600" loading="lazy" alt="Zehn Etiketten in zwei Größen mit Schnittmarken auf einem A5-Querbogen">
+              <a class="screen" href="screenshots/de/print.webp?v=1.1" aria-label="Druckvorschau vergrößern">
+                <img src="screenshots/de/print.webp?v=1.1" width="2560" height="1600" loading="lazy" alt="Druckvorschau mit zehn Etiketten in zwei Größen auf einem A5-Querbogen. Links stehen die Maße für jede Stufe.">
                 <svg aria-hidden="true"><use href="#expand"/></svg>
               </a>
             </figure>
@@ -240,30 +240,30 @@
         <h2 id="download-title">Download</h2>
         <p>Crystal journey ist kostenlos und auf Deutsch und Englisch verfügbar. Deine Sammlung liegt auf deinem Rechner. Du brauchst kein Konto.</p>
         <a class="link" href="https://github.com/RaffaelSchaefer/mineralDB/releases/latest">
-          <span id="release">Version 1.0.1</span> auf GitHub <svg aria-hidden="true"><use href="#external"/></svg>
+          <span id="release">Version 1.1.0</span> auf GitHub <svg aria-hidden="true"><use href="#external"/></svg>
         </a>
       </div>
       <div class="installers">
         <div class="installer">
           <svg aria-hidden="true"><use href="#windows"/></svg>
-          <div><h3>Windows</h3><p>x64 <span>EXE</span> <span id="windows-size">13,4 MB</span></p></div>
-          <a class="button primary" id="windows-link" aria-label="Crystal journey für Windows herunterladen" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.0.1/Crystal-journey_1.0.1_x64-setup.exe">
+          <div><h3>Windows</h3><p>x64 <span>EXE</span> <span id="windows-size">14,1 MB</span></p></div>
+          <a class="button primary" id="windows-link" aria-label="Crystal journey für Windows herunterladen" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.1.0/Crystal-journey_1.1.0_x64-setup.exe">
             <svg aria-hidden="true"><use href="#download-icon"/></svg>Herunterladen
           </a>
           <p>Öffne die EXE-Datei und folge dem Installationsassistenten. Der Installer ist unsigniert, daher kann Windows SmartScreen eine Warnung anzeigen.</p>
         </div>
         <div class="installer">
           <svg aria-hidden="true"><use href="#apple"/></svg>
-          <div><h3>macOS</h3><p>Apple Silicon <span>DMG</span> <span id="mac-size">15,8 MB</span></p></div>
-          <a class="button primary" id="mac-link" aria-label="Crystal journey für macOS herunterladen" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.0.1/Crystal-journey_1.0.1_aarch64.dmg">
+          <div><h3>macOS</h3><p>Apple Silicon <span>DMG</span> <span id="mac-size">16,4 MB</span></p></div>
+          <a class="button primary" id="mac-link" aria-label="Crystal journey für macOS herunterladen" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.1.0/Crystal-journey_1.1.0_aarch64.dmg">
             <svg aria-hidden="true"><use href="#download-icon"/></svg>Herunterladen
           </a>
           <p>Öffne die DMG-Datei und ziehe die App in „Programme“. Die App ist nicht von Apple notarisiert. macOS kann den ersten Start blockieren.</p>
         </div>
         <div class="installer">
           <svg aria-hidden="true"><use href="#linux"/></svg>
-          <div><h3>Linux</h3><p>x86_64 <span>AppImage</span> <span id="linux-size">95,7 MB</span></p></div>
-          <a class="button primary" id="linux-link" aria-label="Crystal journey für Linux als AppImage herunterladen" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.0.1/Crystal-journey_1.0.1_amd64.AppImage">
+          <div><h3>Linux</h3><p>x86_64 <span>AppImage</span> <span id="linux-size">96,4 MB</span></p></div>
+          <a class="button primary" id="linux-link" aria-label="Crystal journey für Linux als AppImage herunterladen" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.1.0/Crystal-journey_1.1.0_amd64.AppImage">
             <svg aria-hidden="true"><use href="#download-icon"/></svg>Herunterladen
           </a>
           <p>Markiere das AppImage in den Dateieigenschaften als ausführbar. Starte es per Doppelklick oder <a href="#linux-start">im Terminal</a>.</p>
@@ -280,8 +280,8 @@
       </div>
       <div>
         <details>
-          <summary>Was ist neu in Version 1.0?</summary>
-          <p>Du kannst eigene Etiketten gestalten, mehrere Dosengrößen auf einem Bogen kombinieren und als PDF speichern. Bei den Kenndaten wählst du für die ganze Sammlung aus, welche Felder und Systematiknummern erscheinen. Ein optionaler Rundgang hilft dir beim Einstieg.</p>
+          <summary>Was ist neu in Version 1.1?</summary>
+          <p>Die Etikettenliste und deine Designs bleiben in der Sammlung gespeichert. Du kannst Vorlagen mit Bildern und QR-Links weitergeben. Die Druckprüfung zeigt dir, wo Schrift zu klein ist oder ein QR-Code fehlt.</p>
         </details>
         <details>
           <summary>Wie lege ich meine erste Stufe an?</summary>
@@ -310,8 +310,8 @@
         <details>
           <summary>Wie starte ich das AppImage im Linux-Terminal?</summary>
           <p id="linux-start">Öffne ein Terminal im Ordner mit dem heruntergeladenen AppImage. Führe diese beiden Befehle nacheinander aus.</p>
-          <pre id="linux-commands"><code>chmod +x Crystal-journey_1.0.1_amd64.AppImage</code>
-<code>./Crystal-journey_1.0.1_amd64.AppImage</code></pre>
+          <pre id="linux-commands"><code>chmod +x Crystal-journey_1.1.0_amd64.AppImage</code>
+<code>./Crystal-journey_1.1.0_amd64.AppImage</code></pre>
           <p>Bei einer FUSE-Fehlermeldung hilft die <a href="https://docs.appimage.org/user-guide/troubleshooting/fuse.html">AppImage-Anleitung für deine Distribution</a> (Englisch).</p>
         </details>
         <details>
