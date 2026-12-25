@@ -74,6 +74,9 @@ export function Modal({
   );
 }
 
+export const pagesText = (n: number) =>
+  number(n) + (n === 1 ? t(" Blatt", " sheet") : t(" Blätter", " sheets"));
+
 export function Pager({
   page,
   count,

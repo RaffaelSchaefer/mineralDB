@@ -1,5 +1,5 @@
-import { language, t } from "../i18n.ts";
-import { useLayoutEffect, useRef, useState } from "react";
+import { t } from "../i18n.ts";
+
 import {
   Button,
   Select,
@@ -8,15 +8,15 @@ import {
   PopoverTrigger,
 } from "@fluentui/react-components";
 import {
-  AlignCenterHorizontal20Regular,
-  AlignCenterVertical20Regular,
+  Eye20Regular,
+  TableSimple20Regular,
   BorderInside20Regular,
   Grid20Regular,
   QuestionCircle20Regular,
   Target20Regular,
 } from "@fluentui/react-icons";
-import { FieldTools, mm, type EditProps } from "./Controls";
-import type { Box } from "./design";
+import { BoxSize, mm } from "./Controls";
+import type { Size } from "./order";
 import type { Sheet } from "./sheet";
 import type { Guides } from "./alignment";
 
@@ -68,8 +68,8 @@ function Help() {
           <dt>{t("Tastatur", "Keyboard")}</dt>
           <dd>
             {t(
-              "Entf blendet das gewählte Feld aus. Strg/⌘+Z macht eine Änderung rückgängig, Strg+Y oder Umschalt+⌘+Z stellt sie wieder her.",
-              "Delete hides the selected field. Ctrl/⌘+Z undoes an edit. Ctrl+Y or Shift+⌘+Z redoes it.",
+              "Esc hebt die Auswahl auf. Entf blendet das Feld aus. Strg/⌘+S speichert. Strg/⌘+Z macht eine Änderung rückgängig, Strg+Y oder Umschalt+⌘+Z stellt sie wieder her.",
+              "Esc clears selection. Delete hides the field. Ctrl/⌘+S saves. Ctrl/⌘+Z undoes an edit. Ctrl+Y or Shift+⌘+Z redoes it.",
             )}
           </dd>
           <dt>{t("Einrasten", "Snap")}</dt>
@@ -82,8 +82,8 @@ function Help() {
           <dt>{t("Zurücksetzen", "Reset")}</dt>
           <dd>
             {t(
-              "Der runde Pfeil neben den Maßen setzt das Feld wieder an die automatische Position.",
-              "Use the circular arrow next to the dimensions to restore automatic positioning.",
+              "Der runde Pfeil neben „Position und Größe“ setzt das Feld wieder an die automatische Position.",
+              "Use the circular arrow next to “Position and size” to restore automatic positioning.",
             )}
           </dd>
         </dl>
@@ -102,150 +102,122 @@ export function EditorToolbar({
   sheet,
   guides,
   setGuides,
-  box,
-  report,
-  ...edit
-}: EditProps & {
+  sizes,
+  resize,
+  custom,
+  compare,
+  preview,
+  setPreview,
+}: {
   sheet: Sheet;
   guides: Guides;
-  setGuides: (g: Guides) => void;
-  box?: Box;
-  report: (message: string) => void;
+  setGuides: (guides: Guides) => void;
+  sizes: Size[];
+  resize: (width: number, height: number) => void;
+  custom: () => void;
+  compare?: () => void;
+  preview: boolean;
+  setPreview: (preview: boolean) => void;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
-  useLayoutEffect(() => {
-    const el = ref.current!;
-    const resize = new ResizeObserver(() => setWidth(el.clientWidth));
-    resize.observe(el);
-    return () => resize.disconnect();
-  }, []);
-  const item = edit.design.items[edit.selection];
-  const extra =
-    item &&
-    ["text", "caption", "provenance", "mineral", "logo"].includes(item.field);
-  const wideCheckbox = item?.field === "mineral" && language() === "en";
-  const overflow = width < (wideCheckbox ? 1020 : extra ? 945 : 790);
-  const showNames = overflow || width >= (extra ? 1120 : 960);
-  const tools = (
-    <>
-      <label
-        className="gridStep"
-        title={t("Rasterweite in Millimetern", "Grid spacing in millimeters")}
-      >
-        {t("Raster", "Grid")}
-        <Select
-          value={guides.grid}
-          onChange={(e) =>
-            setGuides({ ...guides, grid: Number(e.target.value) })
-          }
-        >
-          <option value="0">{t("Aus", "Off")}</option>
-          {[0.5, 1, 2, 5, 10].map((n) => (
-            <option key={n} value={n}>
-              {mm(n)} mm
-            </option>
-          ))}
-        </Select>
-      </label>
-      <Button
-        size="small"
-        appearance="subtle"
-        title={t(
-          "Mittelachsen und Ausrichtungslinien",
-          "Center lines and alignment guides",
-        )}
-        aria-label={t("Achsen", "Guides")}
-        aria-pressed={guides.axes}
-        icon={<BorderInside20Regular />}
-        onClick={() => setGuides({ ...guides, axes: !guides.axes })}
-      >
-        {showNames ? t("Achsen", "Guides") : undefined}
-      </Button>
-      <Button
-        size="small"
-        appearance="subtle"
-        title={t("An Raster und Achsen einrasten", "Snap to grid and guides")}
-        aria-label={t("Einrasten", "Snap")}
-        aria-pressed={guides.snap}
-        disabled={!guides.axes && !guides.grid}
-        icon={<Target20Regular />}
-        onClick={() => setGuides({ ...guides, snap: !guides.snap })}
-      >
-        {showNames ? t("Einrasten", "Snap") : undefined}
-      </Button>
-      {box && (
-        <>
-          <Button
-            appearance="subtle"
-            size="small"
-            title={t("Feld waagerecht zentrieren", "Center field horizontally")}
-            aria-label={t("Waagerecht zentrieren", "Center horizontally")}
-            icon={<AlignCenterHorizontal20Regular />}
-            onClick={() =>
-              edit.update(edit.selection, {
-                box: { ...box, x: (100 - box.w) / 2 },
-              })
-            }
-          >
-            {overflow
-              ? t("Waagerecht zentrieren", "Center horizontally")
-              : undefined}
-          </Button>
-          <Button
-            appearance="subtle"
-            size="small"
-            title={t("Feld senkrecht zentrieren", "Center field vertically")}
-            aria-label={t("Senkrecht zentrieren", "Center vertically")}
-            icon={<AlignCenterVertical20Regular />}
-            onClick={() =>
-              edit.update(edit.selection, {
-                box: { ...box, y: (100 - box.h) / 2 },
-              })
-            }
-          >
-            {overflow
-              ? t("Senkrecht zentrieren", "Center vertically")
-              : undefined}
-          </Button>
-        </>
-      )}
-    </>
-  );
+  const grid = t("Raster und Ausrichtung", "Grid and alignment");
+  const proof = t("Druckansicht", "Print view");
+  const comparison = t("Größen vergleichen", "Compare sizes");
   return (
-    <div ref={ref} className="labelTools">
-      <FieldTools
-        key={edit.selection}
-        {...edit}
+    <div className="canvasBar">
+      <BoxSize
+        label={t("Vorschauformat", "Preview size")}
         sheet={sheet}
-        report={report}
-        compact={width < (wideCheckbox ? 850 : 680)}
+        sizes={sizes}
+        resize={resize}
+        custom={custom}
       />
-      {overflow ? (
+      <Button
+        appearance="subtle"
+        icon={<TableSimple20Regular />}
+        disabled={!compare}
+        onClick={compare}
+        aria-label={comparison}
+        title={comparison}
+      >
+        <span className="compareText">{t("Vergleichen", "Compare")}</span>
+      </Button>
+      <div className="canvasTools">
+        <Button
+          appearance="subtle"
+          aria-pressed={preview}
+          icon={<Eye20Regular />}
+          title={proof}
+          aria-label={proof}
+          onClick={() => setPreview(!preview)}
+        >
+          <span className="proofText">{t("Vorschau", "Preview")}</span>
+        </Button>
         <Popover positioning="below-end">
           <PopoverTrigger disableButtonEnhancement>
             <Button
-              className="moreGuides"
-              title={t("Raster und Ausrichtung", "Grid and alignment")}
-              aria-label={t("Raster und Ausrichtung", "Grid and alignment")}
-              icon={<Grid20Regular />}
               appearance="subtle"
-              size="small"
-            >
-              {width > 680 ? t("Raster", "Grid") : undefined}
-            </Button>
+              disabled={preview}
+              icon={<Grid20Regular />}
+              title={grid}
+              aria-label={grid}
+            />
           </PopoverTrigger>
-          <PopoverSurface
-            className="guideMenu"
-            aria-label={t("Raster und Ausrichtung", "Grid and alignment")}
-          >
-            {tools}
+          <PopoverSurface className="guideMenu" aria-label={grid}>
+            <label
+              className="gridStep"
+              title={t(
+                "Rasterweite in Millimetern",
+                "Grid spacing in millimeters",
+              )}
+            >
+              {t("Raster", "Grid")}
+              <Select
+                value={guides.grid}
+                onChange={(e) =>
+                  setGuides({ ...guides, grid: Number(e.target.value) })
+                }
+              >
+                <option value="0">{t("Aus", "Off")}</option>
+                {[0.5, 1, 2, 5, 10].map((n) => (
+                  <option key={n} value={n}>
+                    {mm(n)} mm
+                  </option>
+                ))}
+              </Select>
+            </label>
+            <Button
+              size="small"
+              appearance="subtle"
+              title={t(
+                "Mittelachsen und Ausrichtungslinien",
+                "Center lines and alignment guides",
+              )}
+              aria-label={t("Achsen", "Guides")}
+              aria-pressed={guides.axes}
+              icon={<BorderInside20Regular />}
+              onClick={() => setGuides({ ...guides, axes: !guides.axes })}
+            >
+              {t("Achsen", "Guides")}
+            </Button>
+            <Button
+              size="small"
+              appearance="subtle"
+              title={t(
+                "An Raster und Achsen einrasten",
+                "Snap to grid and guides",
+              )}
+              aria-label={t("Einrasten", "Snap")}
+              aria-pressed={guides.snap}
+              disabled={!guides.axes && !guides.grid}
+              icon={<Target20Regular />}
+              onClick={() => setGuides({ ...guides, snap: !guides.snap })}
+            >
+              {t("Einrasten", "Snap")}
+            </Button>
           </PopoverSurface>
         </Popover>
-      ) : (
-        <div className="inlineGuides">{tools}</div>
-      )}
-      <Help />
+        <Help />
+      </div>
     </div>
   );
 }

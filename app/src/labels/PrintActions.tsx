@@ -5,6 +5,9 @@ import {
   DocumentPdf20Regular,
   Print20Regular,
   ChevronRight20Regular,
+  CheckmarkCircle20Regular,
+  ErrorCircle20Regular,
+  Warning20Regular,
 } from "@fluentui/react-icons";
 import { number } from "../api";
 import { t } from "../i18n";
@@ -55,7 +58,7 @@ function ReviewDialog({
   const title = t("Druckprüfung", "Print check");
   return (
     <Modal className="confirm labelReview" label={title} close={close}>
-      <h2>{title}</h2>
+      <h2 className="reviewHeading">{title}</h2>
       <p>
         {number(total)}{" "}
         {total === 1 ? t("Etikett", "label") : t("Etiketten", "labels")} ·{" "}
@@ -63,7 +66,7 @@ function ReviewDialog({
         {pages === 1 ? t("Blatt", "sheet") : t("Blätter", "sheets")}
       </p>
       {blocked > 0 && (
-        <strong role="alert">
+        <strong role="alert" className="reviewBlock">
           {t(
             "Leere Etiketten müssen vor der Ausgabe korrigiert werden.",
             "Fix empty labels before continuing.",
@@ -91,6 +94,11 @@ function ReviewDialog({
                     jump(issue.index);
                   }}
                 >
+                  {issue.blocked ? (
+                    <ErrorCircle20Regular />
+                  ) : (
+                    <Warning20Regular />
+                  )}
                   <span>
                     <span className="reviewTitle">
                       <strong title={issue.name}>{issue.name}</strong>
@@ -118,7 +126,8 @@ function ReviewDialog({
           )}
         </>
       ) : (
-        <p>
+        <p className="reviewSuccess">
+          <CheckmarkCircle20Regular />
           {t(
             "Alle Etiketten wurden geprüft. Keine Hinweise.",
             "All labels checked. No issues found.",
@@ -233,7 +242,6 @@ export function PrintActions({
   return (
     <>
       <Button
-        size="small"
         appearance="subtle"
         disabled={disabled}
         title={check}
@@ -246,17 +254,21 @@ export function PrintActions({
       <Button
         disabled={disabled}
         icon={<DocumentPdf20Regular />}
+        aria-label={t("PDF speichern", "Save PDF")}
+        title={t("PDF speichern", "Save PDF")}
         onClick={() => run("save")}
       >
-        {t("PDF speichern", "Save PDF")}
+        <span className="outputText">{t("PDF speichern", "Save PDF")}</span>
       </Button>
       <Button
         disabled={disabled}
         appearance="primary"
         icon={<Print20Regular />}
+        aria-label={t("Drucken …", "Print …")}
+        title={t("Drucken …", "Print …")}
         onClick={() => run("open")}
       >
-        {t("Drucken …", "Print …")}
+        <span className="outputText">{t("Drucken …", "Print …")}</span>
       </Button>
       {review && layout.error === null && (
         <ReviewDialog

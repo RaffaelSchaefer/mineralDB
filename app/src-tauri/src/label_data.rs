@@ -85,13 +85,18 @@ pub fn detail(db: &Connection, id: i64) -> Result<Value> {
 
 pub fn queue(db: &Connection) -> Result<Value> {
     let mut statement = db.prepare(
-        "SELECT q.specimen_id,l.width,l.height FROM label_queue q
+        "SELECT q.specimen_id,l.width,l.height,s.code,s.mineral FROM label_queue q
          JOIN active_specimen s ON s.id=q.specimen_id
          LEFT JOIN specimen_label l ON l.specimen_id=q.specimen_id ORDER BY q.position",
     )?;
     let entries = statement
         .query_map([], |r| {
-            Ok(json!({"id":r.get::<_,i64>(0)?, "size":size(r,1)?}))
+            Ok(json!({
+                "id": r.get::<_,i64>(0)?,
+                "size": size(r,1)?,
+                "code": r.get::<_,String>(3)?,
+                "mineral": r.get::<_,String>(4)?
+            }))
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     Ok(Value::Array(entries))

@@ -1,178 +1,306 @@
 .sizeList {
-  min-width: 0;
-  container-type: inline-size;
-  font-variant-numeric: tabular-nums;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+  container: queue / inline-size;
 }
-.sizeJump,
-.sizeJump label,
-.sizeName,
-.sizeName button.plain {
+.queueHeading,
+.pickerTitle,
+.pickerSummary,
+.pickerActions,
+.sizeBatch,
+.queueRows li,
+.pickerRows li,
+.pickerRows small,
+.queueSearch,
+.sizeChoice.plain,
+button.removeEntry.plain,
+.queueSearch button.plain {
   display: flex;
   align-items: center;
-  gap: 6px;
 }
-.sizeJump {
+.queueHeading,
+.pickerTitle,
+.pickerSummary {
   justify-content: space-between;
-  padding: 4px 8px;
-  font-size: 13px;
 }
-.sizeJump input {
-  color: inherit;
+.queueHeading {
+  min-height: 54px;
+  padding: 0 12px 0 16px;
+}
+.queueHeading .fui-Button {
+  color: var(--accent);
+  min-height: 32px;
+}
+.queueSearch {
   background: var(--base);
   border: 1px solid var(--colorNeutralStroke1);
-  border-bottom-color: var(--colorNeutralStrokeAccessible);
   border-radius: var(--borderRadiusMedium);
-  font: inherit;
-  text-align: center;
-  width: 7ch;
-  height: 26px;
-}
-.sizeList ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.sizeList li {
-  padding: 7px 16px 9px;
-  border-bottom: 1px solid var(--line);
-  scroll-margin-top: 114px;
-}
-.sizeList li[aria-current] {
-  background: var(--chosen);
-}
-.sizeName {
-  margin-bottom: 4px;
-}
-.sizeName button.plain {
-  min-height: 22px;
-  justify-content: space-between;
-  min-width: 0;
-}
-.sizeName button span {
+  height: 34px;
+  padding: 0 6px 0 9px;
+  gap: 7px;
   flex-shrink: 0;
-  max-width: 45%;
-  font-size: 12px;
   color: var(--muted);
 }
-.sizeName strong,
-.sizeName button span,
-.sizeOptions span {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+.sizeList .queueSearch {
+  margin: 0 14px 12px;
 }
-.sizeName button:hover,
-.sizeName button:hover span {
-  color: var(--accent);
+.queueSearch:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
 }
-.sizeOptions {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.4fr);
+.queueSearch input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  outline: none;
+  color: var(--colorNeutralForeground1);
+  font: inherit;
+  background: none;
+  border: none;
+}
+.queueSearch input::-webkit-search-cancel-button {
+  display: none;
+}
+.queueSearch input::placeholder {
+  color: var(--colorNeutralForeground3);
+}
+.queueRows ul,
+.pickerRows ul {
   margin: 0;
   padding: 0;
-  border: 0;
-  min-width: 0;
+  list-style: none;
 }
-.sizeOptions button {
-  min-width: 0;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 4px;
-  color: inherit;
-  background: var(--base);
-  border: 1px solid var(--colorNeutralStroke1);
-  padding: 3px;
-  font: inherit;
-  font-size: 12px;
-  line-height: 18px;
-  cursor: pointer;
-}
-.sizeOptions button + button {
-  margin-left: -1px;
-}
-.sizeOptions button:hover {
-  background: var(--colorNeutralBackground1Hover);
-}
-.sizeOptions button:first-child {
-  border-radius: 4px 0 0 4px;
-}
-.sizeOptions button:last-child {
-  border-radius: 0 4px 4px 0;
-}
-.sizeOptions button[aria-pressed="true"] {
-  background: var(--chosen);
-  color: var(--accent);
-  border-color: var(--colorBrandStroke2);
-  font-weight: 600;
-}
-.sizeList
-  li:is([data-assigned], [aria-current])
-  .sizeOptions
-  button[aria-pressed="true"] {
-  background: var(--colorBrandBackground);
-  color: var(--colorNeutralForegroundOnBrand);
-  border-color: var(--colorBrandBackground);
-}
-.sizeJump input:focus-visible,
-.sizeOptions button:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: -3px;
-}
-.sizeCustom {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) auto auto;
-  align-items: end;
-  gap: 5px;
-  margin-top: 6px;
-}
-.sizeCustom .labelNumber > span {
-  height: 28px;
-  padding-inline: 5px;
-}
-.sizeCustom > .fui-Select,
-.sizeCustom small {
-  grid-column: 1 / -1;
-}
-.sizeCustom small {
-  color: var(--colorStatusDangerForeground1);
-}
-@container (max-width: 265px) {
-  .sizeOptions svg {
-    display: none;
-  }
-}
-.sizeHeader {
-  position: sticky;
-  top: 0;
-  background: var(--base);
-  border-bottom: 1px solid var(--line);
-  z-index: 2;
+.sizeBatch,
+.queueRows li {
+  padding: 0 7px;
+  gap: 2px;
 }
 .sizeBatch {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 3px 12px 3px 8px;
+  min-height: 40px;
+  border-block: 1px solid var(--line);
+  font-size: 0.91em;
+  color: var(--muted);
+  background: var(--panel);
 }
-.batchSize {
-  padding: 0 16px 8px;
+.sizeBatch[data-selection] {
+  background: var(--chosen);
+  color: var(--accent);
 }
-.batchSize .fui-Select {
-  width: 100%;
-}
-.sizeName > .fui-Checkbox {
-  margin-left: -7px;
-}
-.sizeName > button.plain:first-of-type {
+.sizeBatch > output {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.sizeName > button:not(:first-of-type) {
-  flex-shrink: 0;
+.sizeBatch > output + span {
+  margin-right: 15px;
 }
-.sizeName > button svg {
+.sizeBatch .fui-Button {
+  min-width: 26px;
+  height: 28px;
+  padding: 0;
+  color: inherit;
+}
+.queueRows li {
+  border-bottom: 1px solid var(--colorNeutralStroke3);
+}
+.queueRows li:hover,
+.pickerRows li:hover {
+  background: var(--colorNeutralBackground1Hover);
+}
+.queueRows li[aria-current] {
+  background: var(--chosen);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+button.queueName.plain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 100%;
+  gap: 1px;
+  padding-right: 4px;
+}
+.queueName strong,
+.queueName span,
+button.sizeChoice.plain span,
+.fixedSize,
+.pickerItem > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.queueName span,
+.fixedSize,
+.pickerSummary > output,
+.pickerItem > span:last-child,
+.pickerItem > span > span,
+.queueFooter {
+  font-size: 0.91em;
   color: var(--muted);
 }
-.sizeName button.plain > span {
-  max-width: 42%;
+button.sizeChoice.plain,
+.fixedSize {
+  gap: 2px;
+  max-width: 39%;
+  justify-content: center;
+  min-height: 30px;
+  padding-inline: 6px;
+  font-variant-numeric: tabular-nums;
+  border-radius: var(--borderRadiusMedium);
+  font-size: 0.93em;
+}
+button.sizeChoice.plain svg {
+  color: var(--muted);
+}
+li[data-assigned] button.sizeChoice.plain,
+.sizeBatch button.sizeChoice.plain {
+  background: var(--chosen);
+  color: var(--accent);
+  font-weight: 600;
+}
+li[aria-current] button.sizeChoice.plain,
+.sizeBatch button.sizeChoice.plain {
+  background: var(--base);
+  box-shadow: inset 0 0 0 1px var(--colorNeutralStroke2);
+}
+button.sizeChoice.plain:hover,
+li[data-assigned] button.sizeChoice.plain:hover {
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--accent);
+}
+button.removeEntry.plain,
+.queueSearch button.plain {
+  width: 26px;
+  height: 28px;
+  justify-content: center;
+  border-radius: 4px;
+  color: var(--muted);
+}
+button.removeEntry.plain {
+  opacity: 0;
+}
+.queueRows li:is(:hover, :focus-within, [aria-current]) .removeEntry,
+.removeEntry.plain:focus-visible {
+  opacity: 1;
+}
+button.removeEntry.plain:hover,
+.queueSearch button.plain:hover {
+  background: var(--colorNeutralBackground1Pressed);
+}
+.queueFooter {
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+}
+.noQueueMatches,
+.pickerRows p,
+.pickerRows > [role="alert"] {
+  text-align: center;
+  padding: 24px 12px;
+}
+.noQueueMatches p {
+  margin-bottom: 12px;
+}
+@media (hover: none) {
+  button.removeEntry.plain {
+    opacity: 1;
+  }
+}
+@container queue (max-width:300px) {
+  .sizeBatch,
+  .queueRows li {
+    padding-inline: 3px;
+    gap: 0;
+  }
+  button.sizeChoice.plain,
+  .fixedSize {
+    padding-inline: 4px;
+    font-size: 0.88em;
+  }
+  .queueRows li,
+  .sizeBatch {
+    font-size: 0.93em;
+  }
+  .queueHeading {
+    padding-inline: 12px 6px;
+  }
+  .sizeList .queueSearch {
+    margin-inline: 10px;
+  }
+}
+.confirm.specimenPicker {
+  width: min(600px, 90vw);
+  height: min(675px, 89vh);
+  padding: 0;
+}
+.confirm.specimenPicker[open] {
+  display: flex;
+  flex-direction: column;
+}
+.pickerTitle {
+  padding: 16px 18px 12px 22px;
+}
+.pickerTitle h2 {
+  font-size: 18px;
+}
+.specimenPicker .queueSearch {
+  margin-inline: 22px;
+}
+.pickerSummary {
+  padding: 8px 22px 6px 14px;
+}
+.pickerRows {
+  border-block: 1px solid var(--line);
+}
+.pickerRows li {
+  padding: 0 20px 0 14px;
+  border-bottom: 1px solid var(--colorNeutralStroke3);
+}
+.pickerRows .fui-Checkbox {
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+}
+.pickerRows .fui-Label {
+  flex: 1;
+  min-width: 0;
+}
+.pickerRows .pickerItem {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.pickerItem > span > span {
+  margin-left: 8px;
+}
+.pickerRows small {
+  font-size: 0.9em;
+  color: var(--muted);
+  gap: 4px;
+}
+.pickerActions {
+  gap: 8px;
+  padding: 14px 22px;
+}
+.pickerActions .fui-Button:first-child {
+  margin-right: auto;
+}
+.specimenPicker > small[role="alert"] {
+  margin: 8px 22px 0;
+}
+@media (max-height: 680px) {
+  .queueHeading {
+    min-height: 44px;
+  }
+  .sizeList .queueSearch {
+    margin-bottom: 8px;
+  }
+  .sizeBatch {
+    min-height: 36px;
+  }
 }

@@ -45,7 +45,9 @@ fn the_queue_is_ordered_deduplicated_and_independent_of_box_sizes() -> Result<()
     assert_eq!(
         store.execute(Request::LabelQueue)?,
         json!([
-            {"id":3,"size":null},{"id":2,"size":{"width":25.5,"height":30.0}},{"id":1,"size":{"width":25.5,"height":30.0}}
+            {"id":3,"code":"3","mineral":"Fluorit","size":null},
+            {"id":2,"code":"2","mineral":"Fluorit","size":{"width":25.5,"height":30.0}},
+            {"id":1,"code":"1","mineral":"Fluorit","size":{"width":25.5,"height":30.0}}
         ])
     );
     run(&mut store, assign(json!([1, 2]), Value::Null))?;
@@ -73,6 +75,8 @@ fn specimen_save_is_atomic_and_label_rows_are_public_only() -> Result<()> {
     assert!(!rows.to_string().contains("Privatarchiv"));
     let before = store.execute(Request::LabelQueue)?;
     assert_eq!(before[0]["id"], id);
+    assert!(!before.to_string().contains("Privatarchiv"));
+    assert!(!before.to_string().contains("Muster"));
     assert!(run(
         &mut store,
         json!({"action":"assignLabelSize","ids":[id,90],"size":null})

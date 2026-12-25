@@ -588,6 +588,48 @@ function qrCode(box: Box, code: string): Mark[] {
   ];
 }
 
+// Feldliste und Ausdruck verwenden denselben aufgelösten Wert.
+export function fieldText(item: Item, design: Design, row: Specimen) {
+  const { field } = item;
+  if (field === "logo" || field === "rule") return "";
+  if (field === "qr") return row.code;
+  let value: string;
+  if (field === "text") value = expandText(item.text, row);
+  else if (field === "caption") value = item.text;
+  else if (field === "provenance")
+    value = item.text.trim() || row.provenance || "";
+  else if (field === "strunz") value = row.strunz ? "Strunz " + row.strunz : "";
+  else if (field === "lapis")
+    value = row.lapis
+      ? (row.lapisGroup ? t("Lapis-Gruppe ", "Lapis group ") : "Lapis ") +
+        row.lapis
+      : "";
+  else if (
+    field === "mineral" &&
+    item.withCompanions &&
+    !design.items.some((i) => i.visible && i.field === "companions")
+  )
+    value = [row.mineral, row.companions.replace(/,\s*/gu, " ")].join(" ");
+  else value = row[field] ?? "";
+  value = value.trim().replace(/\s+/gu, " ").normalize();
+  if (
+    field === "place" &&
+    design.items.some((i) => i.visible && i.field === "country")
+  ) {
+    const comma = value.lastIndexOf(",");
+    if (
+      comma > 0 &&
+      row.country &&
+      value
+        .slice(comma + 1)
+        .trim()
+        .toLowerCase() === row.country.trim().toLowerCase()
+    )
+      value = value.slice(0, comma).trimEnd();
+  }
+  return value;
+}
+
 export function drawLabel(
   { design, sheet }: Template,
   boxes: Box[],
@@ -633,41 +675,7 @@ export function drawLabel(
     } else if (field === "qr") {
       if (!qrIssue(row.code)) marks.push(...qrCode(box, row.code));
     } else {
-      let value: string;
-      if (field === "text") value = expandText(item.text, row);
-      else if (field === "caption") value = item.text;
-      else if (field === "provenance")
-        value = item.text.trim() || row.provenance || "";
-      else if (field === "strunz")
-        value = row.strunz ? "Strunz " + row.strunz : "";
-      else if (field === "lapis")
-        value = row.lapis
-          ? (row.lapisGroup ? t("Lapis-Gruppe ", "Lapis group ") : "Lapis ") +
-            row.lapis
-          : "";
-      else if (
-        field === "mineral" &&
-        item.withCompanions &&
-        !design.items.some((i) => i.visible && i.field === "companions")
-      )
-        value = [row.mineral, row.companions.replace(/,\s*/gu, " ")].join(" ");
-      else value = row[field] ?? "";
-      value = value.trim().replace(/\s+/gu, " ").normalize();
-      if (
-        field === "place" &&
-        design.items.some((i) => i.visible && i.field === "country")
-      ) {
-        const comma = value.lastIndexOf(",");
-        if (
-          comma > 0 &&
-          row.country &&
-          value
-            .slice(comma + 1)
-            .trim()
-            .toLowerCase() === row.country.trim().toLowerCase()
-        )
-          value = value.slice(0, comma).trimEnd();
-      }
+      const value = fieldText(item, design, row);
       if (value)
         marks.push(
           ...fitText(

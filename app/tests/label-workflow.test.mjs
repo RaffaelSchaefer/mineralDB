@@ -5,6 +5,7 @@ import {
   arrange,
   drawLabel,
   expandText,
+  fieldText,
   qrIssue,
   textItem,
 } from "../src/labels/design.ts";
@@ -15,13 +16,19 @@ import {
   parseMm,
   printPreferences,
   queued,
+  queueMatches,
+  toggleGroup,
   restoreSizes,
   savePreferences,
   standardPrint,
   validSettings,
 } from "../src/labels/order.ts";
 import { planSheet } from "../src/labels/packing.ts";
-import { inspectJob, smallMarks } from "../src/labels/preflight.ts";
+import {
+  inspectJob,
+  inspectLabel,
+  smallMarks,
+} from "../src/labels/preflight.ts";
 import { specimen } from "../src/labels/specimen.ts";
 import { builtin } from "../src/labels/templates.ts";
 
@@ -101,6 +108,33 @@ test("custom text substitutes allowed names once in both languages and keeps unk
   assert.equal(printText(template), "Nr. M-42");
 });
 
+test("field summaries follow the label text for combined minerals, locality and placeholders", () => {
+  const { design } = builtin("Sammlungsdose");
+  const data = {
+    ...row,
+    companions: "Baryt, Quarz",
+    place: "Grube Clara, Deutschland",
+  };
+  const summary = (field) =>
+    fieldText(
+      design.items.find((i) => i.field === field),
+      design,
+      data,
+    );
+  assert.equal(summary("mineral"), "Fluorit Baryt Quarz");
+  assert.equal(summary("place"), "Grube Clara, Deutschland");
+  for (const item of design.items)
+    if (item.field === "country" || item.field === "companions")
+      item.visible = true;
+  assert.equal(summary("mineral"), "Fluorit");
+  assert.equal(summary("place"), "Grube Clara");
+  assert.equal(
+    fieldText({ ...textItem(), text: "Nr. {Number}" }, design, data),
+    "Nr. M-42",
+  );
+  assert.equal(summary("qr"), "M-42");
+});
+
 test("the explicit specimen owner is the only fallback for an empty design override", () => {
   const template = only("provenance");
   assert.equal(printText(template), "");
@@ -140,6 +174,16 @@ test("the check reaches later sheets, reports each specimen once for all copies 
   const affected = prepared.issues.map((i) => i.index);
   assert.deepEqual(affected, [22, 39, 40]);
   const [missing, tiny, long] = prepared.issues;
+  const preview = drawLabel(
+    template,
+    arrange(template.design, template.sheet),
+    rows[22],
+    metrics.measure,
+  );
+  assert.deepEqual(
+    inspectLabel(preview, rows[22], true, metrics, 22, missing.page),
+    missing,
+  );
   assert.ok(missing.page > 0);
   assert.ok(
     plan.page(missing.page).some((slot) => slot.index === missing.index),
@@ -199,12 +243,28 @@ test("a frame and divider do not turn a missing QR code into a printable label",
   );
 });
 
+test("queue searches keep print positions and selections across filters", () => {
+  const { rows } = queued([
+    { id: 8, size: null, code: "M-008", mineral: "Quarz" },
+    { id: 4, size: null, code: "M-004", mineral: "Wüstit" },
+    { id: 9, size: null, code: "M-009", mineral: "Quarz" },
+  ]);
+  assert.deepEqual(queueMatches(rows, "  "), [0, 1, 2]);
+  assert.deepEqual(queueMatches(rows, "QUARZ"), [0, 2]);
+  assert.deepEqual(queueMatches(rows, " 004   wustit"), [1]);
+  assert.deepEqual(queueMatches(rows, "M-009 Wüstit"), []);
+  const selected = toggleGroup(new Set([4, 8]), [8, 9]);
+  assert.deepEqual([...selected], [4, 8, 9]);
+  assert.deepEqual([...toggleGroup(selected, [8, 9])], [4]);
+  assert.deepEqual([...selected], [4, 8, 9]);
+});
+
 test("queue order and box sizes follow the specimen even when it matches the job default", () => {
   const size = { width: 40, height: 30 };
   const job = queued([
-    { id: 29, size: null },
-    { id: 18, size },
-    { id: 40, size: { width: 25, height: 25 } },
+    { id: 29, size: null, code: "29", mineral: "Quarz" },
+    { id: 18, size, code: "18", mineral: "Topas" },
+    { id: 40, size: { width: 25, height: 25 }, code: "40", mineral: "Pyrit" },
   ]);
   assert.deepEqual(job.ids, [29, 18, 40]);
   assert.deepEqual([...restoreSizes([18, 29, 55], job)], [[0, size]]);

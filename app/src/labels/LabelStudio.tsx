@@ -26,9 +26,11 @@ import {
 } from "@fluentui/react-icons";
 import { queued, type Job, type QueueEntry, type Order } from "./order";
 import { migrateDesigns } from "./migrate";
-import { number, request } from "../api";
+import { number, request, useQuery, type LabelRow } from "../api";
+import { specimen } from "./specimen";
 import { Confirm } from "../shared";
-import { Artwork } from "./Artwork";
+import { LabelProof } from "./Artwork";
+import { SpecimenPicker } from "./SpecimenPicker";
 import { arrange, defaultCaption, drawLabel, presets } from "./design";
 import { loadFonts, type Metrics } from "./fonts";
 import LabelEditor from "./LabelEditor";
@@ -49,28 +51,25 @@ import {
 import "./labels.css";
 import "./studio.css";
 
-function Thumbnail({ draft, metrics }: { draft: Draft; metrics: Metrics }) {
+function Thumbnail({
+  draft,
+  metrics,
+  entry = sample(),
+}: {
+  draft: Draft;
+  metrics: Metrics;
+  entry?: ReturnType<typeof sample>;
+}) {
   const { design, sheet } = draft;
-  const { marks } = drawLabel(
+  const drawing = drawLabel(
     draft,
     arrange(design, sheet),
-    sample(),
+    entry,
     metrics.measure,
   );
   return (
     <div className="designThumb">
-      <div
-        className="labelPaper"
-        style={{
-          aspectRatio: sheet.width / sheet.height,
-          width: "min(86cqw, " + (76 * sheet.width) / sheet.height + "cqh)",
-          background: design.paper,
-        }}
-      >
-        <svg aria-hidden="true" viewBox={`0 0 ${sheet.width} ${sheet.height}`}>
-          <Artwork marks={marks} logo={design.logo} />
-        </svg>
-      </div>
+      <LabelProof size={sheet} design={design} drawing={drawing} />
     </div>
   );
 }
@@ -80,11 +79,12 @@ type Manage = {
   draft: Saved;
 };
 type Props = {
-  keep: (order: Order) => void;
+  keep: (order: Order | undefined) => void;
   order?: Order;
   print: boolean;
   initialId: number | null;
   collection: () => void;
+  openSpecimen: (id: number) => void;
   mark: (dirty: boolean) => void;
   guard: (action: () => void) => void;
 };
@@ -154,6 +154,7 @@ function Studio({
   print,
   initialId,
   collection,
+  openSpecimen,
   mark,
   guard,
 }: Props & { initial: Initial }) {
@@ -174,7 +175,8 @@ function Studio({
     if (order && order.design !== key) keep({ ...order, design: key });
   }
   const [previewRow, setPreviewRow] = useState(0);
-  const [printing, setPrinting] = useState(print);
+  const [printing, setPrinting] = useState(print || initial.job.ids.length > 0);
+  const [adding, add] = useState(false);
   const [edited, edit] = useState<Draft>();
   const [manage, setManage] = useState<Manage>();
   const [name, setName] = useState("");
@@ -196,6 +198,15 @@ function Studio({
   const standard = designs.find((d) => designKey(d) === favorite) ?? fallback;
   const selected = designs.find((d) => designKey(d) === chosen) ?? standard;
   const jobReady = job.ids.length > 0;
+  const activeIndex = Math.max(
+    0,
+    job.ids.indexOf(order?.activeId ?? initialId ?? -1),
+  );
+  const { data: preview } = useQuery<LabelRow[]>(
+    "labelRows",
+    !printing && !edited && jobReady ? { ids: [job.ids[activeIndex]] } : null,
+  );
+  const previewEntry = preview?.[0] && specimen(preview[0]);
   const nameIssue =
     manage &&
     nameError(
@@ -308,7 +319,7 @@ function Studio({
     setManage(undefined);
     tell(t(`„${d.name}“ gelöscht.`, `Deleted “${d.name}”.`));
   }
-  function open(draft: Draft, index = 0) {
+  function open(draft: Draft, index = activeIndex) {
     setPreviewRow(index);
     warn("");
     tell("");
@@ -322,6 +333,32 @@ function Studio({
     select(designKey(draft));
     switchTab(true);
   }
+  const navigation = (
+    <>
+      <h1>{t("Etiketten", "Labels")}</h1>
+      <div className="labelTabs">
+        <button
+          className="plain"
+          aria-pressed={printing}
+          onClick={() => switchTab(true)}
+        >
+          <Print20Regular />
+          {t("Druckauftrag", "Print job")}
+          {jobReady && (
+            <span className="jobCount">{number(job.ids.length)}</span>
+          )}
+        </button>
+        <button
+          className="plain"
+          aria-pressed={!printing}
+          onClick={() => switchTab(false)}
+        >
+          <PaintBrush20Regular />
+          Designs
+        </button>
+      </div>
+    </>
+  );
   function card(draft: Draft) {
     const id = designKey(draft);
     const active = draft === standard;
@@ -336,17 +373,25 @@ function Studio({
       );
     };
     return (
-      <article className="designCard" key={id}>
+      <article
+        className="designCard"
+        key={id}
+        data-current={(jobReady && draft === selected) || undefined}
+      >
         <button
           type="button"
           className="plain designOpen"
           aria-label={t(`${title} bearbeiten`, `Edit ${title}`)}
           onClick={() => open(draft)}
         >
-          {metrics && <Thumbnail draft={draft} metrics={metrics} />}
+          <Thumbnail draft={draft} metrics={metrics} entry={previewEntry} />
           <span className="designTitle">
             <strong title={title}>{title}</strong>
-            {active && <small>{t("Standard", "Default")}</small>}
+            {jobReady && draft === selected ? (
+              <small>{t("Im Auftrag", "In job")}</small>
+            ) : (
+              active && <small>{t("Standard", "Default")}</small>
+            )}
           </span>
         </button>
         <div className="designActions tools">
@@ -358,15 +403,13 @@ function Studio({
           >
             {own ? t("Bearbeiten", "Edit") : t("Anpassen", "Customize")}
           </Button>
-          {jobReady && (
-            <Button
-              size="small"
-              appearance="subtle"
-              onClick={() => useDesign(draft)}
-            >
-              {t("Verwenden", "Use")}
-            </Button>
-          )}
+          <Button
+            size="small"
+            appearance="subtle"
+            onClick={() => useDesign(draft)}
+          >
+            {t("Verwenden", "Use")}
+          </Button>
           <Button
             size="small"
             appearance="subtle"
@@ -388,7 +431,7 @@ function Studio({
             icon={active ? <Star20Filled /> : <Star20Regular />}
             onClick={async () => {
               if (await store(library, id)) {
-                select(id);
+                if (!jobReady) select(id);
                 tell(
                   t(
                     `„${title}“ ist dein Standard für neue Druckaufträge.`,
@@ -480,66 +523,44 @@ function Studio({
         />
       ) : (
         <>
-          <div className="labelHeading studioHeading">
-            <h1>{t("Etiketten", "Labels")}</h1>
-            <div className="labelTabs">
-              <button
-                className="plain"
-                aria-pressed={!printing}
-                onClick={() => switchTab(false)}
-              >
-                <PaintBrush20Regular />
-                Designs
-              </button>
-              <button
-                className="plain"
-                aria-pressed={printing}
-                onClick={() => switchTab(true)}
-              >
-                <Print20Regular />
-                {t("Druckauftrag", "Print job")}
-                <span className="jobCount">{number(job.ids.length)}</span>
-              </button>
+          {(!printing || !jobReady) && (
+            <div className="labelHeading studioHeading">
+              {navigation}
+              {!printing && (
+                <>
+                  <input
+                    ref={importFile}
+                    hidden
+                    type="file"
+                    accept=".json,application/json"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      event.target.value = "";
+                      if (file) void loadFile(file);
+                    }}
+                  />
+                  <Button
+                    appearance="subtle"
+                    icon={<ArrowImport20Regular />}
+                    onClick={() => importFile.current?.click()}
+                    title={t("Design importieren …", "Import design …")}
+                    aria-label={t("Design importieren …", "Import design …")}
+                  >
+                    <span className="importDesignText">
+                      {t("Importieren", "Import")}
+                    </span>
+                  </Button>
+                  <Button
+                    appearance="primary"
+                    icon={<Add20Regular />}
+                    onClick={() => open(builtin("Leere Fläche"))}
+                  >
+                    {t("Neues Design", "New design")}
+                  </Button>
+                </>
+              )}
             </div>
-            {!printing && (
-              <>
-                <input
-                  ref={importFile}
-                  hidden
-                  type="file"
-                  accept=".json,application/json"
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    event.target.value = "";
-                    if (file) void loadFile(file);
-                  }}
-                />
-                <Button
-                  appearance="subtle"
-                  icon={<ArrowImport20Regular />}
-                  onClick={() => importFile.current?.click()}
-                  title={t("Design importieren …", "Import design …")}
-                  aria-label={t("Design importieren …", "Import design …")}
-                >
-                  <span className="importDesignText">
-                    {t("Importieren", "Import")}
-                  </span>
-                </Button>
-                <Button
-                  appearance="primary"
-                  icon={<Add20Regular />}
-                  onClick={() => open(builtin("Leere Fläche"))}
-                >
-                  {t("Neues Design", "New design")}
-                </Button>
-              </>
-            )}
-            {printing && jobReady && (
-              <Button appearance="subtle" onClick={collection}>
-                {t("Stufen hinzufügen", "Add specimens")}
-              </Button>
-            )}
-          </div>
+          )}
           {!printing && (
             <div className="designLibrary scroll">
               {unreadable.length > 0 && (
@@ -553,16 +574,29 @@ function Studio({
                   </Button>
                 </div>
               )}
-              {library.length === 0 && (
-                <div className="firstDesign">
-                  <h2>{t("Meine Designs", "My designs")}</h2>
-                  <p>
-                    {t(
-                      "Starte mit einer leeren Fläche oder passe eine Vorlage an. Deine Designs werden mit der Sammlung gesichert.",
-                      "Start with a blank canvas or customize a template. Your designs are backed up with your collection.",
-                    )}
-                  </p>
+              {!jobReady && (
+                <div className="libraryStart">
+                  <div>
+                    <h2>{t("Etiketten drucken", "Print labels")}</h2>
+                    <p>
+                      {t(
+                        "Wähle Stufen aus deiner Sammlung. Das Design kannst du jederzeit wechseln.",
+                        "Choose specimens from your collection. You can switch designs at any time.",
+                      )}
+                    </p>
+                  </div>
+                  <Button icon={<Add20Regular />} onClick={() => add(true)}>
+                    {t("Stufen auswählen", "Select specimens")}
+                  </Button>
                 </div>
+              )}
+              {previewEntry && (
+                <p className="libraryPreview">
+                  {t("Vorschau mit", "Previewing")}{" "}
+                  <strong>
+                    {previewEntry.mineral} {previewEntry.code}
+                  </strong>
+                </p>
               )}
               {library.length > 0 && (
                 <>
@@ -571,49 +605,86 @@ function Studio({
                 </>
               )}
               <h2>{t("Vorlagen", "Templates")}</h2>
-              <p>
+              <p className="libraryHint">
                 {t(
                   "Mit dem Stern legst du das Standarddesign für neue Druckaufträge fest.",
                   "Use the star to set the default design for new print jobs.",
                 )}
               </p>
               <div className="designCards">{standardDesigns.map(card)}</div>
-              {!jobReady && (
-                <Button onClick={collection}>
-                  {t(
-                    "Stufen in der Sammlung auswählen",
-                    "Select specimens in Collection",
-                  )}
-                </Button>
-              )}
             </div>
           )}
           {printing && !jobReady && (
-            <div className="empty">
-              <h2>
-                {t(
-                  "Welche Stufen möchtest du beschriften?",
-                  "Which specimens would you like to label?",
-                )}
-              </h2>
-              <p>
-                {t(
-                  "Markiere Stufen in der Sammlung oder grenze die Treffer ein. Wähle anschließend „Zur Etikettenliste“.",
-                  "Select specimens in Collection or narrow the results. Then choose “Add to label list”.",
-                )}
-              </p>
-              <Button appearance="primary" onClick={collection}>
-                {t("Stufen auswählen", "Select specimens")}
-              </Button>
+            <div className="emptyPrint scroll">
+              <div className="emptyPrintContent">
+                <button
+                  type="button"
+                  className="plain emptyPreview"
+                  onClick={() => switchTab(false)}
+                  aria-label={t("Design auswählen", "Choose design")}
+                >
+                  <Thumbnail draft={selected} metrics={metrics} />
+                  <span>
+                    {designName(selected)} <Edit20Regular />
+                  </span>
+                </button>
+                <div>
+                  <h2>
+                    {t(
+                      "Welche Stufen möchtest du beschriften?",
+                      "Which specimens would you like to label?",
+                    )}
+                  </h2>
+                  <p>
+                    {t(
+                      "Wähle Stufen aus deiner Sammlung aus. Dein Druckauftrag bleibt auch nach einem Neustart erhalten.",
+                      "Select specimens from your collection. Your print job is saved when you close the app.",
+                    )}
+                  </p>
+                  <div className="tools">
+                    <Button
+                      icon={<Add20Regular />}
+                      appearance="primary"
+                      onClick={() => add(true)}
+                    >
+                      {t("Stufen auswählen", "Select specimens")}
+                    </Button>
+                    <Button appearance="subtle" onClick={collection}>
+                      {t("In Sammlung filtern", "Filter in Collection")}
+                    </Button>
+                  </div>
+                </div>
+              </div>
             </div>
           )}
         </>
       )}
+      {adding && (
+        <SpecimenPicker
+          ids={job.ids}
+          collection={collection}
+          close={() => add(false)}
+          added={(next) => {
+            setJob(next);
+            add(false);
+            switchTab(true);
+          }}
+        />
+      )}
       {jobReady && (
         <Activity mode={printing && !edited ? "visible" : "hidden"}>
           <PrintSetup
+            navigation={navigation}
+            collection={collection}
+            openSpecimen={openSpecimen}
             job={job}
-            changeJob={setJob}
+            changeJob={(next) => {
+              setJob(next);
+              if (!next.ids.length) {
+                keep(undefined);
+                choose(designKey(standard));
+              }
+            }}
             warn={warn}
             draft={selected}
             designs={designs}

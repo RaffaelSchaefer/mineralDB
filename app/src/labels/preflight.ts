@@ -72,9 +72,9 @@ export function smallMarks(labels: Drawing[]) {
   return reasons;
 }
 
-function inspect(
+export function inspectLabel(
   label: Drawing,
-  row: Specimen,
+  row: Pick<Specimen, "code" | "mineral">,
   qr: boolean,
   metrics: Metrics,
   index: number,
@@ -138,7 +138,7 @@ export async function inspectJob(
       const { index } = slot;
       if (seen.has(index)) continue;
       seen.add(index);
-      const issue = inspect(
+      const issue = inspectLabel(
         render(index, slot),
         rows[index],
         qr,

@@ -112,8 +112,8 @@ export function tutorialSteps(
       target: "Etiketten",
       title: t("Gestalten und drucken", "Design and print"),
       text: t(
-        "Passe unter „Designs“ eine Vorlage an. Markiere im Druckauftrag mehrere Stufen und weise ihnen eine Dosengröße zu. „Prüfen“ zeigt Hinweise für alle Blätter. Drucke mit 100 %.",
-        "Customize a template in Designs. Select multiple specimens in the print job to assign a box size. Choose “Check” to review every sheet. Print at 100% for accurate dimensions.",
+        "Füge Stufen im Druckauftrag hinzu. Klicke auf die Maße neben einer Stufe, um die Größe zu ändern. Unter „Designs“ passt du Vorlagen an. Prüfe alle Blätter und drucke mit 100 %.",
+        "Add specimens to the print job. Click the dimensions next to a specimen to change its label size. Customize templates in Designs. Check all sheets and print at 100% for accurate dimensions.",
       ),
       position: "right",
     });

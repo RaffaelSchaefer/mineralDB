@@ -13,38 +13,29 @@
   min-width: 0;
 }
 .labelHeading,
-.labelBar,
 .labelTabs,
-.labelTools,
 .labelHistory,
-.labelPosition,
 .labelSummary,
 .labelNote,
-.labelPager,
-.labelTemplates,
-.labelField {
+.labelPager {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 .labelHeading,
-.labelBar,
 .labelTabs,
-.labelTools,
 .labelGroup {
   border-bottom: 1px solid var(--line);
 }
 .labelHeading {
   min-height: 64px;
+  flex-shrink: 0;
   padding: 10px 20px;
 }
 .labelHeading h1 {
   font-size: 22px;
 }
-.labelCount,
-.labelHint,
-.labelBar > span,
-.labelTip {
+.labelHint {
   color: var(--muted);
 }
 .labelHistory {
@@ -55,18 +46,13 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: clamp(245px, 30cqw, 310px) minmax(0, 1fr);
 }
 .labelPanel {
   border-right: 1px solid var(--line);
 }
-.labelTabs,
-.labelBar {
-  min-height: 52px;
-  padding: 0 20px;
-}
 .labelTabs {
   gap: 20px;
+  min-height: 42px;
 }
 .labelTabs button.plain {
   position: relative;
@@ -101,8 +87,7 @@
 .labelGroup:last-child {
   border-bottom: 0;
 }
-.labelGroup h2,
-.labelBar h2 {
+.labelGroup h2 {
   font-size: 1.07em;
 }
 .labelPair {
@@ -113,7 +98,6 @@
 .labelSize,
 .labelBoxes label,
 .labelPair label,
-.labelTemplates label,
 .labelFrame label,
 .labelNumber {
   min-width: 0;
@@ -169,12 +153,10 @@
 .labelNumber span:has([aria-invalid="true"]) {
   border-color: var(--colorPaletteRedBorderActive);
 }
-.labelTemplates,
 .labelFrame {
   flex-direction: row;
   align-items: end;
 }
-.labelTemplates label,
 .labelFrame label:first-child {
   flex: 1;
 }
@@ -191,45 +173,6 @@
   border: 0;
   border-radius: 2px;
 }
-.labelFields {
-  gap: 0;
-  padding: 12px;
-}
-.labelFields .tools {
-  justify-content: space-between;
-  margin: 0 6px 6px 8px;
-}
-.labelField {
-  gap: 2px;
-  min-height: 32px;
-  border-radius: 4px;
-  padding: 1px 5px 1px 0;
-}
-.labelField:hover {
-  background: var(--colorNeutralBackground1Hover);
-}
-.labelField.selected {
-  background: var(--chosen);
-}
-.labelField .plain {
-  min-width: 0;
-  flex: 1;
-  padding: 5px 0;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
-}
-.labelField.selected .plain {
-  font-weight: 600;
-}
-.labelField:has(input:not(:checked)) .plain {
-  color: var(--muted);
-}
-.labelWork {
-  background:
-    radial-gradient(var(--line) 0.9px, transparent 1px) 50% 50% / 16px 16px,
-    var(--panel);
-}
 .labelWork .empty,
 .labelWork > .fui-Spinner {
   margin: auto;
@@ -237,59 +180,9 @@
   padding: 20px;
   max-width: 480px;
 }
-.labelBar,
-.labelTools,
-.labelPosition,
-.labelSummary,
-.labelTip {
-  background: var(--base);
-  flex-shrink: 0;
-}
-.labelBar {
-  gap: 14px;
-}
 .labelPager {
   margin-left: auto;
   font-variant-numeric: tabular-nums;
-}
-.labelTools,
-.labelPosition {
-  flex-wrap: wrap;
-  padding: 8px 20px;
-  gap: 6px;
-  min-height: 49px;
-}
-.labelFont {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 100%;
-}
-.labelTools strong {
-  margin-right: 4px;
-}
-.labelTools .labelColor,
-.labelTools .labelNumber {
-  display: flex;
-  align-items: center;
-  gap: 0;
-  line-height: 0;
-  font-size: 0;
-}
-.labelTools .labelNumber > span {
-  line-height: normal;
-}
-.labelPositionSpace {
-  flex: 0 0 49px;
-}
-.labelTools .labelNumber {
-  width: 78px;
-}
-.labelTools .labelColor input {
-  width: 32px;
-}
-.labelTools .labelText {
-  width: 180px;
 }
 .labelUpload {
   position: relative;
@@ -381,21 +274,9 @@
   background: white;
   cursor: nwse-resize;
 }
-.labelPosition {
-  justify-content: center;
-  border-top: 1px solid var(--line);
-  gap: 16px;
-}
-.labelPosition label {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 6px;
-}
-.labelPosition .labelNumber > span {
-  width: 85px;
-}
 .labelSummary {
+  background: var(--base);
+  flex-shrink: 0;
   justify-content: space-between;
   flex-wrap: wrap;
   padding: 12px 20px;
@@ -405,9 +286,6 @@
 .labelTiny {
   color: var(--colorStatusWarningForeground1);
   font-weight: 600;
-}
-.labelTip {
-  padding: 0 20px 10px;
 }
 .labelNote {
   padding: 6px 20px;
@@ -425,50 +303,10 @@
 .labelEditor .confirm .tools {
   margin-top: 18px;
 }
-@container (max-width: 980px) {
-  .labelHeading,
-  .labelBar,
-  .labelTabs,
-  .labelTools,
-  .labelGroup,
-  .labelSummary,
-  .labelPosition {
-    padding-inline: 12px;
-  }
-  .labelHistory {
-    gap: 0;
-  }
-  .labelHeading,
-  .labelBar {
-    gap: 6px;
-  }
-  .labelTools .labelText {
-    width: 145px;
-  }
-  .labelCount {
-    display: none;
-  }
-  .labelBar > span {
-    display: none;
-  }
-  .labelPosition {
-    gap: 6px;
-  }
-  .labelPosition .labelNumber > span {
-    width: 73px;
-  }
-}
 @media (max-height: 700px) {
   .labelHeading {
     min-height: 50px;
     padding-block: 6px;
-  }
-  .labelBar,
-  .labelTabs {
-    min-height: 42px;
-  }
-  .labelStage {
-    margin-block: 14px;
   }
 }
 .labelHit [data-corner^="n"] {

@@ -6,20 +6,17 @@ import {
   ArrowRedo20Regular,
   ArrowUndo20Regular,
   Save20Regular,
-  TableSimple20Regular,
+  Edit20Regular,
+  Dismiss16Regular,
 } from "@fluentui/react-icons";
 import { useQuery, type LabelRow } from "../api";
 import { EditorToolbar } from "./EditorToolbar";
-import { Canvas, Artwork } from "./Artwork";
+import { Canvas, Artwork, LabelProof } from "./Artwork";
 import { boxSizes } from "./sheet";
 import { printPreferences } from "./order";
-import {
-  BoxControls,
-  DesignControls,
-  Position,
-  BoxSize,
-  Numeric,
-} from "./Controls";
+import { FieldList, Inspector } from "./EditorPanels";
+import { CustomSize } from "./SizeDialog";
+import "./editor.css";
 import { arrange, drawLabel, type Item, type Design } from "./design";
 import { type Metrics } from "./fonts";
 import { specimen } from "./specimen";
@@ -71,7 +68,14 @@ export default function LabelEditor({
   );
   const [name, setName] = useState(startName);
   const error = nameError(name, templates, initial.name);
-  const [selection, select] = useState(-1);
+  const [selection, setSelection] = useState(-1);
+  const [preview, setPreview] = useState(false);
+  const [properties, showProperties] = useState(false);
+  function select(index: number) {
+    setSelection(index);
+    showProperties(index >= 0);
+    setPreview(false);
+  }
   const [row, setRow] = useState(initialRow);
   const [guides, setGuides] = useState<Guides>({
     axes: true,
@@ -130,6 +134,10 @@ export default function LabelEditor({
       ),
     });
   }
+  const canSave = valid && !error && design.items.some((item) => item.visible);
+  const submit = () => {
+    if (canSave) save({ ...current, name: name.trim() });
+  };
   const shortcut = useEffectEvent((event: KeyboardEvent) => {
     if (
       event.defaultPrevented ||
@@ -138,6 +146,11 @@ export default function LabelEditor({
       document.querySelector("dialog[open]")
     )
       return;
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+      event.preventDefault();
+      submit();
+      return;
+    }
     if (
       event.target instanceof Element &&
       event.target.closest(
@@ -145,12 +158,18 @@ export default function LabelEditor({
       )
     )
       return;
+    if (event.key === "Escape") {
+      if (preview) setPreview(false);
+      else if (focused >= 0) select(-1);
+      return;
+    }
     if (event.ctrlKey || event.metaKey) {
       const key = event.key.toLowerCase();
       if (key !== "z" && key !== "y") return;
       event.preventDefault();
       travel(key === "z" && !event.shiftKey);
     } else if (
+      !preview &&
       focused >= 0 &&
       (event.key === "Delete" || event.key === "Backspace")
     ) {
@@ -168,21 +187,31 @@ export default function LabelEditor({
   const box = boxes[focused];
   const resize = (width: number, height: number) =>
     change({ ...current, sheet: { ...sheet, width, height } });
-  const canSave = valid && !error && design.items.some((item) => item.visible);
   return (
     <>
-      <div className="labelHeading">
+      <div className="labelHeading editorHeading">
         <Button
           appearance="subtle"
           icon={<ArrowLeft20Regular />}
           onClick={back}
+          aria-label={t("Zurück", "Back")}
+          title={t("Zurück", "Back")}
         >
-          {t("Zurück", "Back")}
+          <span>{t("Zurück", "Back")}</span>
         </Button>
         <h1>
-          {initial.name
-            ? t("Design bearbeiten", "Edit design")
-            : t("Neues Design", "New design")}
+          <label>
+            <input
+              aria-label={t("Designname", "Design name")}
+              value={name}
+              placeholder={t("Designname", "Design name")}
+              maxLength={70}
+              onChange={(e) => setName(e.target.value)}
+              onFocus={(e) => e.target.select()}
+              aria-invalid={!!error}
+            />
+            <Edit20Regular />
+          </label>
         </h1>
         <div className="labelHistory">
           <Button
@@ -208,11 +237,29 @@ export default function LabelEditor({
           icon={<Save20Regular />}
           appearance="primary"
           disabled={!canSave}
-          onClick={() => save({ ...current, name: name.trim() })}
+          onClick={submit}
+          aria-keyshortcuts="Control+s Meta+s"
+          title={t("Design speichern · Strg/⌘+S", "Save design · Ctrl/⌘+S")}
         >
           {t("Design speichern", "Save design")}
         </Button>
       </div>
+      {error && (
+        <div role="alert" className="labelNote">
+          {error}
+        </div>
+      )}
+      {custom && (
+        <CustomSize
+          size={sheet}
+          name={t("Vorschauformat", "Preview size")}
+          close={() => setCustom(false)}
+          apply={({ width, height }) => {
+            resize(width, height);
+            setCustom(false);
+          }}
+        />
+      )}
       {compare && entry && (
         <Modal
           className="confirm compareLabels"
@@ -236,6 +283,9 @@ export default function LabelEditor({
                 <button
                   key={width}
                   className="plain"
+                  aria-pressed={
+                    width === sheet.width && height === sheet.height
+                  }
                   onClick={() => {
                     setCustom(false);
                     resize(width, height);
@@ -277,79 +327,51 @@ export default function LabelEditor({
       {notice && (
         <div role="alert" className="labelNote">
           {notice}
+          <Button
+            size="small"
+            appearance="subtle"
+            icon={<Dismiss16Regular />}
+            aria-label={t("Hinweis schließen", "Dismiss message")}
+            onClick={() => report("")}
+          />
         </div>
       )}
-      <div className="labelBody">
-        <aside className="labelPanel scroll">
-          <div className="labelGroup labelBoxes">
-            <label>
-              {t("Designname", "Design name")}
-              <input
-                className="labelText"
-                value={name}
-                maxLength={70}
-                onChange={(e) => setName(e.target.value)}
-                onFocus={(e) => e.target.select()}
-                aria-invalid={!!error}
-              />
-            </label>
-            {error && <small role="alert">{error}</small>}
-            <BoxSize
-              sizes={sizes}
-              label={t("Vorschauformat", "Preview size")}
-              sheet={sheet}
-              resize={(w, h) => {
-                setCustom(false);
-                resize(w, h);
-              }}
-              custom={() => setCustom(true)}
-            />
-            {custom && (
-              <div className="labelPair">
-                <Numeric
-                  label={t("Breite", "Width")}
-                  sheet
-                  value={sheet.width}
-                  change={(w) => resize(w, sheet.height)}
-                />
-                <Numeric
-                  label={t("Höhe", "Height")}
-                  sheet
-                  value={sheet.height}
-                  change={(h) => resize(sheet.width, h)}
-                />
-              </div>
-            )}
-            {ids && ids.length > 1 && (
-              <Pager
-                page={row}
-                count={ids.length}
-                label={t("Stufe", "Specimen")}
-                go={setRow}
-              />
-            )}
-            <Button
-              appearance="subtle"
-              size="small"
-              icon={<TableSimple20Regular />}
-              disabled={!entry}
-              onClick={() => showComparison(true)}
+      <div
+        className="labelBody editorBody"
+        data-properties={properties || undefined}
+      >
+        <div className="compactOptions">
+          <div className="studioSwitch">
+            <button
+              type="button"
+              className="plain"
+              aria-pressed={!properties}
+              onClick={() => showProperties(false)}
             >
-              {t("Größen vergleichen", "Compare sizes")}
-            </Button>
-            {label && <TinyText labels={[label]} />}
+              {t("Felder", "Fields")}
+            </button>
+            <button
+              type="button"
+              className="plain"
+              aria-pressed={properties}
+              onClick={() => showProperties(true)}
+            >
+              {t("Eigenschaften", "Properties")}
+            </button>
           </div>
-          {design.preset === "Sammlungsdose" && <BoxControls {...edit} />}
-          <DesignControls {...edit} />
-        </aside>
-        <div className="labelWork">
+        </div>
+        <FieldList {...edit} entry={entry} />
+        <div className="labelWork editorWork">
           <EditorToolbar
-            {...edit}
             sheet={sheet}
-            box={box}
-            report={report}
+            sizes={sizes}
+            resize={resize}
+            custom={() => setCustom(true)}
             guides={guides}
             setGuides={setGuides}
+            compare={entry ? () => showComparison(true) : undefined}
+            preview={preview}
+            setPreview={setPreview}
           />
           {!valid ? (
             <div className="empty" role="alert">
@@ -367,33 +389,55 @@ export default function LabelEditor({
                 )}
             </div>
           ) : label && entry ? (
-            <Canvas
-              template={current}
-              boxes={boxes}
-              rows={[entry]}
-              labels={[label]}
-              measure={metrics.measure}
-              selection={focused}
-              select={select}
-              guides={guides}
-              move={(i, b) => update(i, { box: b })}
-            />
+            preview ? (
+              <div className="labelStage">
+                <LabelProof
+                  size={sheet}
+                  design={design}
+                  drawing={label}
+                  label={t("Druckansicht", "Print view")}
+                />
+              </div>
+            ) : (
+              <Canvas
+                template={current}
+                boxes={boxes}
+                rows={[entry]}
+                labels={[label]}
+                measure={metrics.measure}
+                selection={focused}
+                select={select}
+                guides={guides}
+                move={(i, b) => update(i, { box: b })}
+              />
+            )
           ) : (
             <Spinner
               label={t("Vorschau wird geladen …", "Loading preview …")}
             />
           )}
-          {/* Beim ersten Ziehen darf sich das Etikett nicht unter dem Zeiger verschieben. */}
-          {!box && <div className="labelPositionSpace" />}
-          {box && (
-            <Position
-              key={focused}
-              sheet={sheet}
-              box={box}
-              move={(next) => update(focused, { box: next })}
-            />
-          )}
+          <div className="canvasInfo">
+            <span>
+              {!ids?.length
+                ? t("Beispielstufe", "Sample specimen")
+                : entry && (
+                    <strong>
+                      {entry.mineral} {entry.code}
+                    </strong>
+                  )}
+            </span>
+            {ids && ids.length > 1 && (
+              <Pager
+                page={row}
+                count={ids.length}
+                label={t("Stufe", "Specimen")}
+                go={setRow}
+              />
+            )}
+            {label && <TinyText labels={[label]} />}
+          </div>
         </div>
+        <Inspector {...edit} sheet={sheet} box={box} report={report} />
       </div>
     </>
   );

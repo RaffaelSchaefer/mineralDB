@@ -9,15 +9,10 @@ import {
   MenuPopover,
   MenuList,
   MenuItem,
-  Popover,
-  PopoverSurface,
-  PopoverTrigger,
 } from "@fluentui/react-components";
 import {
   Add20Regular,
-  Edit20Regular,
   ArrowReset20Regular,
-  Delete20Regular,
   TextAlignLeft20Regular,
   TextAlignRight20Regular,
   TextAlignCenter20Regular,
@@ -25,25 +20,26 @@ import {
 } from "@fluentui/react-icons";
 import {
   boundBox,
-  fields,
   placeholders,
-  maxDesignItems,
   fonts,
   isText,
   physical,
   scale,
-  textItem,
   type Box,
   type Design,
   type Item,
-  type Template,
 } from "./design";
 import { paperFormats, type Sheet } from "./sheet";
-import { formats, sameSize, type Size } from "./order";
+import { formats, sameSize, type PaperSettings, type Size } from "./order";
 import { readLogo } from "./logo";
 
 export const mm = (n: number) =>
-  n.toLocaleString(locale(), { maximumFractionDigits: 3, useGrouping: false });
+  Number.isFinite(n)
+    ? n.toLocaleString(locale(), {
+        maximumFractionDigits: 3,
+        useGrouping: false,
+      })
+    : "–";
 
 export function Numeric({
   label,
@@ -116,8 +112,8 @@ export function PaperControls({
   sizes: Size[];
   canMeasure: boolean;
   manual: boolean;
-  template: Template;
-  change: (patch: Partial<Template>) => void;
+  template: PaperSettings;
+  change: (patch: Partial<PaperSettings>) => void;
 }) {
   const { sheet: s, marks } = template;
   const patch = (values: Partial<Sheet>) =>
@@ -373,104 +369,31 @@ export function BoxControls({ design, update }: EditProps) {
   );
 }
 
-export function DesignControls({
-  design,
-  patch,
-  selection,
-  select,
-  update,
-}: EditProps) {
-  const { items } = design;
+export function DesignControls({ design, patch }: EditProps) {
   return (
-    <>
-      <div className="labelGroup labelFrame">
-        <label>
-          {t("Rahmen", "Border")}
-          <Select
-            value={design.frame}
-            onChange={(e) =>
-              patch({ frame: e.target.value as Design["frame"] })
-            }
-          >
-            <option value="none">{t("Ohne", "None")}</option>
-            <option value="single">{t("Einfach", "Single")}</option>
-            <option value="double">{t("Doppelt", "Double")}</option>
-          </Select>
-        </label>
-        <Color
-          label={t("Linie", "Line")}
-          value={design.ink}
-          change={(ink) => patch({ ink })}
-        />
-        <Color
-          label={t("Papier", "Paper")}
-          value={design.paper}
-          change={(paper) => patch({ paper })}
-        />
-      </div>
-      <div className="labelGroup labelFields">
-        <div className="tools">
-          <h2>{t("Felder", "Fields")}</h2>
-          <Button
-            size="small"
-            appearance="subtle"
-            icon={<Add20Regular />}
-            disabled={items.length >= maxDesignItems}
-            onClick={() => {
-              patch({ items: [...items, textItem()] });
-              select(items.length);
-            }}
-          >
-            {t("Freitext", "Custom text")}
-          </Button>
-        </div>
-        {items.map(({ visible, field, text }, i) => {
-          const title =
-            field === "text"
-              ? text || fields[field]()
-              : field === "companions"
-                ? t("Paragenese separat", "Separate associated minerals")
-                : fields[field]();
-          function toggle(on: boolean) {
-            update(i, { visible: on });
-            if (on) select(i);
-            else if (selection === i) select(-1);
-          }
-          return (
-            <div
-              key={i}
-              className={"labelField" + (selection === i ? " selected" : "")}
-            >
-              <Checkbox
-                checked={visible}
-                aria-label={t(`${title} anzeigen`, `Show ${title}`)}
-                onChange={() => toggle(!visible)}
-              />
-              <button
-                type="button"
-                className="plain"
-                aria-pressed={i === selection}
-                onClick={() => (visible ? select(i) : toggle(true))}
-              >
-                {title}
-              </button>
-              {field === "text" && (
-                <Button
-                  appearance="subtle"
-                  size="small"
-                  icon={<Delete20Regular />}
-                  aria-label={t(`${title} entfernen`, `Remove ${title}`)}
-                  onClick={() => {
-                    patch({ items: items.filter((_, k) => k !== i) });
-                    select(-1);
-                  }}
-                />
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </>
+    <div className="labelGroup labelFrame">
+      <label>
+        {t("Rahmen", "Border")}
+        <Select
+          value={design.frame}
+          onChange={(e) => patch({ frame: e.target.value as Design["frame"] })}
+        >
+          <option value="none">{t("Ohne", "None")}</option>
+          <option value="single">{t("Einfach", "Single")}</option>
+          <option value="double">{t("Doppelt", "Double")}</option>
+        </Select>
+      </label>
+      <Color
+        label={t("Linie", "Line")}
+        value={design.ink}
+        change={(ink) => patch({ ink })}
+      />
+      <Color
+        label={t("Papier", "Paper")}
+        value={design.paper}
+        change={(paper) => patch({ paper })}
+      />
+    </div>
   );
 }
 
@@ -547,9 +470,7 @@ export function FieldTools({
   update,
   sheet,
   report,
-  compact,
 }: EditProps & {
-  compact: boolean;
   sheet: Sheet;
   report: (message: string) => void;
 }) {
@@ -560,12 +481,7 @@ export function FieldTools({
   ] as const;
 
   const item = design.items[selection];
-  if (!item?.visible)
-    return (
-      <span className="labelHint">
-        {t("Feld zum Bearbeiten auswählen", "Select a field to edit")}
-      </span>
-    );
+  if (!item?.visible) return null;
   const edit = (values: Partial<Item>) => update(selection, values);
   const { field } = item;
   const separate = design.items.some(
@@ -629,74 +545,81 @@ export function FieldTools({
   );
   return (
     <>
-      <strong>{fields[field]()}</strong>
-      {settings && compact ? (
-        <Popover positioning="below-start">
-          <PopoverTrigger disableButtonEnhancement>
-            <Button
-              size="small"
-              appearance="subtle"
-              title={t(
-                `${fields[field]()} bearbeiten`,
-                `Edit ${fields[field]()}`,
+      {settings && (
+        <div className="fieldContent">
+          {field !== "mineral" && (
+            <h2>
+              {field === "provenance"
+                ? t("Vorbesitz für alle", "Owner on all labels")
+                : t("Inhalt", "Content")}
+            </h2>
+          )}
+          {settings}
+          {field === "provenance" && (
+            <small>
+              {t(
+                "Leer lassen, um die Angabe jeder Stufe zu verwenden.",
+                "Leave blank to use each specimen’s entry.",
               )}
-              aria-label={t("Feldinhalt bearbeiten", "Edit field content")}
-              icon={<Edit20Regular />}
-            />
-          </PopoverTrigger>
-          <PopoverSurface>
-            <h2>{fields[field]()}</h2>
-            {settings}
-          </PopoverSurface>
-        </Popover>
-      ) : (
-        settings
+            </small>
+          )}
+        </div>
       )}
       {isText(field) && (
-        <div className="labelFont">
-          <Select
-            aria-label={t("Schriftart", "Font")}
-            title={fonts[item.font]}
-            value={item.font}
-            onChange={(e) => edit({ font: e.target.value as Item["font"] })}
-          >
-            {Object.entries(fonts).map(([id, font]) => (
-              <option key={id} value={id}>
-                {font}
-              </option>
-            ))}
-          </Select>
-          <Numeric
-            label={t("Schriftgröße", "Font size")}
-            unit="pt"
-            value={item.size * scale(sheet, design)}
-            change={(size) => {
-              if (size > 0 && size <= 1000)
-                edit({ size: size / scale(sheet, design) });
-            }}
-          />
-          <Button
-            size="small"
-            icon={<TextBold20Regular />}
-            appearance={item.bold ? "primary" : "subtle"}
-            title={t("Fett", "Bold")}
-            aria-label={t("Fett", "Bold")}
-            aria-pressed={item.bold}
-            onClick={() => edit({ bold: !item.bold })}
-          />
-          {aligns.map(([align, name, Icon]) => (
-            <Button
-              key={align}
-              icon={<Icon />}
-              title={name}
-              aria-label={name}
-              aria-pressed={item.align === align}
-              size="small"
-              appearance={item.align === align ? "primary" : "subtle"}
-              onClick={() => edit({ align })}
+        <>
+          <h2>{t("Schrift", "Typography")}</h2>
+          <div className="labelFont">
+            <Select
+              aria-label={t("Schriftart", "Font")}
+              title={fonts[item.font]}
+              value={item.font}
+              onChange={(e) => edit({ font: e.target.value as Item["font"] })}
+            >
+              {Object.entries(fonts).map(([id, font]) => (
+                <option key={id} value={id}>
+                  {font}
+                </option>
+              ))}
+            </Select>
+            <Numeric
+              label={t("Schriftgröße", "Font size")}
+              unit="pt"
+              value={item.size * scale(sheet, design)}
+              change={(size) => {
+                if (size > 0 && size <= 1000)
+                  edit({ size: size / scale(sheet, design) });
+              }}
             />
-          ))}
-        </div>
+            <div className="fontStyle">
+              <Button
+                size="small"
+                icon={<TextBold20Regular />}
+                appearance="subtle"
+                title={t("Fett", "Bold")}
+                aria-label={t("Fett", "Bold")}
+                aria-pressed={item.bold}
+                onClick={() => edit({ bold: !item.bold })}
+              />
+              {aligns.map(([align, name, Icon]) => (
+                <Button
+                  key={align}
+                  icon={<Icon />}
+                  title={name}
+                  aria-label={name}
+                  aria-pressed={item.align === align}
+                  size="small"
+                  appearance="subtle"
+                  onClick={() => edit({ align })}
+                />
+              ))}
+            </div>
+            <Color
+              label={t("Farbe", "Color")}
+              value={item.color}
+              change={(color) => edit({ color })}
+            />
+          </div>
+        </>
       )}
       {field === "logo" && (
         <>
@@ -738,7 +661,7 @@ export function FieldTools({
           {t("Enthält die Stufennummer.", "Contains the specimen number.")}
         </span>
       )}
-      {field !== "qr" && !(field === "logo" && design.logo) && (
+      {(field === "rule" || (field === "logo" && !design.logo)) && (
         <Color
           label={t("Farbe", "Color")}
           value={item.color}
@@ -761,6 +684,7 @@ export function Position({
   const b = physical(box, sheet);
   return (
     <div className="labelPosition">
+      <h2>{t("Position und Größe", "Position and size")}</h2>
       {(["x", "y", "w", "h"] as const).map((key, i) => (
         <Numeric
           key={key}
@@ -795,6 +719,7 @@ export function Position({
           "Position und Größe zurücksetzen",
           "Reset position and size",
         )}
+        className="resetPosition"
         icon={<ArrowReset20Regular />}
         onClick={() => move()}
       />

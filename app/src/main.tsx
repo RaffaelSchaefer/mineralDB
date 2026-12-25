@@ -621,7 +621,8 @@ function App() {
             order={order}
             keep={keepOrder}
             print={!!history.current.print}
-            initialId={focus}
+            initialId={anchor ?? focus}
+            openSpecimen={open}
             collection={() => navigate("Sammlung")}
             mark={mark}
             guard={guard}

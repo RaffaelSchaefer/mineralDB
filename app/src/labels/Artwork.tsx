@@ -62,6 +62,39 @@ export function Artwork({ marks, logo }: { marks: Mark[]; logo?: string }) {
   });
 }
 
+export function LabelProof({
+  size,
+  design,
+  drawing,
+  label,
+}: {
+  size: Pick<Template["sheet"], "width" | "height">;
+  design: Template["design"];
+  drawing: ReturnType<typeof drawLabel>;
+  label?: string;
+}) {
+  const { width, height } = size;
+  return (
+    <div
+      className="labelPaper"
+      style={{
+        width: `min(100cqw, ${(100 * width) / height}cqh, 900px)`,
+        aspectRatio: width / height,
+        background: design.paper,
+      }}
+    >
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        role={label ? "img" : undefined}
+        aria-label={label}
+        aria-hidden={!label}
+      >
+        <Artwork marks={drawing.marks} logo={design.logo} />
+      </svg>
+    </div>
+  );
+}
+
 type PreviewProps = {
   template: Template;
   boxes: Box[];
@@ -77,6 +110,39 @@ type Drag = {
   resizing: false | Corner;
   box: Box;
 };
+
+function Ruler({
+  length,
+  vertical = false,
+}: {
+  length: number;
+  vertical?: boolean;
+}) {
+  // Fünf Teilstriche je Hauptabstand. Auch für große Sonderformate
+  // bleibt die Zahl der Markierungen unabhängig von der Millimeterzahl.
+  const step =
+    [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000].find((n) => length / n <= 9) ??
+    1000;
+  const count = Math.floor((length * 5) / step);
+  return (
+    <div
+      aria-hidden="true"
+      className={vertical ? "mmRuler vertical" : "mmRuler"}
+    >
+      {Array.from({ length: count + 1 }, (_, i) => (
+        <span
+          key={i}
+          style={{
+            [vertical ? "top" : "left"]: (20 * i * step) / length + "%",
+          }}
+          data-mark={i % 5 === 0 || undefined}
+        >
+          {i % 5 === 0 && <span>{(i * step) / 5}</span>}
+        </span>
+      ))}
+    </div>
+  );
+}
 
 export function Canvas({
   template,
@@ -137,6 +203,8 @@ export function Canvas({
           background: design.paper,
         }}
       >
+        <Ruler length={width} />
+        <Ruler length={height} vertical />
         <svg
           viewBox={`0 0 ${width} ${height}`}
           aria-label={t("Etikett", "Label")}
@@ -147,7 +215,7 @@ export function Canvas({
             width={width}
             height={height}
             grid={guides.grid}
-            axes={guides.axes}
+            axes={guides.axes && selection >= 0}
           />
           <Artwork marks={marks} logo={design.logo} />
           {preview && (
@@ -254,6 +322,66 @@ export function Canvas({
   );
 }
 
+// In der Einzelansicht zeigt die kleine Übersicht den Platz auf dem
+// tatsächlichen Bogen, einschließlich aller Kopien und gedrehten Etiketten.
+export function SheetLocator({
+  layout,
+  sheet,
+  index,
+  active,
+  show,
+}: {
+  layout: SheetLayout;
+  sheet: Template["sheet"];
+  index: number;
+  active: number;
+  show: () => void;
+}) {
+  const { width, height } = layout;
+  const label = t(
+    `Blatt ${number(index + 1)} anzeigen`,
+    `Show sheet ${number(index + 1)}`,
+  );
+  return (
+    <button
+      type="button"
+      className="plain liveDesign sheetLocator"
+      onClick={show}
+      aria-label={label}
+      title={label}
+    >
+      <div
+        className="labelPaper"
+        style={{
+          width: `min(100cqw,${(100 * width) / height}cqh)`,
+          aspectRatio: width / height,
+        }}
+      >
+        <svg viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
+          {layout.page(index).map((slot, i) => {
+            const w = slot.width ?? sheet.width;
+            const h = slot.height ?? sheet.height;
+            return (
+              <rect
+                key={i}
+                x={slot.x}
+                y={slot.y}
+                width={slot.rotated ? h : w}
+                height={slot.rotated ? w : h}
+                data-current={slot.index === active || undefined}
+              />
+            );
+          })}
+        </svg>
+      </div>
+      <span>
+        {t("Blatt", "Sheet")} {number(index + 1)} {t("von", "of")}{" "}
+        {number(layout.pages)}
+      </span>
+    </button>
+  );
+}
+
 export function PrintPreview({
   template,
   labels,
@@ -263,12 +391,14 @@ export function PrintPreview({
   first,
   active,
   focus,
+  inspect,
 }: Pick<PreviewProps, "template" | "labels"> & {
   layout: SheetLayout;
   index: number;
   first: number;
   active: number;
   focus: (index: number) => void;
+  inspect: (index: number) => void;
   start: (slot: number) => void;
 }) {
   const { sheet, design } = template;
@@ -347,10 +477,15 @@ export function PrintPreview({
                       "labelTarget" + (slot.index === active ? " selected" : "")
                     }
                     onClick={() => focus(slot.index)}
+                    onDoubleClick={() => inspect(slot.index)}
                   >
                     <title>
                       {t("Stufe", "Specimen")} {number(slot.index + 1)} ·{" "}
                       {mm(w)} × {mm(h)} mm
+                      {t(
+                        " · Doppelklick für Einzelansicht",
+                        " · Double-click for single label",
+                      )}
                     </title>
                   </rect>
                 )}
