@@ -168,11 +168,19 @@ nav .feedbackLinks span svg {
   top: 12px;
   color: var(--colorNeutralForeground3);
 }
+nav .fui-CounterBadge {
+  margin-left: auto;
+}
 .app.collapsed {
   --side: 60px;
 }
 .collapsed nav span {
   display: none;
+}
+.collapsed nav .fui-CounterBadge {
+  position: absolute;
+  top: 4px;
+  left: 28px;
 }
 main,
 main > section {
@@ -781,6 +789,15 @@ button.areaRow strong {
   .app:not(.collapsed) {
     --side: 210px;
   }
+  nav button.nav:has(.fui-CounterBadge) {
+    gap: 6px;
+    padding-right: 8px;
+    min-height: 40px;
+    height: auto;
+  }
+  nav button.nav:has(.fui-CounterBadge) > svg {
+    margin-right: 10px;
+  }
   .size2 nav .feedbackLinks span svg {
     display: none;
   }
@@ -803,6 +820,14 @@ button.areaRow strong {
   }
   .collapsed nav button.nav span {
     display: inline;
+  }
+  nav .fui-CounterBadge {
+    position: absolute;
+    top: 4px;
+    left: 28px;
+  }
+  .collapsed nav .fui-CounterBadge {
+    position: static;
   }
   .columns.details {
     gap: 16px;
@@ -914,6 +939,7 @@ button.areaRow strong {
 }
 .trash th {
   position: sticky;
+  z-index: 1;
   top: 0;
   background: var(--base);
   font-weight: 600;

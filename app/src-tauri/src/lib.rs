@@ -7,6 +7,7 @@ pub mod import;
 pub mod index;
 mod locations;
 pub mod mcp;
+mod proposals;
 pub mod suggestions;
 pub mod trash;
 
@@ -145,8 +146,18 @@ pub enum Request {
     },
     /// Freigaben für den KI-Assistenten, siehe `mcp`.
     AllowMcp {
-        enabled: bool,
+        access: mcp::Access,
         acquisition: bool,
+    },
+    /// Offene Vorschläge des Assistenten, nur ihre Namen.
+    ProposalNames,
+    Proposals,
+    AcceptProposals {
+        names: Vec<String>,
+        confirmed: bool,
+    },
+    DiscardProposals {
+        names: Vec<String>,
     },
     ChoosePhotos,
     ChooseFolder,
@@ -291,7 +302,7 @@ impl Store {
                 meta["folder"] = json!(fs::read_to_string(&setting).ok());
                 meta["unassigned"] = json!(self.unassigned.len());
                 meta["mcp"] = json!({
-                    "enabled": self.folder.join(mcp::ENABLED).is_file(),
+                    "access": mcp::Access::of(&self.folder),
                     "acquisition": self.folder.join(mcp::ACQUISITION).is_file(),
                     "command": mcp::command(),
                 });
@@ -400,11 +411,22 @@ impl Store {
                 Value::Null
             }
             AllowMcp {
-                enabled,
+                access,
                 acquisition,
             } => {
-                mark(&self.folder.join(mcp::ENABLED), enabled)?;
+                use mcp::Access;
+                mark(&self.folder.join(mcp::ENABLED), access != Access::Off)?;
+                mark(&self.folder.join(mcp::SUGGEST), access == Access::Suggest)?;
                 mark(&self.folder.join(mcp::ACQUISITION), acquisition)?;
+                Value::Null
+            }
+            ProposalNames => json!(proposals::waiting(&self.folder)?),
+            Proposals => json!(proposals::list(db, &self.folder)?),
+            AcceptProposals { names, confirmed } => {
+                proposals::accept(db, &self.folder, &names, confirmed)?
+            }
+            DiscardProposals { names } => {
+                proposals::discard(&self.folder, &names)?;
                 Value::Null
             }
             ChoosePhotos => {

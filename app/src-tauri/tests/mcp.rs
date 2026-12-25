@@ -5,8 +5,10 @@ use anyhow::{bail, Context, Result};
 use crystal_journey::{catalog::*, trash, Request, Store};
 use serde_json::{json, Value};
 use std::{
+    collections::HashSet,
     fs,
     io::{BufRead, BufReader, Lines, Write},
+    os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
     process::{Child, ChildStdin, ChildStdout, Command, Stdio},
     thread,
@@ -104,11 +106,32 @@ fn folder(home: &Path) -> PathBuf {
     data.join("de.mineraldb.sammlung")
 }
 
-/// Schaltet wie die Einstellungen.
-fn allow(store: &mut Store, enabled: bool, acquisition: bool) -> Result<()> {
-    let request = json!({"action": "allowMcp", "enabled": enabled, "acquisition": acquisition});
-    store.execute(serde_json::from_value(request)?)?;
+/// Schickt dieselben Anfragen wie die Oberfläche.
+fn ask(store: &mut Store, request: Value) -> Result<Value> {
+    store.execute(serde_json::from_value(request)?)
+}
+
+fn allow(store: &mut Store, access: &str, acquisition: bool) -> Result<()> {
+    ask(
+        store,
+        json!({"action": "allowMcp", "access": access, "acquisition": acquisition}),
+    )?;
     Ok(())
+}
+
+/// Offene Vorschläge und ihre Namen.
+fn proposals(store: &mut Store) -> Result<(Value, Value)> {
+    Ok((
+        ask(store, json!({"action": "proposals"}))?,
+        ask(store, json!({"action": "proposalNames"}))?,
+    ))
+}
+
+fn accept(store: &mut Store, names: &Value, confirmed: bool) -> Result<Value> {
+    ask(
+        store,
+        json!({"action": "acceptProposals", "names": names, "confirmed": confirmed}),
+    )
 }
 
 /// Drei Stufen, die zweite mit einem Foto.
@@ -164,7 +187,7 @@ fn collection() -> Result<(TempDir, Store)> {
            WHERE name LIKE 'Clara%';
            UPDATE specimen SET original='{"Wert DM":"geheim"}';"#,
     )?;
-    allow(&mut store, true, false)?;
+    allow(&mut store, "read", false)?;
     Ok((home, store))
 }
 
@@ -174,14 +197,21 @@ fn the_switch_applies_immediately_and_never_creates_a_collection() -> Result<()>
     let mut client = Client::start(home.path())?;
     let tools = client.request("tools/list", json!({}))?;
     let tools = tools["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 5);
+    assert_eq!(tools.len(), 6);
     for tool in tools {
-        assert_eq!(tool["annotations"]["readOnlyHint"], true, "{tool}");
         let name = tool["name"].as_str().unwrap();
+        let hints = &tool["annotations"];
+        assert_eq!(hints["readOnlyHint"], name != "suggest_changes", "{tool}");
+        assert_ne!(hints["destructiveHint"], true, "{tool}");
+        // Nicht jedes Programm löst Verweise auf oder versteht Typlisten mit „null“.
+        for unsupported in ["$ref", "\"null\"", "nullable"] {
+            assert!(!tool.to_string().contains(unsupported), "{tool}");
+        }
         let arguments = match name {
             "list_values" => json!({"field": "mineral"}),
             "get_specimen" => json!({"id": 1}),
             "get_photo" => json!({"photo_id": 1}),
+            "suggest_changes" => json!({"changes": [{"mineral": "Gold"}]}),
             _ => json!({}),
         };
         let error = client.content(name, arguments).unwrap_err();
@@ -201,17 +231,301 @@ fn the_switch_applies_immediately_and_never_creates_a_collection() -> Result<()>
     fs::remove_file(folder.join("KI-Zugriff.erlaubt"))?;
 
     let mut store = Store::new(folder)?;
-    assert_eq!(store.execute(Request::Meta)?["mcp"]["enabled"], false);
-    allow(&mut store, true, false)?;
-    let meta = store.execute(Request::Meta)?;
-    assert_eq!(meta["mcp"]["enabled"], true);
-    assert_eq!(meta["mcp"]["acquisition"], false);
+    assert_eq!(store.execute(Request::Meta)?["mcp"]["access"], "off");
+    for access in ["suggest", "read"] {
+        allow(&mut store, access, false)?;
+        let meta = store.execute(Request::Meta)?;
+        assert_eq!(meta["mcp"]["access"], access);
+        assert_eq!(meta["mcp"]["acquisition"], false);
+    }
     assert_eq!(
         client.call("collection_overview", json!({}))?["specimens"],
         0
     );
-    allow(&mut store, false, true)?;
+    allow(&mut store, "off", true)?;
     assert!(client.call("collection_overview", json!({})).is_err());
+    Ok(())
+}
+
+#[test]
+fn suggestions_change_nothing_until_the_user_accepts_them() -> Result<()> {
+    let (home, mut store) = collection()?;
+    let path = folder(home.path()).join("Mineralien.sqlite");
+    let mut client = Client::start(home.path())?;
+    let changes = json!({"changes": [
+        {"id": 1, "form": " Würfel, 4 cm\ngelb ", "companions": ""},
+        {"id": 2, "mineral": "Fluorit", "form": null},
+        {"mineral": "Azurit", "code": "N1", "locality": "Tsumeb, Namibia", "acquisition": "Kauf",
+            "source": "Börse München", "year": "2024", "price": "20 €", "value": 25.5},
+    ]});
+    let before = fs::read(&path)?;
+    let error = client.call("suggest_changes", changes.clone()).unwrap_err();
+    assert!(error.to_string().contains("reading only"), "{error}");
+    assert_eq!(proposals(&mut store)?, (json!([]), json!([])));
+
+    allow(&mut store, "suggest", false)?;
+    let answer = client.call("suggest_changes", changes)?;
+    for (key, value) in [("suggested", 2), ("unchanged", 1), ("waiting", 2)] {
+        assert_eq!(answer[key], value, "{key}");
+    }
+    assert_eq!(fs::read(&path)?, before);
+    let (list, names) = proposals(&mut store)?;
+    assert_eq!(names.as_array().unwrap().len(), 2);
+    assert_eq!(list[0]["id"], 1);
+    assert_eq!(list[0]["before"]["companions"], "Quarz");
+    assert_eq!(list[0]["after"]["companions"], "");
+    assert_eq!(list[0]["after"]["form"], "Würfel, 4 cm\ngelb");
+    assert_eq!(list[1]["id"], Value::Null);
+    assert_eq!(list[1]["name"], names[1]);
+
+    // Was der Nutzer inzwischen an anderen Feldern geändert hat, bleibt erhalten.
+    let mut fields = list[0]["before"].clone();
+    fields["place"] = json!("Grube Clara, Oberwolfach, Deutschland");
+    ask(
+        &mut store,
+        json!({"action": "save", "id": 1, "fields": fields, "confirmed": false, "paths": []}),
+    )?;
+    assert_eq!(
+        accept(&mut store, &names, false)?,
+        json!({"accepted": 2, "left": 0})
+    );
+    fields["companions"] = json!("");
+    fields["form"] = json!("Würfel, 4 cm\ngelb");
+    let saved = store.execute(Request::Detail { id: 1 })?;
+    assert_eq!(saved["fields"], fields);
+    let new = store.execute(Request::Detail { id: 4 })?;
+    assert_eq!(new["country"], "Namibia");
+    assert_eq!(
+        new["fields"],
+        json!({"code": "N1", "mineral": "Azurit", "place": "Tsumeb, Namibia", "form": "",
+            "companions": "", "kind": "Kauf", "source": "Börse München", "year": "2024",
+            "price": "20 €", "cents": 2550, "currency": "EUR"})
+    );
+    // Ein Doppelklick legt die Stufe nicht zweimal an.
+    assert_eq!(
+        accept(&mut store, &names, true)?,
+        json!({"accepted": 0, "left": 0})
+    );
+    assert_eq!(store.execute(Request::Meta)?["count"], 4);
+    Ok(())
+}
+
+#[test]
+fn doubtful_suggestions_need_their_own_confirmation() -> Result<()> {
+    let (home, mut store) = collection()?;
+    let folder = folder(home.path());
+    allow(&mut store, "suggest", false)?;
+    Client::start(home.path())?.call(
+        "suggest_changes",
+        json!({"changes": [
+            {"mineral": "Gold", "code": "a2"},
+            {"id": 1, "form": "Würfel"},
+            {"id": 2, "form": "Oktaeder"},
+            {"id": 3, "form": "Kristall"},
+        ]}),
+    )?;
+    // Die Nummer ist vergeben, eine Stufe trägt inzwischen dieses Feld, eine ein anderes Mineral.
+    let db = open(&folder.join("Mineralien.sqlite"))?;
+    db.execute_batch(
+        "UPDATE specimen SET form='Zwilling' WHERE id=1;
+         UPDATE specimen SET mineral='Baryt' WHERE id=2;",
+    )?;
+    store.execute(Request::MoveToTrash { id: 3 })?;
+    // Fremde Dateien, die erst beim Speichern scheitern würden.
+    let before = store.execute(Request::Detail { id: 1 })?["fields"].clone();
+    for (name, field, value) in [("9-9-98", "currency", "DM"), ("9-9-99", "mineral", " ")] {
+        let mut after = before.clone();
+        after[field] = json!(value);
+        fs::write(
+            folder.join(format!("KI-Eingang/{name}.json")),
+            json!({"id": 1, "before": before, "after": after}).to_string(),
+        )?;
+    }
+    fs::write(folder.join("KI-Eingang/Notiz.json"), "{}")?;
+    fs::write(folder.join("Notiz.json"), "{}")?;
+
+    let (list, names) = proposals(&mut store)?;
+    assert_eq!(names.as_array().unwrap().len(), 6);
+    let warnings: Vec<_> = list
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| {
+            (
+                entry["duplicate"].as_str(),
+                entry["stale"].as_bool(),
+                entry["error"].as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        warnings,
+        [
+            (
+                Some("Baryt, Clara, Oberwolfach, Deutschland"),
+                Some(false),
+                None
+            ),
+            (None, Some(true), None),
+            (None, Some(true), None),
+            (
+                None,
+                None,
+                Some("Diese Stufe ist nicht mehr in deiner Sammlung.")
+            ),
+            (None, None, Some("Dieser Vorschlag ist nicht lesbar.")),
+            (None, None, Some("Dieser Vorschlag ist nicht lesbar.")),
+        ]
+    );
+    // Der Vergleich zeigt, was das Übernehmen heute überschreibt.
+    assert_eq!(list[1]["before"]["form"], "Zwilling");
+    assert_eq!(
+        accept(&mut store, &names, false)?,
+        json!({"accepted": 0, "left": 6})
+    );
+    // Es zählen nur die genannten Vorschläge, nicht alle offenen.
+    assert_eq!(
+        accept(&mut store, &json!([names[0]]), true)?,
+        json!({"accepted": 1, "left": 0})
+    );
+    assert_eq!(
+        accept(&mut store, &names, true)?,
+        json!({"accepted": 2, "left": 3})
+    );
+    assert_eq!(
+        store.execute(Request::Detail { id: 2 })?["fields"]["mineral"],
+        "Baryt"
+    );
+
+    // Verwerfen löscht nur genannte Vorschläge und keine fremden Dateien.
+    for (discarded, left) in [
+        (
+            json!([names[3], names[4], "Notiz", "../Notiz"]),
+            json!([names[5]]),
+        ),
+        (json!([names[5]]), json!([])),
+    ] {
+        ask(
+            &mut store,
+            json!({"action": "discardProposals", "names": discarded}),
+        )?;
+        assert_eq!(proposals(&mut store)?.1, left);
+    }
+    assert!(folder.join("KI-Eingang/Notiz.json").is_file());
+    assert!(folder.join("Notiz.json").is_file());
+    Ok(())
+}
+
+#[test]
+fn one_invalid_change_rejects_the_whole_call() -> Result<()> {
+    let (home, mut store) = collection()?;
+    allow(&mut store, "suggest", false)?;
+    let mut client = Client::start(home.path())?;
+    for (invalid, reason) in [
+        (json!({}), "mineral name"),
+        (json!({"id": 1, "mineral": " "}), "mineral name"),
+        (json!({"id": 99, "form": "Würfel"}), "no specimen"),
+        (json!({"id": 1, "form": "a\u{1f}b"}), "control character"),
+        (json!({"id": 1, "code": "A\nB"}), "line break"),
+        (json!({"id": 1, "form": "x".repeat(2001)}), "2000"),
+        (json!({"mineral": "Gold", "year": "24"}), "four-digit"),
+        (
+            json!({"mineral": "Gold", "acquisition": "Geschenk"}),
+            "acquisition type",
+        ),
+        (json!({"mineral": "Gold", "value": -1}), "value"),
+        (json!({"mineral": "Gold", "value": 1e300}), "value"),
+        (
+            json!({"mineral": "Gold", "place": "Clara"}),
+            "unknown field",
+        ),
+        // Der Erwerb einer vorhandenen Stufe ist nicht freigegeben.
+        (json!({"id": 1, "price": "30 €"}), "does not share"),
+        (json!({"id": 1, "value": 12.5}), "does not share"),
+    ] {
+        let changes = json!({"changes": [{"id": 1, "form": "Würfel"}, invalid]});
+        let error = client.call("suggest_changes", changes).unwrap_err();
+        let error = error.to_string();
+        assert!(error.contains(reason), "{reason}: {error}");
+        for secret in ["20.-", "Müller", "12.5"] {
+            assert!(!error.contains(secret), "{error}");
+        }
+    }
+    for amount in [0, 51] {
+        let changes = vec![json!({"mineral": "Gold"}); amount];
+        assert!(client
+            .call("suggest_changes", json!({"changes": changes}))
+            .is_err());
+    }
+    assert_eq!(proposals(&mut store)?.1, json!([]));
+    Ok(())
+}
+
+#[test]
+fn accepting_changes_only_the_suggested_fields() -> Result<()> {
+    let (home, mut store) = collection()?;
+    // Alte Sammlungen stehen in DM. Ein neuer Wert bleibt in der Währung der Stufe, wie im Editor.
+    open(&folder(home.path()).join("Mineralien.sqlite"))?
+        .execute("UPDATE specimen SET currency='DM'", [])?;
+    allow(&mut store, "suggest", true)?;
+    let mut details = vec![
+        store.execute(Request::Detail { id: 1 })?,
+        store.execute(Request::Detail { id: 2 })?,
+    ];
+    Client::start(home.path())?.call(
+        "suggest_changes",
+        json!({"changes": [
+            {"id": 1, "price": "30 €", "value": 0.29},
+            {"id": 2, "form": "Oktaeder"},
+        ]}),
+    )?;
+    let names = proposals(&mut store)?.1;
+    assert_eq!(
+        accept(&mut store, &names, false)?,
+        json!({"accepted": 2, "left": 0})
+    );
+    details[0]["fields"]["price"] = json!("30 €");
+    details[0]["fields"]["cents"] = json!(29);
+    details[1]["fields"]["form"] = json!("Oktaeder");
+    // Der Vergleich umfasst auch Währung, Foto und Originalzeile.
+    assert_eq!(details[1]["photos"].as_array().unwrap().len(), 1);
+    assert_eq!(details[1]["original"]["Wert DM"], "geheim");
+    for (id, detail) in (1..).zip(details) {
+        assert_eq!(store.execute(Request::Detail { id })?, detail);
+    }
+    Ok(())
+}
+
+#[test]
+fn the_inbox_is_limited_and_never_reveals_its_folder() -> Result<()> {
+    let (home, mut store) = collection()?;
+    allow(&mut store, "suggest", false)?;
+    let mut client = Client::start(home.path())?;
+    let changes = json!({"changes": vec![json!({"mineral": "Gold"}); 50]});
+    let inbox = folder(home.path()).join("KI-Eingang");
+    fs::create_dir(&inbox)?;
+    let mode = |mode| fs::set_permissions(&inbox, fs::Permissions::from_mode(mode));
+    mode(0o500)?;
+    let error = client.call("suggest_changes", changes.clone()).unwrap_err();
+    assert!(error.to_string().contains("could not be stored"), "{error}");
+    assert!(!error.to_string().contains("KI-Eingang"), "{error}");
+    mode(0o700)?;
+    for call in 1..=10 {
+        let answer = client.call("suggest_changes", changes.clone())?;
+        assert_eq!(answer["waiting"], call * 50);
+    }
+    let error = client.call("suggest_changes", changes).unwrap_err();
+    assert!(error.to_string().contains("still waiting"), "{error}");
+    assert_eq!(fs::read_dir(&inbox)?.count(), 500);
+    // Aufrufe in derselben Millisekunde unterscheidet nur die letzte Zahl im Namen.
+    let names = proposals(&mut store)?.1;
+    let numbers: HashSet<_> = names
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|name| name.as_str().unwrap().rsplit('-').next())
+        .collect();
+    assert_eq!(numbers.len(), 500);
     Ok(())
 }
 
@@ -315,7 +629,7 @@ fn acquisition_and_value_need_their_own_switch() -> Result<()> {
         .is_empty());
     assert!(client.codes(json!({"sort": "value"})).is_err());
 
-    allow(&mut store, true, true)?;
+    allow(&mut store, "read", true)?;
     assert_eq!(client.codes(json!({"query": "Müller"}))?, ["A10"]);
     assert_eq!(
         client.codes(json!({"sort": "value", "descending": true}))?,

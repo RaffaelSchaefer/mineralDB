@@ -1,6 +1,12 @@
 import { t } from "./i18n";
 import LanguagePicker from "./LanguagePicker";
-import { useEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   Button,
   SearchBox,
@@ -14,7 +20,11 @@ import {
   ArrowExportLtr20Regular,
   ArrowImport20Regular,
   ArrowSync20Regular,
+  Beaker20Regular,
   BookOpen20Regular,
+  Checkmark20Regular,
+  ChevronRight16Regular,
+  Code20Regular,
   Copy20Regular,
   Database20Regular,
   FolderOpen20Regular,
@@ -26,6 +36,7 @@ import {
   SearchRegular,
   Settings20Regular,
   Tag20Regular,
+  Window20Regular,
 } from "@fluentui/react-icons";
 import { type Meta, type Prefs, type Notice, number, request } from "./api";
 import { Confirm, exportXlsx } from "./shared";
@@ -33,6 +44,7 @@ import { highlight } from "./Highlight";
 import { matchTerms } from "./matches";
 import FactFieldPicker from "./FactFieldPicker";
 import {
+  mcpAccess,
   settingsGroups,
   settingsTabs,
   tabLabel,
@@ -50,6 +62,7 @@ const tabIcons = {
   Funktionen: Options20Regular,
   Fotos: ImageMultiple20Regular,
   "Daten & Sicherung": Database20Regular,
+  Experimente: Beaker20Regular,
 };
 
 const featureIcons: Partial<Record<Setting["id"], typeof Map20Regular>> = {
@@ -70,6 +83,91 @@ const mcpSetup = {
   mcpCommand: (command: string) =>
     `claude mcp add --scope user crystal-journey -- "${command}" --mcp`,
 };
+
+function McpSetup({
+  id,
+  command,
+  title,
+  hint,
+}: {
+  id: keyof typeof mcpSetup;
+  command: string;
+  title: ReactNode;
+  hint: ReactNode;
+}) {
+  const [expanded, expand] = useState(false);
+  const [feedback, setFeedback] = useState<"copied" | "failed">();
+  const row = useRef<HTMLDivElement>(null);
+  const preview = useRef<HTMLPreElement>(null);
+  const code = mcpSetup[id](command);
+  const config = id === "mcpConfig";
+  useLayoutEffect(() => {
+    if (expanded) row.current?.scrollIntoView({ block: "nearest" });
+  }, [expanded]);
+  useEffect(() => {
+    if (feedback === "copied") {
+      const timer = setTimeout(() => setFeedback(undefined), 2200);
+      return () => clearTimeout(timer);
+    }
+    if (feedback === "failed" && preview.current)
+      window.getSelection()?.selectAllChildren(preview.current);
+  }, [feedback]);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(code);
+      setFeedback("copied");
+    } catch {
+      expand(true);
+      setFeedback("failed");
+    }
+  }
+
+  return (
+    <div className="settingRow mcpSetup" ref={row}>
+      <button
+        className="plain mcpDisclosure"
+        aria-expanded={expanded}
+        aria-controls={id}
+        onClick={() => {
+          expand(!expanded);
+          if (feedback === "failed") setFeedback(undefined);
+        }}
+      >
+        {config ? <Window20Regular /> : <Code20Regular />}
+        <strong>{title}</strong>
+        <ChevronRight16Regular />
+      </button>
+      <Button
+        aria-live="polite"
+        icon={
+          feedback === "copied" ? <Checkmark20Regular /> : <Copy20Regular />
+        }
+        onClick={copy}
+      >
+        {feedback === "copied"
+          ? t("Kopiert", "Copied")
+          : config
+            ? t("Eintrag kopieren", "Copy entry")
+            : t("Befehl kopieren", "Copy command")}
+      </Button>
+      <div id={id} hidden={!expanded}>
+        <p>{hint}</p>
+        {feedback === "failed" && (
+          <p role="alert">
+            {t(
+              "Kopieren nicht möglich. Kopiere den markierten Text von Hand.",
+              "Could not copy. Copy the selected text manually.",
+            )}
+          </p>
+        )}
+        <pre className="settingCode" ref={preview}>
+          {code}
+        </pre>
+      </div>
+    </div>
+  );
+}
 
 type Props = {
   view?: SettingsView;
@@ -99,20 +197,35 @@ export default function Settings({
   const [confirm, set] = useState(false);
   const [pending, setPending] = useState<string>();
   const busy = !!pending;
-  // Diese Schalter liest auch das Programm selbst. Sie stehen nicht in den Prefs.
+  // Diese Einstellungen liest auch das Programm selbst. Sie stehen nicht in den Prefs.
   const device = {
     showHidden: meta.showHidden,
-    mcp: meta.mcp.enabled,
+    mcp: meta.mcp.access,
     mcpAcquisition: meta.mcp.acquisition,
   };
-  async function setDevice(id: keyof typeof device, on: boolean) {
+  const accessGroup = useRef<HTMLElement>(null);
+  const priorAccess = useRef(device.mcp);
+  useLayoutEffect(() => {
+    if (view.focusMcp) {
+      accessGroup.current?.scrollIntoView({ block: "start" });
+      accessGroup.current
+        ?.querySelector<HTMLInputElement>("input:checked")
+        ?.focus({ preventScroll: true });
+    }
+  }, [view.focusMcp]);
+  useLayoutEffect(() => {
+    if (priorAccess.current === "off" && device.mcp !== "off")
+      accessGroup.current?.scrollIntoView({ block: "nearest" });
+    priorAccess.current = device.mcp;
+  }, [device.mcp]);
+  async function setDevice(id: keyof typeof device, value: boolean | string) {
     setPending(id);
     try {
-      if (id === "showHidden") await request(id, { show: on });
+      if (id === "showHidden") await request(id, { show: value });
       else {
-        const next = { ...device, [id]: on };
+        const next = { ...device, [id]: value };
         await request("allowMcp", {
-          enabled: next.mcp,
+          access: next.mcp,
           acquisition: next.mcpAcquisition,
         });
       }
@@ -121,20 +234,6 @@ export default function Settings({
       notify(String(e), true);
     } finally {
       setPending(undefined);
-    }
-  }
-  async function copy(text: string) {
-    try {
-      await navigator.clipboard.writeText(text);
-      notify(t("In die Zwischenablage kopiert.", "Copied to the clipboard."));
-    } catch {
-      notify(
-        t(
-          "Kopieren nicht möglich. Markiere den Text und kopiere ihn von Hand.",
-          "Could not copy. Select the text and copy it manually.",
-        ),
-        true,
-      );
     }
   }
   async function run(
@@ -183,7 +282,7 @@ export default function Settings({
     count: meta.count,
     unassigned: meta.unassigned,
     mapEnabled: prefs.mapEnabled,
-    mcp: meta.mcp.enabled,
+    mcp: meta.mcp.access !== "off",
   });
   const resultCount = groups.reduce((n, group) => n + group.rows.length, 0);
 
@@ -354,20 +453,37 @@ export default function Settings({
         );
       case "mcpConfig":
       case "mcpCommand":
-        return (
-          <Button
-            icon={<Copy20Regular />}
-            onClick={() => copy(mcpSetup[id](meta.mcp.command))}
-          >
-            {id === "mcpConfig"
-              ? t("Eintrag kopieren", "Copy entry")
-              : t("Befehl kopieren", "Copy command")}
-          </Button>
-        );
       case "licenses":
         return null;
-      case "showHidden":
       case "mcp":
+        return (
+          <div
+            className="mcpModes"
+            role="radiogroup"
+            aria-label={title}
+            aria-describedby="hint-mcp"
+          >
+            {mcpAccess.map((mode) => (
+              <label key={mode.value}>
+                <input
+                  type="radio"
+                  name="mcp"
+                  value={mode.value}
+                  aria-label={t(...mode.title)}
+                  aria-describedby={"mode-" + mode.value}
+                  checked={device.mcp === mode.value}
+                  aria-disabled={busy}
+                  onChange={() => !busy && setDevice(id, mode.value)}
+                />
+                <span>
+                  <strong>{mark(t(...mode.title))}</strong>
+                  <span id={"mode-" + mode.value}>{mark(t(...mode.hint))}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        );
+      case "showHidden":
       case "mcpAcquisition":
         return (
           <Switch
@@ -399,11 +515,25 @@ export default function Settings({
           <pre>{licenses}</pre>
         </details>
       );
+    if (id === "mcpConfig" || id === "mcpCommand")
+      return (
+        <McpSetup
+          key={id}
+          id={id}
+          command={meta.mcp.command}
+          title={mark(title)}
+          hint={mark(hint ?? "")}
+        />
+      );
     const Icon = featureIcons[id];
     const hasLabel =
-      id in device || (id !== "theme" && id !== "size" && id in prefs);
+      (id !== "mcp" && id in device) ||
+      (id !== "theme" && id !== "size" && id in prefs);
     return (
-      <div className="settingRow" key={id}>
+      <div
+        className={id === "mcp" ? "settingRow mcpAccess" : "settingRow"}
+        key={id}
+      >
         <div className="settingInfo">
           {Icon && <Icon aria-hidden="true" />}
           <div>
@@ -433,11 +563,6 @@ export default function Settings({
               )}
             </p>
 
-            {(id === "mcpConfig" || id === "mcpCommand") && (
-              <pre className="settingCode">
-                {mcpSetup[id](meta.mcp.command)}
-              </pre>
-            )}
             {id === "showHidden" && (
               <p>
                 {number(meta.photos)}{" "}
@@ -566,7 +691,11 @@ export default function Settings({
         {groups.length ? (
           <div className="settingsWidth">
             {groups.map((group) => (
-              <section key={group.rows[0].id} className="settingsGroup">
+              <section
+                key={group.rows[0].id}
+                className="settingsGroup"
+                ref={group.rows[0].id === "mcp" ? accessGroup : undefined}
+              >
                 <h2>
                   {searching && !tabLabel(group.tab).includes(group.title) && (
                     <span>{tabLabel(group.tab)} › </span>

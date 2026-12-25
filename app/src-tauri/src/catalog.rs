@@ -1,3 +1,4 @@
+use crate::Language;
 use anyhow::{bail, ensure, Result};
 use rusqlite::{
     functions::FunctionFlags, params, Connection, OpenFlags, OptionalExtension, Transaction,
@@ -178,7 +179,7 @@ fn score(terms: &str, words: &[String]) -> u64 {
     })
 }
 
-#[derive(Serialize, Deserialize, Default, Debug)]
+#[derive(Serialize, Deserialize, Default, Debug, Clone)]
 pub struct Fields {
     pub code: String,
     pub mineral: String,
@@ -262,6 +263,30 @@ pub fn duplicate(db: &Connection, code: &str, exclude: Option<i64>) -> Result<Op
         .optional()?)
 }
 
+/// Regeln des Editors. Sie gelten auch für Vorschläge eines KI-Assistenten.
+pub(crate) fn check(f: &Fields, lang: Language) -> Result<()> {
+    ensure!(
+        !f.mineral.trim().is_empty(),
+        lang.t("Bitte das Mineral eintragen.", "Enter the mineral name.")
+    );
+    ensure!(
+        matches!(f.kind.as_str(), "" | "Eigenfund" | "Kauf" | "Tausch"),
+        lang.t("Ungültige Erwerbsart.", "Invalid acquisition type.")
+    );
+    ensure!(
+        f.year.is_empty() || (f.year.len() == 4 && f.year.bytes().all(|c| c.is_ascii_digit())),
+        lang.t(
+            "Bitte das Jahr vierstellig eintragen.",
+            "Enter a four-digit year."
+        )
+    );
+    ensure!(
+        f.cents.is_none_or(|x| (0..=9007199254740991).contains(&x)),
+        lang.t("Ungültiger Wert.", "Invalid value.")
+    );
+    Ok(())
+}
+
 pub fn save(
     db: &mut Connection,
     id: Option<i64>,
@@ -273,19 +298,7 @@ pub fn save(
     f.code = f.code.trim().to_owned();
     f.mineral = f.mineral.trim().to_owned();
     f.place = f.place.trim().to_owned();
-    ensure!(!f.mineral.is_empty(), "Bitte das Mineral eintragen.");
-    ensure!(
-        matches!(f.kind.as_str(), "" | "Eigenfund" | "Kauf" | "Tausch"),
-        "Ungültige Erwerbsart."
-    );
-    ensure!(
-        f.year.is_empty() || (f.year.len() == 4 && f.year.bytes().all(|c| c.is_ascii_digit())),
-        "Bitte das Jahr vierstellig eintragen."
-    );
-    ensure!(
-        f.cents.is_none_or(|x| (0..=9007199254740991).contains(&x)),
-        "Ungültiger Wert."
-    );
+    check(&f, Language::De)?;
     let changed = if let Some(id) = id {
         let (old, currency): (String, String) = tx.query_row(
             "SELECT code,currency FROM active_specimen WHERE id=?",

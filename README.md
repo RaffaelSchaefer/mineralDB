@@ -52,7 +52,7 @@ Bei leerer Sammlung erklärt der Rundgang, wie du Stufen anlegst, Fotos hinzufü
 - **Fotos ausblenden.** Über das Augensymbol blendest du ein Foto aus. Die Fotosortierung und der Excel-Export berücksichtigen nur sichtbare Bilder. Unter **Einstellungen → Fotos → Ausgeblendete Fotos anzeigen** kannst du alle Bilder auf diesem Gerät anzeigen und einzelne über „Einblenden“ wieder dauerhaft sichtbar machen. Die Sicherung enthält alle Verknüpfungen samt Markierungen. Die Originaldateien bleiben unverändert.
 - **Stufen am Fundort oder im Land anzeigen.** In den Details und auf der Karte öffnet „Stufen anzeigen“ die Sammlung am gewählten Fundort. Hat das Land weitere Stufen, kannst du sie über den Pfeil daneben aufrufen. Unter **Fundstellenkarte → Länder** siehst du die Zahl der Fundorte und Stufen je Land. Suche ein Land und klicke auf die Zeile, um alle zugehörigen Stufen in der Sammlung zu sehen.
 - **Fundstellenkarte** zeigt die Zahl der Stufen pro Punkt. Blaue Kreise stehen für die ungefähre Lage von Fundgebieten, grüne für gespeicherte Fundorte. Bei wenig Platz zeigt ein Kreis die Summe mehrerer Punkte. Ein Klick zoomt hinein und öffnet die zugehörigen Fundorte rechts.
-- In den **Einstellungen** durchsucht **Strg+F** oder **⌘F** alle vier Bereiche. Gib zum Beispiel „Etiketten“, „Schriftgröße“ oder „Backup“ ein. Du kannst Einstellungen direkt im Suchergebnis ändern. Mit **Esc** im Suchfeld kehrst du zum vorherigen Bereich zurück.
+- In den **Einstellungen** durchsucht **Strg+F** oder **⌘F** alle Bereiche. Gib zum Beispiel „Etiketten“, „Schriftgröße“ oder „Backup“ ein. Du kannst Einstellungen direkt im Suchergebnis ändern. Mit **Esc** im Suchfeld kehrst du zum vorherigen Bereich zurück.
 - Direkt über **Einstellungen** in der Seitenleiste findest du **Fehler melden** und **Funktionswunsch**. Beide öffnen den passenden GitHub-Entwurf im Standardbrowser. Bei Fehlern trägt die App ihre Version ein. Deine Sammlung bleibt lokal. Prüfe Text und Bilder vor dem Absenden auf private Angaben, denn das GitHub-Issue ist öffentlich.
 - Unter **Einstellungen → Funktionen** kannst du Fotogalerie, Fundstellenkarte, Etiketten und die Excel-Schaltfläche in der Sammlung einzeln ein- und ausschalten. Alle vier Funktionen sind anfangs aktiv. Deine Daten und Designs bleiben erhalten. Die vollständige Excel-Ausgabe unter **Einstellungen → Daten & Sicherung** bleibt verfügbar.
 - Unter **Einstellungen → Allgemein** änderst du Farbschema, Schriftgröße und Währungsanzeige. Unter **Daten & Sicherung** kannst du deine Sammlung sichern und wiederherstellen. Die Wiederherstellung überprüft die gewählte Sicherung und legt vorher eine Sicherheitskopie neben der aktiven Datenbank an. Die Einstellung der Anzeige bleibt pro Gerät lokal. Strg bzw. ⌘ und Plus oder Minus ändern die Schriftgröße.
@@ -116,14 +116,18 @@ OpenFreeMap liefert beim Öffnen online die Grundkarte. Daraus kann der Anbieter
 
 ## KI-Assistenten
 
-Ein KI-Assistent wie Claude kann deine Sammlung auf Wunsch durchsuchen und Fragen dazu beantworten, etwa „Welche Fluorite aus dem Schwarzwald habe ich?“. Die App bringt dafür einen lokalen Server für das [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) mit. Er liest nur und kann nichts ändern.
+Ein KI-Assistent wie Claude kann deine Sammlung auf Wunsch durchsuchen und Fragen dazu beantworten, etwa „Welche Fluorite aus dem Schwarzwald habe ich?“. Wenn du es erlaubst, schlägt er auch neue Stufen und Änderungen vor. Die App bringt dafür einen lokalen Server für das [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) mit.
 
-1. Schalte unter **Einstellungen → Funktionen → KI-Assistenten** den **Zugriff auf die Sammlung** ein. Er ist anfangs ausgeschaltet.
+1. Wähle unter **Einstellungen → Experimente → KI-Assistenten** den **Zugriff auf die Sammlung**. Er ist anfangs ausgeschaltet.
+   - **Nur lesen:** Der Assistent beantwortet Fragen und kann nichts ändern.
+   - **Lesen und vorschlagen:** Er kann zusätzlich neue Stufen und Änderungen vorschlagen.
 2. Verbinde den Assistenten.
    - **Claude Desktop:** Klicke auf **Eintrag kopieren**. Öffne in Claude **Einstellungen → Entwickler → Konfiguration bearbeiten**, füge den Eintrag in die Datei ein und starte Claude neu. Enthält die Datei schon `mcpServers`, ergänze darin nur `crystal-journey`.
    - **Claude Code:** Klicke auf **Befehl kopieren** und führe ihn einmal im Terminal aus.
    - **Andere Programme** mit MCP-Unterstützung brauchen denselben Programmpfad und das Argument `--mcp`.
 3. Stelle dem Assistenten eine Frage zu deiner Sammlung. Crystal journey muss dafür nicht geöffnet sein.
+
+**Vorschläge.** Neue Stufen und Änderungen des Assistenten erscheinen in der Seitenleiste unter **KI-Vorschläge**, jeweils mit dem bisherigen und dem neuen Wert. In die Sammlung kommt nur, was du übernimmst. Ist die Nummer schon vergeben oder wurde die Stufe inzwischen geändert, bestätigst du den Vorschlag einzeln. Erwerb und Wert einer vorhandenen Stufe kann der Assistent nur ändern, wenn du sie einbezogen hast. Er kann nichts löschen und keine Fotos hinzufügen. Übernommene Änderungen lassen sich nicht automatisch rückgängig machen. Sichere deine Sammlung deshalb, bevor du viele auf einmal übernimmst.
 
 **Datenschutz.** Was der Assistent abfragt, geht an seinen Anbieter, bei Claude an Anthropic. Er kann Nummer, Mineral, Paragenese, Ausprägung, Fundort samt Koordinaten und Atlas-Link, die Dateinamen der Fotos und Fotovorschauen mit höchstens 480 Pixeln lesen. Erwerbsart, Quelle, Jahr, Preis und Wert erhält er erst mit **Erwerb und Wert einbeziehen**. Ausgeblendete Fotos, Dateipfade, der Papierkorb und die Originalzeilen des Imports bleiben immer privat. Freitexte liest er so, wie du sie eingetragen hast. Steht in der Ausprägung ein früherer Besitzer („ex. Coll. …“), erfährt er auch diesen Namen. Das Ausschalten gilt sofort. Bereits abgefragte Angaben kann die App nicht zurückholen.
 
@@ -132,7 +136,7 @@ Ein KI-Assistent wie Claude kann deine Sammlung auf Wunsch durchsuchen und Frage
 - macOS kann beim ersten Foto fragen, ob der Assistent auf den Fotoordner zugreifen darf. Ohne diese Erlaubnis sieht er keine Fotos.
 - Hast du unter Linux `XDG_DATA_HOME` selbst gesetzt, ergänze die Variable im Eintrag unter `env`. Viele Programme geben sie sonst nicht weiter, und der Zugriff gilt als ausgeschaltet.
 
-Der Assistent startet dasselbe Programm mit `--mcp` und spricht über stdin und stdout mit ihm ([`mcp.rs`](app/src-tauri/src/mcp.rs)). Die Datenbank wird dabei nur lesend geöffnet. Die beiden Freigaben liegen als leere Dateien `KI-Zugriff.erlaubt` und `KI-Erwerb.erlaubt` neben der Datenbank und gehören nicht zur Sicherung.
+Der Assistent startet dasselbe Programm mit `--mcp` und spricht über stdin und stdout mit ihm ([`mcp.rs`](app/src-tauri/src/mcp.rs)). Die Datenbank wird dabei nur lesend geöffnet. Vorschläge landen als einzelne Dateien im Ordner `KI-Eingang` neben der Datenbank, in die Sammlung schreibt sie erst die App ([`proposals.rs`](app/src-tauri/src/proposals.rs)). Die Freigaben sind leere Dateien im selben Datenordner: `KI-Zugriff.erlaubt`, `KI-Vorschlag.erlaubt` und `KI-Erwerb.erlaubt`. Freigaben und offene Vorschläge gehören nicht zur Sicherung.
 
 ## Lokale Daten
 

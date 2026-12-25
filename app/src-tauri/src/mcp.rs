@@ -1,7 +1,12 @@
 //! Lokaler MCP-Server. Ein KI-Assistent startet die App mit `--mcp` und fragt die Sammlung über
-//! stdin und stdout ab, auch neben dem geöffneten Fenster. Alle Werkzeuge lesen nur.
+//! stdin und stdout ab, auch neben dem geöffneten Fenster. Die Datenbank liest er nur, Änderungen
+//! schlägt er vor, siehe `proposals`.
 //! Texte für den Assistenten sind englisch, er antwortet in der Sprache des Gesprächs.
-use crate::{catalog, files, DATABASE};
+use crate::{
+    catalog, files,
+    proposals::{self, Proposal},
+    DATABASE,
+};
 use anyhow::{anyhow, ensure, Context};
 use base64::{prelude::BASE64_STANDARD, Engine};
 use rmcp::{
@@ -10,14 +15,39 @@ use rmcp::{
     schemars, tool, tool_handler, tool_router, ServerHandler, ServiceExt,
 };
 use rusqlite::Connection;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// Freigaben aus den Einstellungen, als Dateien neben der Datenbank. Dieser Prozess kann die
 /// Einstellungen der Oberfläche nicht lesen.
 pub(crate) const ENABLED: &str = "KI-Zugriff.erlaubt";
+pub(crate) const SUGGEST: &str = "KI-Vorschlag.erlaubt";
 pub(crate) const ACQUISITION: &str = "KI-Erwerb.erlaubt";
+
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub enum Access {
+    Off,
+    Read,
+    Suggest,
+}
+
+impl Access {
+    pub(crate) fn of(folder: &Path) -> Self {
+        if !folder.join(ENABLED).is_file() {
+            Self::Off
+        } else if folder.join(SUGGEST).is_file() {
+            Self::Suggest
+        } else {
+            Self::Read
+        }
+    }
+}
+
+const ACQUISITION_HIDDEN: &str =
+    "The user does not share acquisition and value. Only the user can \
+    change this in Crystal journey, in the settings for AI assistants.";
 
 /// Programmpfad für die Einrichtung im Assistenten. Ein AppImage hängt das Programm nur
 /// vorübergehend ein, dort zählt der Pfad des Pakets.
@@ -143,6 +173,93 @@ struct PhotoId {
     photo_id: i64,
 }
 
+// Fehlende Angaben sind ohnehin erlaubt, und nicht jedes Programm versteht Typlisten mit „null“.
+fn without_null(schema: &mut schemars::Schema) {
+    let properties = schema.get_mut("properties").and_then(Value::as_object_mut);
+    for property in properties.into_iter().flat_map(Map::values_mut) {
+        if let Some(name) = property["type"][0].as_str().map(str::to_owned) {
+            property["type"] = name.into();
+        }
+    }
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(inline, transform = without_null)]
+struct Change {
+    /// `id` from search_specimens to change that specimen. Leave it out for a new specimen.
+    id: Option<i64>,
+    /// Specimen number.
+    code: Option<String>,
+    /// Required for a new specimen.
+    mineral: Option<String>,
+    /// From the place to the country, separated by commas, for example "Grube Clara, Oberwolfach, Schwarzwald, Deutschland".
+    locality: Option<String>,
+    /// Associated minerals, for example "Quarz, Baryt".
+    companions: Option<String>,
+    /// Habit, size and notes, for example "Zwilling, 51 mm × 22 mm".
+    form: Option<String>,
+    /// "Eigenfund" (self-collected), "Kauf" (purchase) or "Tausch" (trade).
+    acquisition: Option<String>,
+    /// Where or from whom the specimen was acquired.
+    source: Option<String>,
+    /// Year of acquisition, four digits.
+    year: Option<String>,
+    /// Price paid or traded for, as text with its currency, for example "20 €".
+    price: Option<String>,
+    /// Value in euros. For an existing specimen in its own currency, which can be DM.
+    value: Option<f64>,
+}
+
+impl Change {
+    fn proposal(self, db: &Connection, acquisition: bool) -> anyhow::Result<Proposal> {
+        let before =
+            proposals::current(db, self.id).context("There is no specimen with this id")?;
+        let mut after = before.clone();
+        let hidden = self.acquisition.is_some()
+            || self.source.is_some()
+            || self.year.is_some()
+            || self.price.is_some()
+            || self.value.is_some();
+        ensure!(
+            acquisition || self.id.is_none() || !hidden,
+            ACQUISITION_HIDDEN
+        );
+        for (field, text) in [
+            (&mut after.code, self.code),
+            (&mut after.mineral, self.mineral),
+            (&mut after.place, self.locality),
+            (&mut after.companions, self.companions),
+            (&mut after.form, self.form),
+            (&mut after.kind, self.acquisition),
+            (&mut after.source, self.source),
+            (&mut after.year, self.year),
+            (&mut after.price, self.price),
+        ] {
+            if let Some(text) = text {
+                *field = text.trim().into();
+            }
+        }
+        if let Some(value) = self.value {
+            after.cents = Some((value * 100.0).round() as i64);
+        }
+        let proposal = Proposal {
+            id: self.id,
+            before,
+            after,
+        };
+        proposal.check()?;
+        Ok(proposal)
+    }
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct Changes {
+    /// One entry per specimen, 50 at most. For an existing specimen name only what should change, an empty text clears a field.
+    changes: Vec<Change>,
+}
+
 /// Namen mit der Zahl ihrer Stufen, die häufigsten zuerst.
 fn tally(db: &Connection, field: Field, contains: &str) -> rusqlite::Result<Vec<Value>> {
     let column = match field {
@@ -199,9 +316,9 @@ impl Server {
     /// lebt nur für diesen Aufruf und hält weder Sperren noch die Datei fest.
     fn open(&self) -> anyhow::Result<(Connection, bool)> {
         ensure!(
-            self.folder.join(ENABLED).is_file(),
+            Access::of(&self.folder) != Access::Off,
             "Access is turned off. Only the user can turn it on in the Crystal journey app: \
-             Einstellungen > Funktionen > KI-Assistenten (in English: Settings > Features > \
+             Einstellungen > Experimente > KI-Assistenten (in English: Settings > Experiments > \
              AI assistants)."
         );
         let db = catalog::open_read_only(&self.folder.join(DATABASE)).map_err(|error| {
@@ -213,6 +330,48 @@ impl Server {
             )
         })?;
         Ok((db, self.folder.join(ACQUISITION).is_file()))
+    }
+
+    fn suggest(&self, changes: Vec<Change>) -> anyhow::Result<String> {
+        let (db, acquisition) = self.open()?;
+        ensure!(
+            Access::of(&self.folder) == Access::Suggest,
+            "The user allows reading only. Only the user can allow suggestions in Crystal journey, \
+             in the settings for AI assistants."
+        );
+        let total = changes.len();
+        ensure!(
+            (1..=50).contains(&total),
+            "Suggest 1 to 50 changes at once."
+        );
+        let mut proposals = vec![];
+        for (n, change) in (1..).zip(changes) {
+            let proposal = change
+                .proposal(&db, acquisition)
+                .with_context(|| format!("Nothing was suggested because of change {n}"))?;
+            if !proposal.changes().is_empty() {
+                proposals.push(proposal);
+            }
+        }
+        let waiting = proposals::waiting(&self.folder)?.len() + proposals.len();
+        ensure!(
+            waiting <= proposals::MOST,
+            "Nothing was suggested because too many suggestions are still waiting. Ask the user to \
+             review them in Crystal journey first."
+        );
+        proposals::submit(&self.folder, &proposals).map_err(|error| {
+            // Auch hier stünde der volle Pfad in der Meldung.
+            eprintln!("{error:#}");
+            anyhow!("The suggestions could not be stored on this computer.")
+        })?;
+        Ok(json!({
+            "suggested": proposals.len(),
+            "unchanged": total - proposals.len(),
+            "waiting": waiting,
+            "next_step": "Nothing is saved yet. The user accepts or discards the suggestions in \
+                Crystal journey under \"KI-Vorschläge\" (in English: \"AI suggestions\").",
+        })
+        .to_string())
     }
 }
 
@@ -255,11 +414,7 @@ impl Server {
     fn search_specimens(&self, Parameters(search): Parameters<Search>) -> Result<String, Failure> {
         let (db, acquisition) = self.open()?;
         if search.sort == Sort::Value && !acquisition {
-            return Err(anyhow!(
-                "The user does not share acquisition and value. Only the user can change this in \
-                 Crystal journey, in the settings for AI assistants."
-            )
-            .into());
+            return Err(anyhow!(ACQUISITION_HIDDEN).into());
         }
         let contains = |field, value: &str| {
             (!value.trim().is_empty()).then(|| catalog::Rule {
@@ -380,15 +535,31 @@ impl Server {
             "image/jpeg",
         ))
     }
+
+    /// Suggest new specimens or changes to existing ones. Nothing is saved until the user accepts the suggestions in Crystal journey. If one change is invalid, none is suggested.
+    #[tool(annotations(
+        title = "Suggest changes",
+        read_only_hint = false,
+        destructive_hint = false,
+        open_world_hint = false
+    ))]
+    fn suggest_changes(
+        &self,
+        Parameters(Changes { changes }): Parameters<Changes>,
+    ) -> Result<String, Failure> {
+        Ok(self.suggest(changes)?)
+    }
 }
 
 #[tool_handler(
     name = "crystal-journey",
-    instructions = "Read-only access to the user's own mineral collection in the desktop app \
+    instructions = "Access to the user's own mineral collection in the desktop app \
 Crystal journey. A specimen (German: Stufe) has a number (code), a mineral, companions (associated \
 minerals, German: Paragenese), a locality with country and a form (habit, size and notes, German: \
 Ausprägung). Names are stored as the user typed them, mostly in German: search for Fluorit, not \
 fluorite, and for Deutschland, not Germany. If a search finds nothing, look up the spelling with \
-list_values. Localities are free text with many variants, so search for their most distinctive part."
+list_values. Localities are free text with many variants, so search for their most distinctive part. \
+suggest_changes saves nothing by itself, the user reviews every suggestion in the app. Suggest only \
+what the user asked for and spell minerals and localities like existing entries."
 )]
 impl ServerHandler for Server {}
