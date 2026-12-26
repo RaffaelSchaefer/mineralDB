@@ -1,6 +1,6 @@
 # <img src="app/public/crystal-journey.svg" width="40" alt=""> Crystal journey
 
-Crystal journey verwaltet deine Mineraliensammlung lokal auf deinem Rechner. Auf der [Projektseite](https://raffaelschaefer.github.io/mineralDB/) kannst du dir die App ansehen und [Crystal journey für Windows 11 (x64), macOS (Apple Silicon) und Linux (x86_64) herunterladen](https://raffaelschaefer.github.io/mineralDB/#download). Die Dateien findest du auch unter [Releases](https://github.com/RaffaelSchaefer/mineralDB/releases/latest). Die App sucht beim Start nach einer neuen Version und spielt sie auf Knopfdruck ein. Die Programme enthalten weder die Sammlungsdatei noch Beispielbilder.
+Crystal journey verwaltet deine Mineraliensammlung lokal auf deinem Rechner. Auf der [Projektseite](https://raffaelschaefer.github.io/mineralDB/) kannst du dir die App ansehen und [Crystal journey für Windows (x64), macOS (Apple Silicon) und Linux (x86_64) herunterladen](https://raffaelschaefer.github.io/mineralDB/#download). Die Dateien findest du auch unter [Releases](https://github.com/RaffaelSchaefer/mineralDB/releases/latest). Die App sucht beim Start nach einer neuen Version und spielt sie auf Knopfdruck ein. Die Programme enthalten weder die Sammlungsdatei noch Beispielbilder.
 
 **Sprache / Language** – Beim ersten Start oder unter **Einstellungen → Allgemein → Darstellung → Sprache** wählst du Deutsch oder Englisch. Die Auswahl gilt sofort und bleibt auf diesem Gerät gespeichert. Deine Einträge und eigenen Etikettentexte bleiben unverändert.
 

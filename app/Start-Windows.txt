@@ -1,4 +1,4 @@
-Crystal journey für Windows 11 (x64)
+Crystal journey für Windows (x64)
 
 1. Den Installer (Crystal-journey_…_x64-setup.exe) ausführen. Er ist
    nicht signiert: Bei der SmartScreen-Frage „Weitere Informationen“ und
