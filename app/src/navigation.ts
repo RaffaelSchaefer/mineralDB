@@ -1,5 +1,6 @@
 import type { Features, Filter, Page } from "./api";
 import type { SettingsView } from "./settingsSearch";
+import type { ReviewView } from "./proposalReview";
 
 export type LabelJob = { ids: number[]; selected: boolean };
 
@@ -33,6 +34,7 @@ export function pageEnabled(page: Page, features: Features) {
 
 export type Route = {
   settings?: SettingsView;
+  review?: ReviewView;
   selection?: ReadonlySet<number>;
   print?: boolean;
   page: Page;

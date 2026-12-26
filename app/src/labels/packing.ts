@@ -171,6 +171,22 @@ function shelves(
   return { layout, used };
 }
 
+// Eine Stufe kann durch Kopien auf mehreren Seiten liegen. Beim Umblättern
+// die gewählte Seite behalten, sonst zur ersten passenden Seite springen.
+export function locate(layout: SheetLayout, active: number, page: number) {
+  const slots = page < layout.pages ? layout.page(page) : [];
+  if (slots.length && slots[0].index <= active && slots.at(-1)!.index >= active)
+    return page;
+  let left = 0,
+    right = layout.pages - 1;
+  while (left < right) {
+    const mid = Math.floor((left + right) / 2);
+    if (layout.page(mid).at(-1)!.index < active) left = mid + 1;
+    else right = mid;
+  }
+  return left;
+}
+
 export function planSheet(
   sheet: Sheet,
   count: number,

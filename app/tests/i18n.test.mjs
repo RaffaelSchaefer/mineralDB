@@ -17,7 +17,7 @@ import { propertyText } from "../src/propertyText.ts";
 afterEach(() => setLanguage("de"));
 
 test("switching display language preserves the search result and tab key in both directions", () => {
-  const context = { count: 42, unassigned: 0, mapEnabled: true };
+  const context = { count: 42, unassigned: 0, mapEnabled: true, mcp: false };
   for (const [id, label, tab] of [
     ["de", "Sprache", "Allgemein"],
     ["en", "Language", "General"],

@@ -7,6 +7,7 @@ export const settingsTabs = [
   "Funktionen",
   "Fotos",
   "Daten & Sicherung",
+  "Experimente",
 ] as const;
 export type SettingsTab = (typeof settingsTabs)[number];
 const englishTabs: Record<SettingsTab, string> = {
@@ -14,11 +15,16 @@ const englishTabs: Record<SettingsTab, string> = {
   Funktionen: "Features",
   Fotos: "Photos",
   "Daten & Sicherung": "Data & backup",
+  Experimente: "Experiments",
 };
 export function tabLabel(tab: SettingsTab) {
   return t(tab, englishTabs[tab]);
 }
-export type SettingsView = { tab: SettingsTab; query: string };
+export type SettingsView = {
+  tab: SettingsTab;
+  query: string;
+  focusMcp?: boolean;
+};
 
 export type Setting = {
   id:
@@ -28,6 +34,10 @@ export type Setting = {
     | "chooseFolder"
     | "indexPhotos"
     | "showHidden"
+    | "mcp"
+    | "mcpAcquisition"
+    | "mcpConfig"
+    | "mcpCommand"
     | "saveUnassigned"
     | "backup"
     | "restore"
@@ -45,7 +55,8 @@ type Group = {
   rows: Setting[];
   note?: string;
 };
-type Context = Pick<Meta, "count" | "unassigned"> & Pick<Prefs, "mapEnabled">;
+type Context = Pick<Meta, "count" | "unassigned"> &
+  Pick<Prefs, "mapEnabled"> & { mcp: boolean };
 
 export const themes = () => ({
   light: t("Hell", "Light"),
@@ -59,6 +70,30 @@ export const sizes = () => [
 ];
 
 type Text = readonly [de: string, en: string];
+export const mcpAccess = [
+  {
+    value: "off",
+    title: ["Aus", "Off"],
+    hint: ["Kein Zugriff auf deine Sammlung.", "No access to your collection."],
+  },
+  {
+    value: "read",
+    title: ["Nur lesen", "Read only"],
+    hint: [
+      "Der Assistent kann Stufen, Fundorte, die Etikettenliste, Fotovorschauen und Etikettenvorschauen abrufen.",
+      "The assistant can view specimens, localities, the label list, photo previews and label previews.",
+    ],
+  },
+  {
+    value: "suggest",
+    title: ["Lesen und vorschlagen", "Read and suggest"],
+    hint: [
+      "Du prüfst neue Stufen, Änderungen, Etikettendesigns und Druckaufträge in der App.",
+      "You review new specimens, changes, label designs and print jobs in the app.",
+    ],
+  },
+] satisfies { value: Meta["mcp"]["access"]; title: Text; hint: Text }[];
+
 type Section = {
   tab: SettingsTab;
   title: Text;
@@ -331,6 +366,61 @@ const groups: Section[] = [
           "Export the entire collection as an Excel spreadsheet (.xlsx).",
         ],
         keywords: "Excel-Datei exportieren Datenbank Mineralien.sqlite",
+      },
+    ],
+  },
+  {
+    tab: "Experimente",
+    title: ["KI-Assistenten", "AI assistants"],
+    rows: [
+      {
+        id: "mcp",
+        title: ["Zugriff auf die Sammlung", "Access to the collection"],
+        hint: [
+          "Der Anbieter deines KI-Assistenten erhält die abgefragten Daten.",
+          "Your AI assistant’s provider receives the data it requests.",
+        ],
+        keywords:
+          mcpAccess
+            .flatMap(({ title, hint }) => [...title, ...hint])
+            .join(" ") +
+          " Vorschläge suggestions schreiben ändern write change verkleinerte Fotos reduced-size photos " +
+          "MCP Server Model Context Protocol Claude KI AI künstliche Intelligenz Datenschutz privacy",
+      },
+      {
+        id: "mcpAcquisition",
+        available: ({ mcp }) => mcp,
+        title: ["Erwerb und Wert einbeziehen", "Include acquisition and value"],
+        hint: [
+          "Gibt auch Erwerbsart, Quelle, Vorbesitz, Jahr, Preis und Wert frei.",
+          "Also share acquisition type, source, previous owner, year, price and value.",
+        ],
+        keywords: "MCP Claude KI AI Datenschutz privacy",
+      },
+      {
+        id: "mcpConfig",
+        available: ({ mcp }) => mcp,
+        title: [
+          "Claude Desktop und andere Programme",
+          "Claude Desktop and other programs",
+        ],
+        hint: [
+          "Öffne in Claude Desktop „Einstellungen → Entwickler → Konfiguration bearbeiten“, füge den Eintrag ein und starte Claude neu. Gibt es „mcpServers“ dort schon, ergänze darin nur „crystal-journey“.",
+          "In Claude Desktop, open Settings → Developer → Edit Config, add this entry and restart Claude. If the file already contains “mcpServers”, add only “crystal-journey” to it.",
+        ],
+        keywords:
+          "MCP KI AI verbinden einrichten connect setup JSON Eintrag kopieren Copy entry",
+      },
+      {
+        id: "mcpCommand",
+        available: ({ mcp }) => mcp,
+        title: ["Claude Code", "Claude Code"],
+        hint: [
+          "Führe diesen Befehl einmal im Terminal aus.",
+          "Run this command once in your terminal.",
+        ],
+        keywords:
+          "MCP KI AI verbinden einrichten connect setup Befehl kopieren Copy command",
       },
     ],
   },

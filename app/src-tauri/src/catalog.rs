@@ -1,10 +1,13 @@
+use crate::Language;
 use anyhow::{bail, ensure, Result};
-use rusqlite::{functions::FunctionFlags, params, Connection, OptionalExtension, Transaction};
+use rusqlite::{
+    functions::FunctionFlags, params, Connection, OpenFlags, OptionalExtension, Transaction,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
     collections::{BTreeMap, HashMap},
-    path::Path,
+    path::{Path, PathBuf},
     sync::LazyLock,
 };
 
@@ -13,6 +16,34 @@ pub(crate) const SCHEMA_VERSION: i64 = 7;
 pub fn open(path: &Path) -> Result<Connection> {
     let db = Connection::open(path)?;
     db.execute_batch("PRAGMA foreign_keys=ON; PRAGMA trusted_schema=OFF;")?;
+    if db.query_row("PRAGMA user_version", [], |row| row.get::<_, i64>(0))? == 0 {
+        let tx = db.unchecked_transaction()?;
+        tx.execute_batch(include_str!("schema.sql"))?;
+        tx.commit()?;
+    }
+    migrate(&db)?;
+    prepare(&db)?;
+    Ok(db)
+}
+
+/// Für Abfragen neben der laufenden App. Legt keine Datenbank an, ändert kein Schema und leert
+/// keinen Papierkorb. Ausgeblendete Fotos bleiben hier immer unsichtbar.
+pub fn open_read_only(path: &Path) -> Result<Connection> {
+    let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let version: i64 = db.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+    ensure!(
+        version == SCHEMA_VERSION,
+        "Datenbankversion {version} statt {SCHEMA_VERSION}."
+    );
+    db.execute_batch("PRAGMA trusted_schema=OFF;")?;
+    prepare(&db)?;
+    // Erst nach den temporären Ansichten, sonst scheitern auch sie.
+    db.execute_batch("PRAGMA query_only=ON;")?;
+    Ok(db)
+}
+
+/// Funktionen und Ansichten für alle Abfragen. Sie gehören zur Verbindung, nicht zur Datei.
+fn prepare(db: &Connection) -> Result<()> {
     // SQLite lower() kennt nur ASCII. Auch Feldfilter sollen z. B. „HÄMATIT“ finden.
     db.create_scalar_function(
         "lower_unicode",
@@ -20,20 +51,14 @@ pub fn open(path: &Path) -> Result<Connection> {
         FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
         |ctx| Ok(ctx.get_raw(0).as_str()?.to_lowercase()),
     )?;
-    if db.query_row("PRAGMA user_version", [], |row| row.get::<_, i64>(0))? == 0 {
-        let tx = db.unchecked_transaction()?;
-        tx.execute_batch(include_str!("schema.sql"))?;
-        tx.commit()?;
-    }
-    migrate(&db)?;
-    crate::countries::register(&db)?;
+    crate::countries::register(db)?;
     db.execute_batch(
         "CREATE TEMP TABLE photo_preferences(show_hidden INTEGER NOT NULL);
          INSERT INTO photo_preferences VALUES(0);
          CREATE TEMP VIEW visible_photo AS SELECT * FROM active_photo
          WHERE hidden=0 OR (SELECT show_hidden FROM photo_preferences);",
     )?;
-    Ok(db)
+    Ok(())
 }
 
 /// Bestehende Sammlungen und wiederhergestellte Sicherungen durchlaufen dieselben Schritte.
@@ -159,7 +184,7 @@ fn score(terms: &str, words: &[String]) -> u64 {
     })
 }
 
-#[derive(Serialize, Deserialize, Default, Debug)]
+#[derive(Serialize, Deserialize, Default, Debug, Clone)]
 pub struct Fields {
     pub code: String,
     pub mineral: String,
@@ -243,6 +268,30 @@ pub fn duplicate(db: &Connection, code: &str, exclude: Option<i64>) -> Result<Op
         .optional()?)
 }
 
+/// Regeln des Editors. Sie gelten auch für Vorschläge eines KI-Assistenten.
+pub(crate) fn check(f: &Fields, lang: Language) -> Result<()> {
+    ensure!(
+        !f.mineral.trim().is_empty(),
+        lang.t("Bitte das Mineral eintragen.", "Enter the mineral name.")
+    );
+    ensure!(
+        matches!(f.kind.as_str(), "" | "Eigenfund" | "Kauf" | "Tausch"),
+        lang.t("Ungültige Erwerbsart.", "Invalid acquisition type.")
+    );
+    ensure!(
+        f.year.is_empty() || (f.year.len() == 4 && f.year.bytes().all(|c| c.is_ascii_digit())),
+        lang.t(
+            "Bitte das Jahr vierstellig eintragen.",
+            "Enter a four-digit year."
+        )
+    );
+    ensure!(
+        f.cents.is_none_or(|x| (0..=9007199254740991).contains(&x)),
+        lang.t("Ungültiger Wert.", "Invalid value.")
+    );
+    Ok(())
+}
+
 pub fn save(
     db: &mut Connection,
     id: Option<i64>,
@@ -265,19 +314,7 @@ pub(crate) fn save_with_label(
     f.code = f.code.trim().to_owned();
     f.mineral = f.mineral.trim().to_owned();
     f.place = f.place.trim().to_owned();
-    ensure!(!f.mineral.is_empty(), "Bitte das Mineral eintragen.");
-    ensure!(
-        matches!(f.kind.as_str(), "" | "Eigenfund" | "Kauf" | "Tausch"),
-        "Ungültige Erwerbsart."
-    );
-    ensure!(
-        f.year.is_empty() || (f.year.len() == 4 && f.year.bytes().all(|c| c.is_ascii_digit())),
-        "Bitte das Jahr vierstellig eintragen."
-    );
-    ensure!(
-        f.cents.is_none_or(|x| (0..=9007199254740991).contains(&x)),
-        "Ungültiger Wert."
-    );
+    check(&f, Language::De)?;
     let changed = if let Some(id) = id {
         let (old, currency): (String, String) = tx.query_row(
             "SELECT code,currency FROM active_specimen WHERE id=?",
@@ -365,6 +402,13 @@ pub struct Filter {
     pub photos: bool,
     pub sort: String,
     pub desc: bool,
+    /// Teil des Fundortnamens.
+    #[serde(skip)]
+    pub place_name: String,
+    /// Wörter aus `q` dürfen nicht nur im Erwerb vorkommen, sonst verriete ihn der Treffer.
+    /// `q` kennt keine Ausschlüsse. Ausgeschlossener Text aus `rules` bliebe ungeprüft.
+    #[serde(skip)]
+    pub hide_acquisition: bool,
 }
 
 /// Pro Feld und Wert entscheidet das letzte Vorzeichen. Bei „enthält“
@@ -491,6 +535,10 @@ pub fn find(db: &Connection, f: Filter) -> Result<Vec<i64>> {
     if !exclude.is_empty() {
         clauses.push(text_clause(&exclude, TextMatch::None, &mut args)?);
     }
+    if !f.place_name.is_empty() {
+        clauses.push("instr(lower_unicode(coalesce(p.name,'')), ?) > 0".into());
+        args.push(f.place_name.to_lowercase());
+    }
     // Die Suche steht vorn, damit SQLite den Index nur einmal befragt.
     let from = if !words.is_empty() || exclude.iter().any(|w| w.chars().count() < 3) {
         "search CROSS JOIN active_specimen s ON s.id=search.rowid"
@@ -499,7 +547,12 @@ pub fn find(db: &Connection, f: Filter) -> Result<Vec<i64>> {
     };
     // Nach Relevanz ordnet die Liste nur, solange keine Spalte gewählt ist.
     let ranked = f.sort == "rank" && !words.is_empty();
-    let terms = if ranked { "terms" } else { "''" };
+    let hide_acquisition = f.hide_acquisition && !words.is_empty();
+    let terms = if ranked || hide_acquisition {
+        "terms"
+    } else {
+        "''"
+    };
     for ((field, exclude), values) in groups {
         // Fehlende Zuordnungen bleiben bei Ausschlüssen erhalten, außer wenn
         // ausdrücklich der leere Wert ("Ohne Angabe") ausgeschlossen wird.
@@ -582,6 +635,14 @@ pub fn find(db: &Connection, f: Filter) -> Result<Vec<i64>> {
             ))
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
+    if hide_acquisition {
+        hits.retain_mut(|(_, terms, _)| {
+            // Der Erwerb ist das sechste Feld. Ein Trennzeichen in der Quelle verschiebt die Grenze nicht.
+            let acquisition = terms.match_indices(SEPARATOR).nth(4);
+            terms.truncate(acquisition.map_or(0, |(at, _)| at));
+            words.iter().all(|word| terms.contains(word.as_str()))
+        });
+    }
     if ranked {
         // Stabil: Gleich gute Treffer bleiben in der Reihenfolge des Katalogs.
         hits.sort_by_cached_key(|(_, terms, starred)| {
@@ -628,6 +689,13 @@ pub fn detail(db: &Connection, id: i64) -> Result<Value> {
     data["photos"] = json!(photos);
     data["label"] = crate::label_data::detail(db, id)?;
     Ok(data)
+}
+
+pub fn photo_path(db: &Connection, id: i64) -> Result<PathBuf> {
+    let path: String = db.query_row("SELECT path FROM visible_photo WHERE id=?", [id], |r| {
+        r.get(0)
+    })?;
+    Ok(path.into())
 }
 
 pub fn meta(db: &Connection) -> Result<Value> {

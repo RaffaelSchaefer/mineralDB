@@ -29,6 +29,16 @@ tempfile = "3"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 tauri-plugin-updater = "2"
 tauri-plugin-opener = "2"
+# MCP-Server (`--mcp`). tokio, base64 und dirs stehen über Tauri bereits in Cargo.lock.
+rmcp = { version = "3", default-features = false, features = ["macros", "server", "transport-io"] }
+tokio = { version = "1", features = ["rt"] }
+base64 = "0.23"
+dirs = "7"
+# Etikettenvorschau ohne Fenster. Dieselben Layoutfunktionen und Schriften wie im Editor.
+rquickjs = "0.15"
+ttf-parser = "0.25"
+tiny-skia = "0.12"
+svgtypes = "0.16"
 
 [target.'cfg(target_os = "windows")'.dependencies]
 # Windows rendert jede PDF-Seite für den im nativen Druckdialog gewählten Drucker.

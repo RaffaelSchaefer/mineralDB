@@ -1,0 +1,13 @@
+.proposalSheet .proposedPrint {
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.proposedPrint .previewNavigation {
+  flex-wrap: wrap;
+  padding-block: 6px;
+}
+.proposedPrint .labelStage {
+  margin: 0;
+  height: clamp(230px, 100vh - 530px, 540px);
+  padding: 18px;
+}

@@ -1,9 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { settingsGroups } from "../src/settingsSearch.ts";
+import { settingsGroups, settingsTabs } from "../src/settingsSearch.ts";
 
-const collection = { count: 12, unassigned: 3, mapEnabled: true };
-const empty = { count: 0, unassigned: 0, mapEnabled: true };
+const collection = {
+  count: 12,
+  unassigned: 3,
+  mapEnabled: true,
+  mcp: false,
+};
+const empty = { ...collection, count: 0, unassigned: 0 };
 const withoutMap = { ...collection, mapEnabled: false };
 
 function ids(query, tab = "Allgemein", context = collection) {
@@ -68,6 +73,50 @@ test("a hidden map offers the map switch instead of location suggestions", () =>
     "mapEnabled",
   ]);
   assert.ok(!ids("", "Funktionen", withoutMap).includes("locationSuggestions"));
+});
+
+test("setup and acquisition appear only after allowing access for AI assistants", () => {
+  const rows = ["mcp", "mcpAcquisition", "mcpConfig", "mcpCommand"];
+  const allowed = { ...collection, mcp: true };
+  for (const query of [
+    "MCP",
+    "Claude",
+    "KI-Assistenten",
+    "AI assistants",
+    "Experimente",
+    "Experiments",
+  ]) {
+    assert.deepEqual(ids(query), ["mcp"], query);
+    assert.deepEqual(ids(query, "Fotos", allowed), rows, query);
+  }
+  assert.ok(settingsTabs.includes("Experimente"));
+  assert.deepEqual(ids("", "Experimente"), ["mcp"]);
+  assert.deepEqual(ids("", "Experimente", allowed), rows);
+  assert.ok(!ids("", "Funktionen", allowed).some((id) => rows.includes(id)));
+  for (const query of ["nur lesen", "Read only", "vorschlagen ändern"])
+    assert.deepEqual(ids(query), ["mcp"], query);
+});
+
+test("AI access descriptions and individual setup actions are searchable in either language", () => {
+  const allowed = { ...collection, mcp: true };
+  for (const query of [
+    "KI Fotovorschauen",
+    "KI Etikettendesigns",
+    "AI print jobs",
+    "AI photo previews",
+    "KI Vorschläge",
+  ])
+    assert.deepEqual(ids(query), ["mcp"], query);
+  for (const [query, row] of [
+    ["Eintrag kopieren", "mcpConfig"],
+    ["Copy entry", "mcpConfig"],
+    ["Befehl kopieren", "mcpCommand"],
+    ["Copy command", "mcpCommand"],
+    ["Erwerbsart", "mcpAcquisition"],
+  ]) {
+    assert.deepEqual(ids(query, "Fotos", allowed), [row], query);
+    assert.deepEqual(ids(query), [], query);
+  }
 });
 
 test("data and photo actions depend on the collection and unmatched files", () => {

@@ -1,0 +1,676 @@
+//! Lokaler MCP-Server. Ein KI-Assistent startet die App mit `--mcp` und fragt die Sammlung über
+//! stdin und stdout ab, auch neben dem geöffneten Fenster. Die Datenbank liest er nur, Änderungen
+//! schlägt er vor, siehe `proposals`.
+//! Texte für den Assistenten sind englisch, er antwortet in der Sprache des Gesprächs.
+use crate::{
+    catalog, files, label_data,
+    mcp_labels::{Prepare, Print, Show},
+    proposals::{self, Proposal},
+    DATABASE,
+};
+use anyhow::{anyhow, ensure, Context};
+use base64::{prelude::BASE64_STANDARD, Engine};
+use rmcp::{
+    handler::server::wrapper::Parameters,
+    model::{ContentBlock, IntoContents},
+    schemars, tool, tool_handler, tool_router, ServerHandler, ServiceExt,
+};
+use rusqlite::Connection;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Map, Value};
+use std::path::{Path, PathBuf};
+
+/// Freigaben aus den Einstellungen, als Dateien neben der Datenbank. Dieser Prozess kann die
+/// Einstellungen der Oberfläche nicht lesen.
+pub(crate) const ENABLED: &str = "KI-Zugriff.erlaubt";
+pub(crate) const SUGGEST: &str = "KI-Vorschlag.erlaubt";
+pub(crate) const ACQUISITION: &str = "KI-Erwerb.erlaubt";
+
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub enum Access {
+    Off,
+    Read,
+    Suggest,
+}
+
+impl Access {
+    pub(crate) fn of(folder: &Path) -> Self {
+        if !folder.join(ENABLED).is_file() {
+            Self::Off
+        } else if folder.join(SUGGEST).is_file() {
+            Self::Suggest
+        } else {
+            Self::Read
+        }
+    }
+}
+
+const ACQUISITION_HIDDEN: &str =
+    "The user does not share acquisition and value. Only the user can \
+    change this in Crystal journey, in the settings for AI assistants.";
+
+/// Programmpfad für die Einrichtung im Assistenten. Ein AppImage hängt das Programm nur
+/// vorübergehend ein, dort zählt der Pfad des Pakets.
+pub(crate) fn command() -> String {
+    std::env::var_os("APPIMAGE")
+        .map(PathBuf::from)
+        .or_else(|| std::env::current_exe().ok())
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned()
+}
+
+/// Läuft, bis der Assistent stdin schließt.
+pub fn serve(folder: PathBuf) -> anyhow::Result<()> {
+    // Ein Thread genügt und dekodiert nie zwei große Fotos zugleich.
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?
+        .block_on(async {
+            let service = Server { folder }.serve(rmcp::transport::stdio()).await?;
+            service.waiting().await?;
+            Ok(())
+        })
+}
+
+struct Server {
+    folder: PathBuf,
+}
+
+/// Fehler gehen als Text an den Assistenten, damit er sie erklären kann.
+struct Failure(anyhow::Error);
+
+impl<E: Into<anyhow::Error>> From<E> for Failure {
+    fn from(error: E) -> Self {
+        Self(error.into())
+    }
+}
+
+impl IntoContents for Failure {
+    fn into_contents(self) -> Vec<ContentBlock> {
+        vec![ContentBlock::text(format!("{:#}", self.0))]
+    }
+}
+
+/// Treffer oder Namen pro Aufruf, wenn der Assistent nichts angibt.
+fn page() -> usize {
+    25
+}
+
+// Auswahllisten stehen direkt im Feld, nicht jedes Programm löst `$ref` auf.
+#[derive(Deserialize, Default, Clone, Copy, PartialEq, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+#[schemars(inline)]
+enum Sort {
+    #[default]
+    Relevance,
+    Code,
+    Mineral,
+    Locality,
+    Country,
+    Value,
+}
+
+#[derive(Deserialize, Default, schemars::JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+struct Search {
+    /// Words that must all occur in the number, mineral, companions, locality or form. Parts of words match too.
+    query: String,
+    /// Exact mineral name as spelled in the collection, for example "Fluorit".
+    mineral: String,
+    /// Exact German country name, for example "Deutschland".
+    country: String,
+    /// Part of the locality name, for example "Grube Clara".
+    locality: String,
+    /// Part of the companions, for example "Quarz".
+    companions: String,
+    /// Part of the form, for example "Kristall".
+    form: String,
+    /// Only specimens with a photo.
+    with_photo: bool,
+    /// `relevance` (default) puts the best match for `query` first, `code` is the natural order of specimen numbers. `value` compares in euros and needs access to acquisition and value.
+    sort: Sort,
+    descending: bool,
+    /// Specimens per call, 100 at most.
+    #[serde(default = "page")]
+    limit: usize,
+    /// Specimens to skip, for the next page.
+    offset: usize,
+}
+
+#[derive(Deserialize, Clone, Copy, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+#[schemars(inline)]
+enum Field {
+    Mineral,
+    Country,
+    Locality,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct Values {
+    field: Field,
+    /// Only names that contain this text, ignoring case.
+    #[serde(default)]
+    contains: String,
+    /// Names per call, 200 at most.
+    #[serde(default = "page")]
+    limit: usize,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct Page {
+    /// Specimens per call, 100 at most.
+    #[serde(default = "page")]
+    limit: usize,
+    /// Specimens to skip, for the next page.
+    #[serde(default)]
+    offset: usize,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct SpecimenId {
+    /// `id` from search_specimens, not the specimen number.
+    id: i64,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct PhotoId {
+    /// `photo_id` from search_specimens or get_specimen.
+    photo_id: i64,
+}
+
+// Fehlende Angaben sind ohnehin erlaubt, und nicht jedes Programm versteht Typlisten mit „null“.
+pub(crate) fn without_null(schema: &mut schemars::Schema) {
+    let properties = schema.get_mut("properties").and_then(Value::as_object_mut);
+    for property in properties.into_iter().flat_map(Map::values_mut) {
+        if let Some(name) = property["type"][0].as_str().map(str::to_owned) {
+            property["type"] = name.into();
+        }
+    }
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(inline, transform = without_null)]
+struct Change {
+    /// `id` from search_specimens to change that specimen. Leave it out for a new specimen.
+    id: Option<i64>,
+    /// Specimen number.
+    code: Option<String>,
+    /// Required for a new specimen.
+    mineral: Option<String>,
+    /// From the place to the country, separated by commas, for example "Grube Clara, Oberwolfach, Schwarzwald, Deutschland".
+    locality: Option<String>,
+    /// Associated minerals, for example "Quarz, Baryt".
+    companions: Option<String>,
+    /// Habit, size and notes, for example "Zwilling, 51 mm × 22 mm".
+    form: Option<String>,
+    /// "Eigenfund" (self-collected), "Kauf" (purchase) or "Tausch" (trade).
+    acquisition: Option<String>,
+    /// Where or from whom the specimen was acquired.
+    source: Option<String>,
+    /// Year of acquisition, four digits.
+    year: Option<String>,
+    /// Price paid or traded for, as text with its currency, for example "20 €".
+    price: Option<String>,
+    /// Value in euros. For an existing specimen in its own currency, which can be DM.
+    value: Option<f64>,
+}
+
+impl Change {
+    fn proposal(self, db: &Connection, acquisition: bool) -> anyhow::Result<Proposal> {
+        let before =
+            proposals::current(db, self.id).context("There is no specimen with this id")?;
+        let mut after = before.clone();
+        let hidden = self.acquisition.is_some()
+            || self.source.is_some()
+            || self.year.is_some()
+            || self.price.is_some()
+            || self.value.is_some();
+        ensure!(
+            acquisition || self.id.is_none() || !hidden,
+            ACQUISITION_HIDDEN
+        );
+        for (field, text) in [
+            (&mut after.code, self.code),
+            (&mut after.mineral, self.mineral),
+            (&mut after.place, self.locality),
+            (&mut after.companions, self.companions),
+            (&mut after.form, self.form),
+            (&mut after.kind, self.acquisition),
+            (&mut after.source, self.source),
+            (&mut after.year, self.year),
+            (&mut after.price, self.price),
+        ] {
+            if let Some(text) = text {
+                *field = text.trim().into();
+            }
+        }
+        if let Some(value) = self.value {
+            after.cents = Some((value * 100.0).round() as i64);
+        }
+        let proposal = Proposal {
+            id: self.id,
+            before,
+            after,
+        };
+        proposal.check()?;
+        Ok(proposal)
+    }
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct Changes {
+    /// One entry per specimen, 50 at most. For an existing specimen name only what should change, an empty text clears a field.
+    changes: Vec<Change>,
+}
+
+/// Namen mit der Zahl ihrer Stufen, die häufigsten zuerst.
+fn tally(db: &Connection, field: Field, contains: &str) -> rusqlite::Result<Vec<Value>> {
+    let column = match field {
+        Field::Mineral => "s.mineral",
+        Field::Country => "p.country",
+        Field::Locality => "p.name",
+    };
+    db.prepare(&format!(
+        "SELECT {column},count(*) n FROM active_specimen s
+         LEFT JOIN resolved_place p ON p.id=s.place_id
+         WHERE {column}<>'' AND instr(lower_unicode({column}),?)>0
+         GROUP BY {column} ORDER BY n DESC,{column}"
+    ))?
+    .query_map([contains.trim().to_lowercase()], |r| {
+        Ok(json!({"name": r.get::<_, String>(0)?, "specimens": r.get::<_, i64>(1)?}))
+    })?
+    .collect()
+}
+
+/// Angaben einer Stufe. Leere Felder entfallen, Erwerb und Wert gibt es nur mit Freigabe.
+fn specimen(row: &Value, acquisition: bool) -> Map<String, Value> {
+    let mut names = vec![
+        ("id", "id"),
+        ("code", "code"),
+        ("mineral", "mineral"),
+        ("companions", "companions"),
+        ("place", "locality"),
+        ("country", "country"),
+        ("form", "form"),
+        ("photo", "photo_id"),
+    ];
+    if acquisition {
+        names.extend([
+            ("kind", "acquisition"),
+            ("source", "source"),
+            ("year", "year"),
+            ("price", "price"),
+        ]);
+    }
+    let mut out: Map<_, _> = names
+        .into_iter()
+        .filter(|(key, _)| !row[key].is_null() && row[key] != "")
+        .map(|(key, name)| (name.to_owned(), row[key].clone()))
+        .collect();
+    if let Some(cents) = row["cents"].as_i64().filter(|_| acquisition) {
+        out.insert("value".into(), json!(cents as f64 / 100.0));
+        out.insert("currency".into(), row["currency"].clone());
+    }
+    out
+}
+
+impl Server {
+    /// Prüft die Freigaben bei jedem Aufruf, damit das Ausschalten sofort gilt. Die Verbindung
+    /// lebt nur für diesen Aufruf und hält weder Sperren noch die Datei fest.
+    fn open(&self) -> anyhow::Result<(Connection, bool)> {
+        ensure!(
+            Access::of(&self.folder) != Access::Off,
+            "Access is turned off. Only the user can turn it on in the Crystal journey app: \
+             Einstellungen > Experimente > KI-Assistenten (in English: Settings > Experiments > \
+             AI assistants)."
+        );
+        let db = catalog::open_read_only(&self.folder.join(DATABASE)).map_err(|error| {
+            // SQLite nennt den vollen Pfad. Er gehört ins Protokoll des Programms, nicht zum Anbieter.
+            eprintln!("{error:#}");
+            anyhow!(
+                "The collection could not be read. Ask the user to start Crystal journey once \
+                 and then to restart this AI assistant."
+            )
+        })?;
+        Ok((db, self.folder.join(ACQUISITION).is_file()))
+    }
+
+    fn for_suggestions(&self) -> anyhow::Result<(Connection, bool)> {
+        let access = self.open()?;
+        ensure!(
+            Access::of(&self.folder) == Access::Suggest,
+            "The user allows reading only. Only the user can allow suggestions in Crystal journey, \
+             in the settings for AI assistants."
+        );
+        Ok(access)
+    }
+
+    fn suggest(&self, changes: Vec<Change>) -> anyhow::Result<String> {
+        let (db, acquisition) = self.for_suggestions()?;
+        let total = changes.len();
+        ensure!(
+            (1..=50).contains(&total),
+            "Suggest 1 to 50 changes at once."
+        );
+        let mut proposals = vec![];
+        for (n, change) in (1..).zip(changes) {
+            let proposal = change
+                .proposal(&db, acquisition)
+                .with_context(|| format!("Nothing was suggested because of change {n}"))?;
+            if !proposal.changes().is_empty() {
+                proposals.push(proposal);
+            }
+        }
+        let (waiting, _) = self.submit(&proposals)?;
+        Ok(json!({
+            "suggested": proposals.len(),
+            "unchanged": total - proposals.len(),
+            "waiting": waiting,
+            "next_step": "Nothing is saved yet. The user accepts or discards the suggestions in \
+                Crystal journey under \"KI-Vorschläge\" (in English: \"AI suggestions\").",
+        })
+        .to_string())
+    }
+
+    fn submit(&self, proposals: &[impl Serialize]) -> anyhow::Result<(usize, Vec<String>)> {
+        let waiting = proposals::waiting(&self.folder)?.len() + proposals.len();
+        ensure!(
+            waiting <= proposals::MOST,
+            "Nothing was suggested because too many suggestions are still waiting. Ask the user to \
+             review them in Crystal journey first."
+        );
+        let names = proposals::submit(&self.folder, proposals).map_err(|error| {
+            // Auch hier stünde der volle Pfad in der Meldung.
+            eprintln!("{error:#}");
+            anyhow!("The suggestions could not be stored on this computer.")
+        })?;
+        Ok((waiting, names))
+    }
+}
+
+#[tool_router]
+impl Server {
+    /// Size of the collection and its most common minerals and countries.
+    #[tool(annotations(
+        title = "Collection overview",
+        read_only_hint = true,
+        open_world_hint = false
+    ))]
+    fn collection_overview(&self) -> Result<String, Failure> {
+        let (db, _) = self.open()?;
+        let (specimens, photos): (i64, i64) = db.query_row(
+            "SELECT count(*),(SELECT count(DISTINCT specimen_id) FROM visible_photo)
+             FROM active_specimen",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        let minerals = tally(&db, Field::Mineral, "")?;
+        let countries = tally(&db, Field::Country, "")?;
+        Ok(json!({
+            "specimens": specimens,
+            "specimens_with_photos": photos,
+            "minerals": minerals.len(),
+            "countries": countries.len(),
+            "localities": tally(&db, Field::Locality, "")?.len(),
+            "most_common_minerals": minerals.iter().take(20).collect::<Vec<_>>(),
+            "most_common_countries": countries.iter().take(20).collect::<Vec<_>>(),
+        })
+        .to_string())
+    }
+
+    /// Find specimens. All filters apply together. `total` counts every match, so it also answers "how many" questions.
+    #[tool(annotations(
+        title = "Search specimens",
+        read_only_hint = true,
+        open_world_hint = false
+    ))]
+    fn search_specimens(&self, Parameters(search): Parameters<Search>) -> Result<String, Failure> {
+        let (db, acquisition) = self.open()?;
+        if search.sort == Sort::Value && !acquisition {
+            return Err(anyhow!(ACQUISITION_HIDDEN).into());
+        }
+        let contains = |field, value: &str| {
+            (!value.trim().is_empty()).then(|| catalog::Rule {
+                field,
+                value: value.into(),
+                exclude: false,
+            })
+        };
+        let ids = catalog::find(
+            &db,
+            catalog::Filter {
+                q: search.query,
+                mineral: search.mineral.trim().into(),
+                country: search.country.trim().into(),
+                place_name: search.locality.trim().into(),
+                rules: [
+                    contains(catalog::FilterField::Companions, &search.companions),
+                    contains(catalog::FilterField::Form, &search.form),
+                ]
+                .into_iter()
+                .flatten()
+                .collect(),
+                photos: search.with_photo,
+                sort: match search.sort {
+                    Sort::Relevance => "rank",
+                    Sort::Code => "code",
+                    Sort::Mineral => "mineral",
+                    Sort::Locality => "place",
+                    Sort::Country => "country",
+                    Sort::Value => "value",
+                }
+                .into(),
+                desc: search.descending,
+                hide_acquisition: !acquisition,
+                ..Default::default()
+            },
+        )?;
+        let total = ids.len();
+        let page = ids
+            .into_iter()
+            .skip(search.offset)
+            .take(search.limit.clamp(1, 100))
+            .collect();
+        let specimens: Vec<_> = catalog::rows(&db, page)?
+            .iter()
+            .map(|row| specimen(row, acquisition))
+            .collect();
+        Ok(json!({"total": total, "offset": search.offset, "specimens": specimens}).to_string())
+    }
+
+    /// List the minerals, countries or localities of the collection with their number of specimens, most common first. Use it to find the exact spelling for search_specimens.
+    #[tool(annotations(title = "List names", read_only_hint = true, open_world_hint = false))]
+    fn list_values(&self, Parameters(values): Parameters<Values>) -> Result<String, Failure> {
+        let (db, _) = self.open()?;
+        let mut names = tally(&db, values.field, &values.contains)?;
+        let total = names.len();
+        names.truncate(values.limit.clamp(1, 200));
+        Ok(json!({"total": total, "values": names}).to_string())
+    }
+
+    /// Everything the user shares about one specimen, including saved coordinates, photos and the box size in millimetres that its label is printed for.
+    #[tool(annotations(title = "Get specimen", read_only_hint = true, open_world_hint = false))]
+    fn get_specimen(
+        &self,
+        Parameters(SpecimenId { id }): Parameters<SpecimenId>,
+    ) -> Result<String, Failure> {
+        let (db, acquisition) = self.open()?;
+        let detail = catalog::detail(&db, id)
+            .with_context(|| format!("There is no specimen with id {id}"))?;
+        // `original` bleibt weg: Die Importzeile enthält Preise und absolute Fotopfade.
+        let mut row = detail["fields"].clone();
+        row["id"] = json!(id);
+        row["country"] = detail["country"].clone();
+        let mut out = specimen(&row, acquisition);
+        if let Some(place) = detail["placeId"].as_i64() {
+            let (lat, lon, atlas): (Option<f64>, Option<f64>, Option<String>) = db.query_row(
+                "SELECT lat,lon,atlas_url FROM place WHERE id=?",
+                [place],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )?;
+            if let (Some(lat), Some(lon)) = (lat, lon) {
+                out.insert("coordinates".into(), json!({"lat": lat, "lon": lon}));
+            }
+            if let Some(url) = atlas {
+                out.insert("mineralienatlas_url".into(), json!(url));
+            }
+        }
+        let label = &detail["label"];
+        if !label["size"].is_null() {
+            out.insert("box_size_mm".into(), label["size"].clone());
+        }
+        // Der Vorbesitz nennt wie die Quelle einen Dritten.
+        if let Some(owner) = label["provenance"].as_str().filter(|_| acquisition) {
+            if !owner.is_empty() {
+                out.insert("previous_owner".into(), json!(owner));
+            }
+        }
+        let photos: Vec<_> = detail["photos"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|photo| {
+                // Nur der Dateiname. Der Pfad verriete Benutzer- und Ordnernamen.
+                let name = photo["path"]
+                    .as_str()
+                    .and_then(|p| p.rsplit(['/', '\\']).next());
+                json!({"photo_id": photo["id"], "file_name": name, "favorite": photo["favorite"]})
+            })
+            .collect();
+        if !photos.is_empty() {
+            out.insert("photos".into(), json!(photos));
+        }
+        Ok(Value::from(out).to_string())
+    }
+
+    /// The user's label list: specimens waiting to be printed as labels, in the order they were added. `box_size_mm` is the box the label has to fit, without it the default of the print job applies. The list and the box sizes can only be changed by the user in Crystal journey.
+    #[tool(annotations(title = "Label list", read_only_hint = true, open_world_hint = false))]
+    fn label_list(
+        &self,
+        Parameters(Page { limit, offset }): Parameters<Page>,
+    ) -> Result<String, Failure> {
+        let (db, _) = self.open()?;
+        let queue = label_data::queue(&db)?;
+        let queue = queue.as_array().map(Vec::as_slice).unwrap_or_default();
+        let specimens: Vec<_> = queue
+            .iter()
+            .skip(offset)
+            .take(limit.clamp(1, 100))
+            .map(|row| {
+                let mut out =
+                    json!({"id": row["id"], "code": row["code"], "mineral": row["mineral"]});
+                if !row["size"].is_null() {
+                    out["box_size_mm"] = row["size"].clone();
+                }
+                out
+            })
+            .collect();
+        Ok(json!({"total": queue.len(), "offset": offset, "specimens": specimens}).to_string())
+    }
+
+    /// Create an editable label design for review in AI suggestions. Returns a design_id for show_design and layout_print while pending. No existing design is changed.
+    #[tool(annotations(
+        title = "Prepare label design",
+        read_only_hint = false,
+        destructive_hint = false,
+        open_world_hint = false
+    ))]
+    fn prepare_design(&self, Parameters(input): Parameters<Prepare>) -> Result<String, Failure> {
+        let (db, _) = self.for_suggestions()?;
+        let layout = input.layout(&db)?;
+        let (_, names) = self.submit(&[json!({"design": layout})])?;
+        Ok(json!({
+            "design_id": names[0],
+            "next_step": "Preview with show_design or use layout_print before accepting or discarding \
+                this draft. Accept it in AI suggestions to save a new design."
+        })
+        .to_string())
+    }
+
+    /// Show a PNG preview of one label. Uses a sample if no preview specimen was selected. Acquisition year and previous owner require separate permission.
+    #[tool(annotations(
+        title = "Show label design",
+        read_only_hint = true,
+        open_world_hint = false
+    ))]
+    fn show_design(&self, Parameters(input): Parameters<Show>) -> Result<ContentBlock, Failure> {
+        let (db, acquisition) = self.open()?;
+        let png = input.png(&db, &self.folder, acquisition)?;
+        Ok(ContentBlock::image(
+            BASE64_STANDARD.encode(png),
+            "image/png",
+        ))
+    }
+
+    /// Lay out a separate print job in AI suggestions, respecting individual box sizes. Returns page count and up to 100 positions in mm on the first sheet. Only the user can print or save a PDF in the app. Leaves the label list untouched.
+    #[tool(annotations(
+        title = "Lay out print job",
+        read_only_hint = false,
+        destructive_hint = false,
+        open_world_hint = false
+    ))]
+    fn layout_print(&self, Parameters(input): Parameters<Print>) -> Result<String, Failure> {
+        let (db, _) = self.for_suggestions()?;
+        let (job, mut result) = input.plan(&db, &self.folder)?;
+        let (_, names) = self.submit(&[json!({"print":job})])?;
+        result["job_id"] = json!(names[0]);
+        result["next_step"] = json!(
+            "Review this job in Crystal journey under AI suggestions (KI-Vorschläge). \
+             Nothing has been printed."
+        );
+        Ok(result.to_string())
+    }
+
+    /// Show a photo of a specimen as a small preview, 480 pixels at most.
+    #[tool(annotations(title = "Get photo", read_only_hint = true, open_world_hint = false))]
+    fn get_photo(
+        &self,
+        Parameters(PhotoId { photo_id }): Parameters<PhotoId>,
+    ) -> Result<ContentBlock, Failure> {
+        let (db, _) = self.open()?;
+        let path = catalog::photo_path(&db, photo_id)
+            .with_context(|| format!("There is no photo with id {photo_id}"))?;
+        let jpeg = files::image(&path, true)?;
+        Ok(ContentBlock::image(
+            BASE64_STANDARD.encode(jpeg),
+            "image/jpeg",
+        ))
+    }
+
+    /// Suggest new specimens or changes to existing ones. Nothing is saved until the user accepts the suggestions in Crystal journey. If one change is invalid, none is suggested.
+    #[tool(annotations(
+        title = "Suggest changes",
+        read_only_hint = false,
+        destructive_hint = false,
+        open_world_hint = false
+    ))]
+    fn suggest_changes(
+        &self,
+        Parameters(Changes { changes }): Parameters<Changes>,
+    ) -> Result<String, Failure> {
+        Ok(self.suggest(changes)?)
+    }
+}
+
+#[tool_handler(
+    name = "crystal-journey",
+    instructions = "Access to the user's own mineral collection in the desktop app \
+Crystal journey. A specimen (German: Stufe) has a number (code), a mineral, companions (associated \
+minerals, German: Paragenese), a locality with country and a form (habit, size and notes, German: \
+Ausprägung). Names are stored as the user typed them, mostly in German: search for Fluorit, not \
+fluorite, and for Deutschland, not Germany. If a search finds nothing, look up the spelling with \
+list_values. Localities are free text with many variants, so search for their most distinctive part. \
+Use prepare_design for a new label design, show_design for its preview and layout_print for a separate print job. \
+suggest_changes saves nothing by itself, the user reviews every suggestion in the app. Suggest only \
+what the user asked for and spell minerals and localities like existing entries."
+)]
+impl ServerHandler for Server {}

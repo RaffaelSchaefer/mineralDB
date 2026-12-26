@@ -18,6 +18,7 @@ import {
   MessageBar,
   MessageBarBody,
   MessageBarActions,
+  CounterBadge,
 } from "@fluentui/react-components";
 import {
   Navigation20Regular,
@@ -31,6 +32,8 @@ import {
   Delete20Filled,
   Tag20Regular,
   Tag20Filled,
+  BotSparkle20Regular,
+  BotSparkle20Filled,
   Bug20Regular,
   Lightbulb20Regular,
   Open16Regular,
@@ -81,12 +84,14 @@ import { TitleBar } from "./TitleBar";
 import "./style.css";
 
 const LabelStudio = lazy(() => import("./labels/LabelStudio"));
+const Proposals = lazy(() => import("./Proposals"));
 const MapPage = lazy(() => import("./MapPage"));
 const pages: [Page, FluentIcon, FluentIcon][] = [
   ["Sammlung", Library20Regular, Library20Filled],
   ["Fotos", ImageMultiple20Regular, ImageMultiple20Filled],
   ["Fundstellenkarte", Map20Regular, Map20Filled],
   ["Etiketten", Tag20Regular, Tag20Filled],
+  ["KI-Vorschläge", BotSparkle20Regular, BotSparkle20Filled],
   ["Papierkorb", Delete20Regular, Delete20Filled],
 ];
 const appearance = window.matchMedia("(prefers-color-scheme: dark)");
@@ -98,6 +103,7 @@ const pageTitles: Record<Page, string> = {
   Fotos: "Photos",
   Fundstellenkarte: "Locality map",
   Etiketten: "Labels",
+  "KI-Vorschläge": "AI suggestions",
   Papierkorb: "Trash",
   Einstellungen: "Settings",
 };
@@ -138,6 +144,26 @@ function App() {
   const meta = useQuery<Meta>("meta", {}, version, 0, revision);
   const m = meta.data;
   const countries = useMemo(() => countryTotals(m?.places ?? []), [m]);
+  const [proposals, setProposals] = useState<string[]>([]);
+  const suggesting = m?.mcp.access === "suggest";
+  useEffect(() => {
+    // ponytail: Der Assistent läuft in einem eigenen Prozess, deshalb alle drei Sekunden
+    // nachsehen. Ein Dateiwächter lohnt sich erst, wenn das auffällt.
+    let timer: ReturnType<typeof setTimeout>;
+    let live = true;
+    async function look() {
+      const names = await request<string[]>("proposalNames").catch(() => null);
+      if (!live) return;
+      if (names)
+        setProposals((old) => (old.join() === names.join() ? old : names));
+      if (suggesting) timer = setTimeout(look, 3000);
+    }
+    void look();
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [suggesting, revision]);
   const detail = useQuery<Detail>(
     "detail",
     id ? { id } : null,
@@ -631,6 +657,39 @@ function App() {
       );
     if (page === "Papierkorb")
       return <Trash refresh={refresh} notify={notify} version={cleanup} />;
+    if (page === "KI-Vorschläge")
+      return (
+        <Suspense fallback={<Spinner />}>
+          <Proposals
+            meta={m}
+            showSystem={
+              prefs.mineralFacts && prefs.factFields.includes("system")
+            }
+            settings={() =>
+              display(
+                visit(snapshot(), {
+                  page: "Einstellungen",
+                  filter: initial,
+                  focus: null,
+                  scroll: 0,
+                  settings: { tab: "Experimente", query: "", focusMcp: true },
+                }),
+              )
+            }
+            view={history.current.review}
+            setView={(review) =>
+              setHistory((h) => ({
+                ...h,
+                current: { ...h.current, review },
+              }))
+            }
+            revision={revision + proposals.join()}
+            open={open}
+            refresh={refreshInPlace}
+            notify={notify}
+          />
+        </Suspense>
+      );
     if (page === "Einstellungen")
       return (
         <Settings
@@ -731,18 +790,20 @@ function App() {
   }
   function pageButton(name: Page, Regular: FluentIcon, Filled: FluentIcon) {
     const label = pageTitle(name);
+    const waiting = name === "KI-Vorschläge" ? proposals.length : 0;
     return (
       <button
         key={name}
         data-tutorial={name}
         title={label}
-        aria-label={label}
+        aria-label={waiting ? `${label} (${number(waiting)})` : label}
         aria-current={page === name ? "page" : undefined}
         className="plain nav"
         onClick={() => navigate(name)}
       >
         {page === name ? <Filled /> : <Regular />}
         <span>{label}</span>
+        <CounterBadge count={waiting} size="small" />
       </button>
     );
   }
@@ -778,6 +839,7 @@ function App() {
   const theme = {
     ...(dark ? webDarkTheme : webLightTheme),
     fontFamilyBase: '"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif',
+    fontFamilyMonospace: "Consolas,ui-monospace,monospace",
     fontSizeBase300: ["13px", "14px", "17px"][prefs.size],
     lineHeightBase300: ["18px", "20px", "23px"][prefs.size],
   };
@@ -802,7 +864,14 @@ function App() {
             <Navigation20Regular />
           </button>
           {pages
-            .filter(([name]) => pageEnabled(name, prefs))
+            .filter(
+              ([name]) =>
+                pageEnabled(name, prefs) &&
+                (name !== "KI-Vorschläge" ||
+                  suggesting ||
+                  proposals.length > 0 ||
+                  page === name),
+            )
             .map((item) => pageButton(...item))}
           <div className="feedbackLinks">
             <span id="feedback-hint" hidden>

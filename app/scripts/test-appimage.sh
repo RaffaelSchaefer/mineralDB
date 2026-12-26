@@ -5,6 +5,7 @@ test "$#" -eq 1
 test -s "$1.sig"
 export XDG_DATA_HOME
 XDG_DATA_HOME=$(mktemp -d)
+node scripts/test-mcp.mjs "$1" --appimage-extract-and-run
 "$1" --appimage-extract-and-run &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT

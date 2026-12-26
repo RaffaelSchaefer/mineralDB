@@ -47,6 +47,7 @@
 .settingsHead .fui-TabList {
   margin-left: -10px;
   gap: 12px;
+  flex-wrap: wrap;
 }
 .settingsHead .fui-Tab {
   min-height: 46px;
@@ -109,6 +110,107 @@
 .settingsNote {
   max-width: none;
   margin-top: 8px;
+}
+.settingsGroup:has(.mcpAccess),
+.mcpSetup {
+  scroll-margin-block: 14px;
+}
+.mcpAccess {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+.mcpModes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
+  gap: 10px;
+}
+.mcpModes label {
+  display: flex;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--colorNeutralStroke1);
+  border-radius: 6px;
+  cursor: pointer;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.mcpModes input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: calc((var(--lineHeightBase300) - 16px) / 2) 0 0;
+  accent-color: var(--colorBrandBackground);
+  cursor: inherit;
+}
+.mcpModes label:hover {
+  background: var(--colorNeutralBackground1Hover);
+}
+.mcpModes label:has(:checked) {
+  border-color: var(--colorBrandStroke1);
+  background: var(--chosen);
+}
+.mcpModes label:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.mcpModes label > span > span {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+}
+.settingRow.mcpSetup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 16px;
+  padding-block: 10px;
+}
+.mcpDisclosure {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 34px;
+  overflow-wrap: anywhere;
+}
+.mcpDisclosure svg {
+  color: var(--muted);
+}
+.mcpDisclosure:hover strong {
+  color: var(--accent);
+}
+.mcpDisclosure[aria-expanded="true"] svg:last-child {
+  transform: rotate(90deg);
+}
+.mcpSetup > .fui-Button {
+  min-width: 11.5em;
+}
+.mcpSetup > div {
+  grid-column: 1 / -1;
+  padding-bottom: 6px;
+  overflow-wrap: anywhere;
+}
+.mcpSetup p {
+  max-width: 76ch;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.mcpSetup p[role="alert"] {
+  margin-top: 8px;
+  color: var(--colorStatusDangerForeground1);
+}
+.settingCode {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--borderRadiusMedium);
+  background: var(--panel);
+  font-family: var(--fontFamilyMonospace);
+  font-size: var(--fontSizeBase200);
+  line-height: var(--lineHeightBase300);
+  white-space: pre-wrap;
+  -webkit-user-select: text;
+  user-select: text;
 }
 .settingRow > .fui-Button,
 .settingRow > .fui-Switch {
@@ -297,13 +399,27 @@
     padding: 14px 16px;
   }
 }
-@container settings (max-width: 690px) {
-  .settingsHead .fui-Tab__icon,
-  .settingsTitle kbd {
+@container settings (max-width: 750px) {
+  .settingsHead .fui-Tab__icon {
     display: none;
   }
   .settingsHead .fui-TabList {
-    flex-wrap: wrap;
+    margin-left: -6px;
+  }
+  .settingsHead .fui-Tab {
+    padding-inline: 6px;
+  }
+}
+@container settings (max-width: 690px) {
+  .settingsTitle kbd {
+    display: none;
+  }
+  .mcpModes {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .mcpModes label {
+    padding: 9px 12px;
   }
 }
 @container settings (max-width: 540px) {
@@ -319,6 +435,10 @@
   .themeOptions,
   .fontSizeOptions {
     width: 100%;
+  }
+  .settingRow.mcpSetup {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
   }
 }
 .factControls {

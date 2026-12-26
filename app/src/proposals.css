@@ -1,0 +1,394 @@
+.proposalsEmpty h2 {
+  color: var(--colorNeutralForeground1);
+  font-size: 20px;
+}
+.proposalsEmpty .fui-Button {
+  margin-top: 6px;
+}
+.proposals {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  container: proposals / inline-size;
+}
+.reviewHeader,
+.reviewIdentity,
+.reviewActions,
+.reviewSteps,
+.reviewItemTitle,
+.reviewNote,
+.reviewPrivate summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.reviewHeader {
+  padding: 22px 24px 10px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.reviewHeader h1 {
+  margin-right: auto;
+}
+.reviewHeader .fui-SearchBox {
+  width: min(32%, 360px);
+  max-width: none;
+  min-height: 36px;
+}
+.reviewHeader .fui-MenuButton {
+  min-height: 36px;
+}
+.reviewFilters.fui-TabList {
+  padding: 0 14px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.reviewFilters .fui-Tab {
+  min-height: 46px;
+}
+.reviewCount {
+  margin-left: 4px;
+  font-variant-numeric: tabular-nums;
+  color: var(--colorNeutralForeground3);
+  font-weight: 400;
+}
+.reviewFilters [aria-selected="true"] .reviewCount,
+.reviewFilters [aria-selected="true"] .fui-Tab__content {
+  color: var(--accent);
+  font-weight: 600;
+}
+.reviewPanel {
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  border-top: 1px solid var(--line);
+}
+.proposalList.scroll {
+  flex: 0 0 clamp(230px, 30%, 385px);
+  min-width: 0;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+}
+.proposalList label {
+  cursor: pointer;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px 14px 22px;
+  border-bottom: 1px solid var(--line);
+}
+.proposalList label:hover {
+  background: var(--colorNeutralBackground1Hover);
+}
+.proposalList label:has(:checked) {
+  background: var(--chosen);
+}
+.proposalList label:has(:checked)::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  width: 4px;
+  height: 32px;
+  background: var(--accent);
+  border-radius: 0 4px 4px 0;
+}
+.proposalList input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.proposalList label:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.proposalList label > span {
+  flex: 1;
+  min-width: 0;
+}
+.proposalList svg {
+  color: var(--colorNeutralForeground3);
+  flex-shrink: 0;
+}
+.proposalList label:has(:checked) > svg:not(.reviewWarning) {
+  color: var(--accent);
+}
+.proposalList svg.reviewWarning {
+  color: var(--colorStatusWarningForeground1);
+}
+.proposalList small,
+.reviewItemTitle > * {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.proposalList small {
+  margin-top: 3px;
+  font-size: 0.93em;
+}
+.reviewItemTitle > span,
+.reviewName h2 span {
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fontSizeBase300);
+  font-weight: 400;
+  color: var(--colorNeutralForeground3);
+}
+.reviewItemTitle > span {
+  max-width: 42%;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+.proposalInspect {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  container: inspect / inline-size;
+}
+.proposalSheet {
+  padding: 30px clamp(20px, 4%, 48px);
+  overflow-wrap: anywhere;
+}
+.proposalSheet > * {
+  max-width: 960px;
+  margin-inline: auto;
+}
+.proposalSheet > * + *,
+.proposalIssue > * + * {
+  margin-top: 20px;
+}
+.reviewIdentity {
+  gap: 16px;
+  margin-bottom: 28px;
+}
+.reviewName {
+  flex: 1;
+  min-width: 0;
+}
+.reviewName h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+  font-size: max(22px, 1.4em);
+  line-height: 1.3;
+}
+.reviewName p {
+  margin-top: 4px;
+  color: var(--muted);
+}
+.reviewIdentity .fui-Button {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.reviewCrystal {
+  display: flex;
+  color: var(--accent);
+}
+.reviewCrystal:empty {
+  display: none;
+}
+.reviewCrystal .crystal {
+  width: 52px;
+  height: 52px;
+  stroke-width: 0.95;
+}
+.proposalComparison {
+  width: 100%;
+  table-layout: fixed;
+  text-align: left;
+  border-spacing: 0;
+  line-height: 1.5;
+}
+.proposalComparison :is(th, td) {
+  padding: 16px;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+.proposalComparison th {
+  font-weight: 600;
+}
+.proposalComparison thead th {
+  padding-block: 10px;
+  color: var(--muted);
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+}
+.proposalComparison th:first-child {
+  width: 21%;
+}
+.proposalComparison td {
+  white-space: pre-wrap;
+  color: var(--muted);
+}
+.proposalComparison :is(th, td):last-child {
+  width: 43%;
+  background: color-mix(in srgb, var(--chosen) 48%, var(--base));
+  color: var(--colorNeutralForeground1);
+}
+.proposalComparison thead th:last-child {
+  background: var(--chosen);
+  color: var(--colorBrandForeground2);
+}
+.missingValue {
+  color: var(--colorNeutralForeground3);
+}
+.clearedValue {
+  color: var(--colorStatusDangerForeground1);
+}
+.proposalFacts,
+.reviewPrivate .proposalFacts {
+  margin-block: 0;
+  gap: 0;
+  border-top: 1px solid var(--line);
+}
+.proposalFacts > div {
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line);
+}
+.reviewPrivate {
+  border-block: 1px solid var(--line);
+}
+.reviewPrivate summary {
+  padding: 14px 0;
+  list-style: none;
+}
+.reviewPrivate summary::-webkit-details-marker {
+  display: none;
+}
+.reviewPrivate summary svg:last-child {
+  margin-left: auto;
+}
+.reviewPrivate[open] summary svg:last-child {
+  transform: rotate(90deg);
+}
+.reviewPrivate[open] {
+  border-bottom: 0;
+}
+.reviewPrivate summary:hover {
+  color: var(--accent);
+}
+.reviewNote {
+  align-items: start;
+  color: var(--muted);
+}
+.reviewNote svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--accent);
+}
+.reviewActions {
+  padding: 16px 24px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--line);
+}
+.reviewSteps {
+  margin-right: auto;
+  gap: 4px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.reviewActions > .fui-Button {
+  min-height: 36px;
+}
+@container proposals (max-width: 900px) {
+  .reviewHeader {
+    padding: 14px 18px 6px;
+  }
+  .reviewFilters.fui-TabList {
+    padding-inline: 8px;
+    gap: 2px;
+  }
+  .proposalList label {
+    padding: 12px;
+    gap: 8px;
+  }
+  .reviewHeader .fui-SearchBox {
+    flex: 1;
+    max-width: 325px;
+    min-width: 0;
+  }
+}
+@container inspect (max-width: 660px) {
+  .proposalSheet {
+    padding: 20px 16px;
+  }
+  .reviewActions {
+    padding: 12px;
+  }
+  .reviewIdentity {
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .reviewCrystal .crystal {
+    width: 40px;
+    height: 40px;
+  }
+  .proposalComparison :is(th, td) {
+    padding: 10px 8px;
+  }
+  .proposalComparison th:first-child {
+    width: 26%;
+  }
+  .proposalComparison :is(th, td):last-child {
+    width: 39%;
+  }
+}
+@container inspect (max-width: 37em) {
+  .proposalComparison tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .proposalComparison :is(th, td):is(:first-child, :last-child) {
+    width: auto;
+  }
+  .proposalComparison th:first-child {
+    grid-column: 1 / -1;
+    border-bottom: 0;
+    padding-bottom: 4px;
+  }
+  .proposalComparison thead th:first-child {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .reviewActions > .fui-Button .fui-Button__icon {
+    display: none;
+  }
+}
+@container inspect (max-width: 430px) {
+  .reviewActions {
+    padding: 10px;
+    gap: 6px;
+  }
+  .reviewSteps {
+    width: 100%;
+    justify-content: center;
+  }
+  .reviewIdentity {
+    flex-wrap: wrap;
+  }
+  .reviewIdentity .fui-Button {
+    flex-basis: 100%;
+  }
+}
+@container proposals (max-width: 610px) {
+  .reviewHeader .fui-SearchBox {
+    flex: auto;
+    max-width: none;
+    order: 1;
+    width: 100%;
+  }
+  .reviewPanel {
+    flex-direction: column;
+  }
+  .proposalList.scroll {
+    flex-basis: 110px;
+    border-bottom: 1px solid var(--line);
+    border-right: 0;
+  }
+  .proposalInspect {
+    min-height: 0;
+  }
+}

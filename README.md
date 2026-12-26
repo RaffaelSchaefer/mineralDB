@@ -54,7 +54,7 @@ Bei leerer Sammlung erklärt der Rundgang, wie du Stufen anlegst, Fotos hinzufü
 - **Fotos ausblenden.** Über das Augensymbol blendest du ein Foto aus. Die Fotosortierung und der Excel-Export berücksichtigen nur sichtbare Bilder. Unter **Einstellungen → Fotos → Ausgeblendete Fotos anzeigen** kannst du alle Bilder auf diesem Gerät anzeigen und einzelne über „Einblenden“ wieder dauerhaft sichtbar machen. Die Sicherung enthält alle Verknüpfungen samt Markierungen. Die Originaldateien bleiben unverändert.
 - **Stufen am Fundort oder im Land anzeigen.** In den Details und auf der Karte öffnet „Stufen anzeigen“ die Sammlung am gewählten Fundort. Hat das Land weitere Stufen, kannst du sie über den Pfeil daneben aufrufen. Unter **Fundstellenkarte → Länder** siehst du die Zahl der Fundorte und Stufen je Land. Suche ein Land und klicke auf die Zeile, um alle zugehörigen Stufen in der Sammlung zu sehen.
 - **Fundstellenkarte** zeigt die Zahl der Stufen pro Punkt. Blaue Kreise stehen für die ungefähre Lage von Fundgebieten, grüne für gespeicherte Fundorte. Bei wenig Platz zeigt ein Kreis die Summe mehrerer Punkte. Ein Klick zoomt hinein und öffnet die zugehörigen Fundorte rechts.
-- In den **Einstellungen** durchsucht **Strg+F** oder **⌘F** alle vier Bereiche. Gib zum Beispiel „Etiketten“, „Schriftgröße“ oder „Backup“ ein. Du kannst Einstellungen direkt im Suchergebnis ändern. Mit **Esc** im Suchfeld kehrst du zum vorherigen Bereich zurück.
+- In den **Einstellungen** durchsucht **Strg+F** oder **⌘F** alle Bereiche. Gib zum Beispiel „Etiketten“, „Schriftgröße“ oder „Backup“ ein. Du kannst Einstellungen direkt im Suchergebnis ändern. Mit **Esc** im Suchfeld kehrst du zum vorherigen Bereich zurück.
 - Direkt über **Einstellungen** in der Seitenleiste findest du **Fehler melden** und **Funktionswunsch**. Beide öffnen den passenden GitHub-Entwurf im Standardbrowser. Bei Fehlern trägt die App ihre Version ein. Deine Sammlung bleibt lokal. Prüfe Text und Bilder vor dem Absenden auf private Angaben, denn das GitHub-Issue ist öffentlich.
 - Unter **Einstellungen → Funktionen** kannst du Fotogalerie, Fundstellenkarte, Etiketten und die Excel-Schaltfläche in der Sammlung einzeln ein- und ausschalten. Alle vier Funktionen sind anfangs aktiv. Deine Daten und Designs bleiben erhalten. Die vollständige Excel-Ausgabe unter **Einstellungen → Daten & Sicherung** bleibt verfügbar.
 - Unter **Einstellungen → Allgemein** änderst du Farbschema, Schriftgröße und Währungsanzeige. Unter **Daten & Sicherung** kannst du deine Sammlung sichern und wiederherstellen. Die Wiederherstellung überprüft die gewählte Sicherung und legt vorher eine Sicherheitskopie neben der aktiven Datenbank an. Die Einstellung der Anzeige bleibt pro Gerät lokal. Strg bzw. ⌘ und Plus oder Minus ändern die Schriftgröße.
@@ -130,6 +130,38 @@ Das [lokale Ortsverzeichnis](app/scripts/gazetteer.md) enthält öffentliche Aus
 Wähle einen Fundort rechts in der Liste oder über einen Kreis. Klicke dann auf die Karte oder füge Breitengrad und Längengrad zusammen in **Koordinaten** ein. Die App versteht zum Beispiel `46,36; 8,19`, `46.36, 8.19` und `46°21′36″N 8°11′24″O`. Ziehe die orange Markierung zum Korrigieren. Erst **Position speichern** übernimmt die Position für alle Stufen an diesem Fundort. Über den Stift kannst du sie später bearbeiten oder entfernen.
 
 OpenFreeMap liefert beim Öffnen online die Grundkarte. Daraus kann der Anbieter den angezeigten Kartenausschnitt ableiten. Die App sendet keine Sammlungszeilen, Fotos oder Ortsnamen an einen Geocoding-Dienst. Die manuelle Eingabe bleibt ohne Netz verfügbar.
+
+## KI-Assistenten
+
+Ein KI-Assistent wie Claude kann deine Sammlung auf Wunsch durchsuchen und Fragen dazu beantworten, etwa „Welche Fluorite aus dem Schwarzwald habe ich?“. Wenn du es erlaubst, kann er auch neue Stufen und Änderungen vorschlagen, Etiketten gestalten und Druckbögen vorbereiten. Die App bringt dafür einen lokalen Server für das [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) mit.
+
+1. Wähle unter **Einstellungen → Experimente → KI-Assistenten** den **Zugriff auf die Sammlung**. Er ist anfangs ausgeschaltet.
+   - **Nur lesen:** Der Assistent beantwortet Fragen und zeigt dir Vorschauen von Fotos und Etiketten.
+   - **Lesen und vorschlagen:** Er kann zusätzlich neue Stufen, Änderungen, Etikettendesigns und Druckaufträge vorschlagen.
+2. Verbinde den Assistenten.
+   - **Claude Desktop:** Klicke auf **Eintrag kopieren**. Öffne in Claude **Einstellungen → Entwickler → Konfiguration bearbeiten**, füge den Eintrag in die Datei ein und starte Claude neu. Enthält die Datei schon `mcpServers`, ergänze darin nur `crystal-journey`.
+   - **Claude Code:** Klicke auf **Befehl kopieren** und führe ihn einmal im Terminal aus.
+   - **Andere Programme** mit MCP-Unterstützung brauchen denselben Programmpfad und das Argument `--mcp`.
+3. Stelle dem Assistenten eine Frage zu deiner Sammlung. Crystal journey muss dafür nicht geöffnet sein.
+
+**Vorschläge.** Neue Stufen und Änderungen des Assistenten erscheinen in der Seitenleiste unter **KI-Vorschläge**, jeweils mit dem bisherigen und dem neuen Wert. In die Sammlung kommt nur, was du übernimmst. Ist die Nummer schon vergeben oder wurde die Stufe inzwischen geändert, bestätigst du den Vorschlag einzeln. Erwerb und Wert einer vorhandenen Stufe kann der Assistent nur ändern, wenn du sie einbezogen hast. Er kann nichts löschen, keine Fotos hinzufügen und weder die Etikettenliste noch Dosengrößen ändern. Übernommene Änderungen lassen sich nicht automatisch rückgängig machen. Sichere deine Sammlung deshalb, bevor du viele auf einmal übernimmst.
+
+**Etiketten.** Du kannst zum Beispiel sagen „Entwirf ein Etikett im Stil Kabinett mit dunkelgrünem Rahmen. Zeig es mir mit meiner Stufe A1. Plane anschließend für jede Stufe auf meiner Etikettenliste zwei Exemplare auf DIN A4.“
+
+- `prepare_design` legt einen Entwurf unter **KI-Vorschläge → Etiketten** ab. Mit **Design speichern** übernimmst du ihn als neues, bearbeitbares Design. Gleichnamige Designs und dein Standard bleiben erhalten.
+- `show_design` zeigt eine PNG-Vorschau mit einer Beispielstufe oder einer Stufe aus deiner Sammlung. Für die vier eingebauten Vorlagen genügt **Nur lesen**. Eigene gespeicherte Designs, Bilder und Links aus der Designbibliothek bleiben privat.
+- `layout_print` plant einen separaten Druckauftrag für bis zu 100 Stufen. Die Auswahl oder die aktuelle Etikettenliste bestimmt die Reihenfolge. Individuelle Dosengrößen haben Vorrang. Unter **KI-Vorschläge → Etiketten** kannst du den Bogen und einzelne Etiketten prüfen, ein PDF speichern oder selbst drucken. Der Auftrag bleibt dort, bis du ihn entfernst. Deine Etikettenliste bleibt unverändert.
+
+Solange der Entwurf unter **KI-Vorschläge** liegt, kann der Assistent seine `design_id` für Vorschauen und Druckaufträge verwenden. Wenn du den Entwurf speicherst oder verwirfst, behalten vorbereitete Druckaufträge ihre eigene Kopie. Die Sammelaktion zum Übernehmen überspringt Etikettendesigns und Druckaufträge.
+
+**Datenschutz.** Was der Assistent abfragt, geht an seinen Anbieter, bei Claude an Anthropic. Er kann Nummer, Mineral, Paragenese, Ausprägung, Fundort samt Koordinaten und Atlas-Link, die Dosengröße, die Etikettenliste, Etikettenvorschauen, die Dateinamen der Fotos und Fotovorschauen mit höchstens 480 Pixeln lesen. Erwerbsart, Quelle, Vorbesitz für Etiketten, Jahr, Preis und Wert erhält er erst mit **Erwerb und Wert einbeziehen**. Ausgeblendete Fotos, Dateipfade, der Papierkorb und die Originalzeilen des Imports bleiben immer privat. Freitexte liest er so, wie du sie eingetragen hast. Steht in der Ausprägung ein früherer Besitzer („ex. Coll. …“), erfährt er auch diesen Namen. Das Ausschalten gilt sofort. Bereits abgefragte Angaben kann die App nicht zurückholen.
+
+- Starte den Assistenten nach einem Update von Crystal journey neu, damit er die neue Version verwendet.
+- Der Eintrag enthält den Speicherort der App. Ziehe sie auf dem Mac deshalb zuerst nach „Programme“ und öffne sie dort. Wenn du die App oder das AppImage später verschiebst, kopiere den Eintrag erneut.
+- macOS kann beim ersten Foto fragen, ob der Assistent auf den Fotoordner zugreifen darf. Ohne diese Erlaubnis sieht er keine Fotos.
+- Hast du unter Linux `XDG_DATA_HOME` selbst gesetzt, ergänze die Variable im Eintrag unter `env`. Viele Programme geben sie sonst nicht weiter, und der Zugriff gilt als ausgeschaltet.
+
+Der Assistent startet dasselbe Programm mit `--mcp` und spricht über stdin und stdout mit ihm ([`mcp.rs`](app/src-tauri/src/mcp.rs)). Die Datenbank wird dabei nur lesend geöffnet. Vorschläge landen als einzelne Dateien im Ordner `KI-Eingang` neben der Datenbank, in die Sammlung schreibt sie erst die App ([`proposals.rs`](app/src-tauri/src/proposals.rs)). Die Freigaben sind leere Dateien im selben Datenordner: `KI-Zugriff.erlaubt`, `KI-Vorschlag.erlaubt` und `KI-Erwerb.erlaubt`. Freigaben und offene Vorschläge gehören nicht zur Sicherung.
 
 ## Lokale Daten
 
@@ -218,7 +250,7 @@ git tag "$tag"
 git push origin "$tag"
 ```
 
-Der Lauf bricht ab, wenn der Tag nicht zur Version passt. Er baut den Windows-Installer, die macOS-App und das Linux-AppImage. Unter Ubuntu 22.04 startet er das AppImage auf einem virtuellen Desktop und prüft, ob Fenster und Datenbank erscheinen. Der Lauf signiert die Update-Pakete und hängt sie samt `latest.json` ([`updater-manifest.mjs`](app/scripts/updater-manifest.mjs)) an das Release. Ein Bindestrich im Tag (`v0.3.0-beta.1`) macht daraus eine Vorabversion. Die erreicht keine installierte App, denn die liest `releases/latest/download/latest.json` (`plugins.updater.endpoints`).
+Der Lauf bricht ab, wenn der Tag nicht zur Version passt. Er baut den Windows-Installer, die macOS-App und das Linux-AppImage. Unter Ubuntu 22.04 startet er das AppImage auf einem virtuellen Desktop und prüft, ob Fenster und Datenbank erscheinen. Auf allen drei Systemen stellt [`test-mcp.mjs`](app/scripts/test-mcp.mjs) dem fertigen Programm Anfragen wie ein KI-Assistent. Der Lauf signiert die Update-Pakete und hängt sie samt `latest.json` ([`updater-manifest.mjs`](app/scripts/updater-manifest.mjs)) an das Release. Ein Bindestrich im Tag (`v0.3.0-beta.1`) macht daraus eine Vorabversion. Die erreicht keine installierte App, denn die liest `releases/latest/download/latest.json` (`plugins.updater.endpoints`).
 
 Das Update übernimmt `tauri-plugin-updater` in Rust (`check_update` und `install_update` in [`main.rs`](app/src-tauri/src/main.rs)). Es prüft jedes Paket gegen `plugins.updater.pubkey`. Der private Schlüssel liegt in `~/.tauri/mineraldb.key`, das Passwort daneben in `mineraldb.key.password`, beides außerdem in den Repository-Secrets `TAURI_SIGNING_PRIVATE_KEY` und `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. **Den Schlüssel sicher aufheben: Geht er verloren, kann keine installierte App mehr aktualisiert werden.** Die Update-Pakete schaltet erst `--config src-tauri/tauri.updater.conf.json` ein, ein lokales `npm run tauri build` braucht den Schlüssel deshalb nicht.
 

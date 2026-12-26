@@ -17,6 +17,12 @@ export interface Place {
 export interface Meta {
   undoLocations: number;
   showHidden: boolean;
+  /** Freigaben für KI-Assistenten und der Programmpfad für deren Einrichtung. */
+  mcp: {
+    access: "off" | "read" | "suggest";
+    acquisition: boolean;
+    command: string;
+  };
   count: number;
   onboarding: boolean;
   trashed: number;
@@ -97,6 +103,7 @@ export type Page =
   | "Fotos"
   | "Fundstellenkarte"
   | "Etiketten"
+  | "KI-Vorschläge"
   | "Papierkorb"
   | "Einstellungen";
 export type Features = {
@@ -157,7 +164,7 @@ export function useQuery<T>(
   version = 0,
   delay = 0,
   // Nach Änderungen am offenen Foto oder Fundort die Ansicht beim Nachladen behalten.
-  revalidate = 0,
+  revalidate: number | string = 0,
 ) {
   const key = JSON.stringify(params);
   const [result, set] = useState<{

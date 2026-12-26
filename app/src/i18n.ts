@@ -94,6 +94,11 @@ const nativeErrors = new Map([
   ["Neue Werte bitte in Euro erfassen.", "Enter new values in euros."],
   ["Bitte die doppelte Nummer bestätigen.", "Confirm the duplicate number."],
   ["Foto nicht gefunden.", "Photo not found."],
+  [
+    "Diese Stufe ist nicht mehr in deiner Sammlung.",
+    "This specimen is no longer in your collection.",
+  ],
+  ["Dieser Vorschlag ist nicht lesbar.", "This suggestion could not be read."],
   ["Unbekanntes Textfeld.", "Unknown text field."],
   [
     "Ungültiges Steuerzeichen im Suchtext.",

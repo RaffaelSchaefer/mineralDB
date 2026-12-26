@@ -1,0 +1,8 @@
+.proposalSheet .proposedLabel {
+  display: grid;
+  place-items: center;
+  container-type: size;
+  height: clamp(210px, 42vh, 390px);
+  padding: clamp(14px, 3cqw, 24px);
+  background: var(--panel);
+}

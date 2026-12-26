@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod labels;
 
+use anyhow::Context;
 use crystal_journey::{files, Language, Request, Store};
 use std::sync::{Arc, Mutex};
 use tauri::{Manager, State};
@@ -74,7 +75,22 @@ fn update_error(error: tauri_plugin_updater::Error) -> String {
     format!("Das Update hat nicht geklappt: {error}")
 }
 
+/// Muss vor Fenster, Einzelinstanz und `Store` laufen. Der Ordner entspricht `app_local_data_dir`.
+fn serve_mcp(identifier: &str) -> anyhow::Result<()> {
+    let folder = dirs::data_local_dir().context("Kein Datenordner gefunden.")?;
+    crystal_journey::mcp::serve(folder.join(identifier))
+}
+
 fn main() {
+    let context = tauri::generate_context!();
+    if std::env::args_os().any(|arg| arg == "--mcp") {
+        if let Err(error) = serve_mcp(&context.config().identifier) {
+            // stdout gehört dem Protokoll.
+            eprintln!("{error:#}");
+            std::process::exit(1);
+        }
+        return;
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
@@ -95,6 +111,6 @@ fn main() {
             check_update,
             install_update
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("Crystal journey konnte nicht gestartet werden");
 }
