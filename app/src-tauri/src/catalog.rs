@@ -637,8 +637,9 @@ pub fn find(db: &Connection, f: Filter) -> Result<Vec<i64>> {
         .collect::<rusqlite::Result<Vec<_>>>()?;
     if hide_acquisition {
         hits.retain_mut(|(_, terms, _)| {
-            // Der Erwerb steht im Suchtext zuletzt.
-            terms.truncate(terms.rfind(SEPARATOR).unwrap_or(0));
+            // Der Erwerb ist das sechste Feld. Ein Trennzeichen in der Quelle verschiebt die Grenze nicht.
+            let acquisition = terms.match_indices(SEPARATOR).nth(4);
+            terms.truncate(acquisition.map_or(0, |(at, _)| at));
             words.iter().all(|word| terms.contains(word.as_str()))
         });
     }

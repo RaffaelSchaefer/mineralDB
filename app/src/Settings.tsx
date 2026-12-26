@@ -82,7 +82,12 @@ const mcpSetup = {
       2,
     ),
   mcpCommand: (command: string) =>
-    `claude mcp add --scope user crystal-journey -- "${command}" --mcp`,
+    // Unter Windows kennt cmd keine einfachen Anführungszeichen, und Pfade enthalten dort kein ".
+    `claude mcp add --scope user crystal-journey -- ${
+      /^[a-z]:\\|^\\\\/i.test(command)
+        ? `"${command}"`
+        : `'${command.replaceAll("'", `'\\''`)}'`
+    } --mcp`,
 };
 
 function McpSetup({
@@ -223,17 +228,17 @@ export default function Settings({
     setPending(id);
     try {
       if (id === "showHidden") await request(id, { show: value });
-      else {
-        const next = { ...device, [id]: value };
-        await request("allowMcp", {
-          access: next.mcp,
-          acquisition: next.mcpAcquisition,
-        });
-      }
-      refresh(false);
+      // Nur die geänderte Freigabe schicken. Die andere kann hier noch veraltet sein.
+      else
+        await request(
+          "allowMcp",
+          id === "mcp" ? { access: value } : { acquisition: value },
+        );
     } catch (e) {
       notify(String(e), true);
     } finally {
+      // Auch nach einem Fehler zeigt die Seite den gespeicherten Stand.
+      refresh(false);
       setPending(undefined);
     }
   }

@@ -241,7 +241,7 @@ pub(crate) fn accept(
 ) -> Result<Value> {
     let (mut accepted, mut left) = (0, 0);
     for name in waiting(folder)?.iter().filter(|name| names.contains(name)) {
-        match read(folder, name) {
+        let entry = match read(folder, name) {
             Ok(Entry::Specimen(p)) => {
                 let Ok(review) = review(db, name, *p) else {
                     left += 1;
@@ -251,17 +251,32 @@ pub(crate) fn accept(
                     left += 1;
                     continue;
                 }
-                catalog::save(db, review.id, review.after, confirmed, &[])?;
+                Ok(review)
             }
-            Ok(Entry::Design { design }) if confirmed && names.len() == 1 => {
-                mcp_labels::save(db, design, lang)?;
-            }
+            Ok(Entry::Design { design }) if confirmed && names.len() == 1 => Err(design),
             _ => {
                 left += 1;
                 continue;
             }
+        };
+        // Erst aus dem Eingang nehmen, dann speichern. Bliebe die Datei nach dem Speichern liegen,
+        // legte ein zweiter Versuch die Stufe doppelt an.
+        // ponytail: Ein Absturz zwischen beiden Schritten verliert den Vorschlag. Sonst die
+        // übernommenen Namen in derselben Transaktion wie die Stufe festhalten.
+        let (file, taken) = (
+            path(folder, name),
+            path(folder, name).with_extension("done"),
+        );
+        fs::rename(&file, &taken)?;
+        let saved = match entry {
+            Ok(review) => catalog::save(db, review.id, review.after, confirmed, &[]).map(drop),
+            Err(design) => mcp_labels::save(db, design, lang).map(drop),
+        };
+        if let Err(error) = saved {
+            let _ = fs::rename(&taken, &file);
+            return Err(error);
         }
-        fs::remove_file(path(folder, name))?;
+        let _ = fs::remove_file(taken);
         accepted += 1;
     }
     Ok(json!({"accepted": accepted, "left": left}))

@@ -183,7 +183,14 @@ export default function Proposals({
     0,
     revision,
   );
-  const [busy, setBusy] = useState(false);
+  const [working, setBusy] = useState(false);
+  // Bis die Liste neu geladen ist, zeigt sie den Stand vor der letzten Aktion.
+  const [outdated, setOutdated] = useState<Entry[]>();
+  const shown = useRef(entries);
+  useEffect(() => {
+    shown.current = entries;
+  }, [entries]);
+  const busy = working || (!!entries && entries === outdated);
   const [confirm, setConfirm] = useState<ReturnType<typeof batch>>();
   const search = useRef<HTMLInputElement>(null);
   const { filter, query, name } = view;
@@ -253,6 +260,7 @@ export default function Proposals({
     } catch (e) {
       notify(String(e), true);
     } finally {
+      setOutdated(shown.current);
       refresh();
       setBusy(false);
     }

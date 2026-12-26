@@ -235,7 +235,7 @@ fn the_switch_applies_immediately_and_never_creates_a_collection() -> Result<()>
     assert!(!folder.join("Mineralien.sqlite").exists());
     fs::remove_file(folder.join("KI-Zugriff.erlaubt"))?;
 
-    let mut store = Store::new(folder)?;
+    let mut store = Store::new(folder.clone())?;
     assert_eq!(store.execute(Request::Meta)?["mcp"]["access"], "off");
     for access in ["suggest", "read"] {
         allow(&mut store, access, false)?;
@@ -247,7 +247,24 @@ fn the_switch_applies_immediately_and_never_creates_a_collection() -> Result<()>
         client.call("collection_overview", json!({}))?["specimens"],
         0
     );
+    // Eine einzelne Freigabe lässt die andere stehen.
+    allow(&mut store, "read", true)?;
+    ask(
+        &mut store,
+        json!({"action": "allowMcp", "access": "suggest"}),
+    )?;
+    assert_eq!(store.execute(Request::Meta)?["mcp"]["acquisition"], true);
+    ask(
+        &mut store,
+        json!({"action": "allowMcp", "acquisition": false}),
+    )?;
+    assert_eq!(store.execute(Request::Meta)?["mcp"]["access"], "suggest");
     allow(&mut store, "off", true)?;
+    assert!(client.call("collection_overview", json!({})).is_err());
+    // Eine halbe Änderung schaltet den Zugriff nicht ein.
+    fs::create_dir(folder.join("KI-Vorschlag.erlaubt"))?;
+    assert!(allow(&mut store, "suggest", true).is_err());
+    assert_eq!(store.execute(Request::Meta)?["mcp"]["access"], "off");
     assert!(client.call("collection_overview", json!({})).is_err());
     Ok(())
 }
@@ -312,6 +329,27 @@ fn suggestions_change_nothing_until_the_user_accepts_them() -> Result<()> {
         json!({"accepted": 0, "left": 0})
     );
     assert_eq!(store.execute(Request::Meta)?["count"], 4);
+    Ok(())
+}
+
+#[test]
+fn a_failed_acceptance_can_be_repeated_without_a_second_specimen() -> Result<()> {
+    let (home, mut store) = collection()?;
+    allow(&mut store, "suggest", false)?;
+    let mut client = Client::start(home.path())?;
+    client.call("suggest_changes", json!({"changes": [{"mineral": "Gold"}]}))?;
+    let names = proposals(&mut store)?.1;
+    let inbox = folder(home.path()).join("KI-Eingang");
+    fs::set_permissions(&inbox, fs::Permissions::from_mode(0o500))?;
+    assert!(accept(&mut store, &names, false).is_err());
+    assert_eq!(store.execute(Request::Meta)?["count"], 3);
+    fs::set_permissions(&inbox, fs::Permissions::from_mode(0o700))?;
+    assert_eq!(
+        accept(&mut store, &names, false)?,
+        json!({"accepted": 1, "left": 0})
+    );
+    assert_eq!(store.execute(Request::Meta)?["count"], 4);
+    assert_eq!(fs::read_dir(&inbox)?.count(), 0);
     Ok(())
 }
 
@@ -657,6 +695,29 @@ fn acquisition_and_value_need_their_own_switch() -> Result<()> {
         assert_eq!(shared[key], value, "{key}");
     }
     assert!(!shared.to_string().contains("geheim"));
+    Ok(())
+}
+
+#[test]
+fn a_separator_in_the_source_keeps_the_acquisition_hidden() -> Result<()> {
+    let (home, _store) = collection()?;
+    let mut db = open(&folder(home.path()).join("Mineralien.sqlite"))?;
+    save(
+        &mut db,
+        None,
+        Fields {
+            code: "C1".into(),
+            mineral: "Gold".into(),
+            source: "Händler\u{1f}Notiz".into(),
+            currency: "EUR".into(),
+            ..Default::default()
+        },
+        false,
+        &[],
+    )?;
+    let mut client = Client::start(home.path())?;
+    assert_eq!(client.codes(json!({"query": "Gold"}))?, ["C1"]);
+    assert!(client.codes(json!({"query": "Händler"}))?.is_empty());
     Ok(())
 }
 

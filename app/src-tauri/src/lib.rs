@@ -171,8 +171,8 @@ pub enum Request {
     },
     /// Freigaben für den KI-Assistenten, siehe `mcp`.
     AllowMcp {
-        access: mcp::Access,
-        acquisition: bool,
+        access: Option<mcp::Access>,
+        acquisition: Option<bool>,
     },
     /// Offene Vorschläge des Assistenten, nur ihre Namen.
     ProposalNames,
@@ -462,9 +462,28 @@ impl Store {
                 acquisition,
             } => {
                 use mcp::Access;
-                mark(&self.folder.join(mcp::ENABLED), access != Access::Off)?;
-                mark(&self.folder.join(mcp::SUGGEST), access == Access::Suggest)?;
-                mark(&self.folder.join(mcp::ACQUISITION), acquisition)?;
+                let [enabled, suggest, shared] = [mcp::ENABLED, mcp::SUGGEST, mcp::ACQUISITION]
+                    .map(|name| self.folder.join(name));
+                let before = [&enabled, &suggest, &shared].map(|path| (path, path.is_file()));
+                let change = || {
+                    if let Some(access) = access {
+                        mark(&enabled, access != Access::Off)?;
+                        mark(&suggest, access == Access::Suggest)?;
+                    }
+                    if let Some(acquisition) = acquisition {
+                        mark(&shared, acquisition)?;
+                    }
+                    Ok(())
+                };
+                let changed: Result<()> = change();
+                if changed.is_err() {
+                    // Eine halbe Änderung gilt nicht. Lässt sich der alte Stand nicht herstellen,
+                    // bleibt der Zugriff aus.
+                    if before.iter().any(|(path, on)| mark(path, *on).is_err()) {
+                        let _ = fs::remove_file(&enabled);
+                    }
+                }
+                changed?;
                 Value::Null
             }
             ProposalNames => json!(proposals::waiting(&self.folder)?),
