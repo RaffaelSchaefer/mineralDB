@@ -30,24 +30,22 @@ function updateLanguageLink() {
   const target = new URL(switchLanguage.href);
   target.hash = location.hash;
   const selected = document.querySelector(".view input:checked");
-  if (location.hash === "#einblicke" || document.getElementById(location.hash.slice(1))?.matches(".view input")) {
+  if (document.getElementById(location.hash.slice(1))?.matches(".tour, .view input") ||
+      ((!location.hash || location.hash === "#start") && !selected.defaultChecked)) {
     target.hash = selected.id;
   }
   switchLanguage.href = target;
 }
 function selectView() {
-  const input = document.getElementById(location.hash.slice(1));
-  if (input?.matches(".view input")) input.checked = true;
+  const target = document.getElementById(location.hash.slice(1));
+  if (target?.matches(".view input")) target.checked = true;
+  const answer = target?.closest("details");
+  if (answer) answer.open = true;
   updateLanguageLink();
 }
 selectView();
 addEventListener("hashchange", selectView);
-document.querySelector(".tour").addEventListener("change", (event) => {
-  updateLanguageLink();
-  if (matchMedia("(max-width: 760px)").matches) {
-    event.target.closest(".view").scrollIntoView({ block: "nearest" });
-  }
-});
+document.querySelector(".tour").addEventListener("change", updateLanguageLink);
 
 // Formeln aus app/src/minerals.json, Bildnummern und Bildbreiten aus dem Mineralienatlas.
 const minerals = [
@@ -60,48 +58,17 @@ const minerals = [
   { file: "quarz", name: t("Quarz", "Quartz"), formula: "SiO₂", photo: "1735835454", width: 1,
     alt: t("Gebogene Quarzkristalle", "Curved quartz crystals") },
 ];
-const micrograph = document.querySelector(".micrograph");
-const assetRoot = new URL(".", micrograph.href);
-const controls = document.querySelector(".controls");
-let current = 0;
-let requested = 0;
-async function showMineral(step) {
-  requested = (requested + step + minerals.length) % minerals.length;
-  const index = requested;
-  const { file, name, formula, photo, alt } = minerals[index];
-  const image = new Image();
-  image.alt = alt + t(" vom Bellerberg in der Eifel", " from Bellerberg in the Eifel");
-  image.src = new URL(file + ".webp", assetRoot);
-  try {
-    await image.decode();
-  } catch {
-    if (index === requested) requested = current;
-    return;
-  }
-  if (index !== requested || index === current) return;
-  current = index;
-  const previous = micrograph.firstElementChild;
-  micrograph.prepend(image);
-  micrograph.href = image.src;
-  micrograph.setAttribute("aria-label", t(name + " vergrößern", "Enlarge " + name.toLowerCase() + " photo"));
-  document.querySelector(".mineral strong").textContent = name;
-  document.querySelector(".mineral span").textContent = formula;
-  document.querySelector(".byline a").search = "?pict=" + photo;
-  if (viewer.open && active === micrograph) display(micrograph);
-  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    await previous.animate({ opacity: [1, 0] }, { duration: 300, fill: "forwards" }).finished;
-  }
-  previous.remove();
-}
-controls.hidden = false;
-controls.firstElementChild.addEventListener("click", () => showMineral(-1));
-controls.lastElementChild.addEventListener("click", () => showMineral(1));
-
 const viewer = document.querySelector("dialog");
 const enlarged = viewer.querySelector("img");
 const frame = viewer.querySelector(".photo-frame");
 const zoom = viewer.querySelector("[aria-pressed]");
+const title = viewer.querySelector(".viewer-actions span");
+const copy = viewer.querySelector(".viewer-copy");
+const credits = document.querySelector(".credits");
+const tourLink = document.querySelector(".actions .secondary");
 let active;
+let photoIndex = 0;
+let trigger;
 function setZoom(original) {
   zoom.setAttribute("aria-pressed", String(original));
   enlarged.classList.toggle("original", original);
@@ -110,21 +77,42 @@ function setZoom(original) {
     frame.scrollTop = (frame.scrollHeight - frame.clientHeight) / 2;
   }
 }
-function display(link) {
+
+function setTitle(name, position, total) {
+  const counter = document.createElement("small");
+  counter.textContent = position + " / " + total;
+  title.replaceChildren(counter, "  " + name);
+}
+function displayScreen(link) {
   active = link;
   setZoom(false);
-  const { name, width } = minerals[current];
-  const mm = width.toLocaleString(language);
-  viewer.querySelector(".viewer-actions span").textContent = link === micrograph
-    ? name + t(", ca. " + mm + " mm Bildbreite", ", field of view approx. " + mm + " mm")
-    : link.closest(".view").querySelector("label").textContent;
+  const input = link.closest(".view").querySelector("input");
+  setTitle(document.getElementById(input.id + "-name").textContent, screens.indexOf(link) + 1, screens.length);
+  copy.textContent = link.querySelector(".tour-copy").textContent;
   enlarged.alt = link.querySelector("img").alt;
   enlarged.src = link.href;
 }
+function displayPhoto() {
+  active = credits;
+  setZoom(false);
+  const { file, name, formula, photo, width, alt } = minerals[photoIndex];
+  const mm = width.toLocaleString(language);
+  setTitle(name + "  " + formula, photoIndex + 1, minerals.length);
+  const source = document.createElement("a");
+  source.href = "https://www.mineralienatlas.de/lexikon/index.php/Bildanzeige?pict=" + photo;
+  source.textContent = "© Klaus Schäfer";
+  copy.replaceChildren("Bellerberg, Eifel. " + t("Bildbreite ca. ", "Field of view approx. ") + mm + " mm. ", source);
+  enlarged.src = new URL(file + ".webp", document.querySelector(".brand img").src);
+  enlarged.alt = alt;
+}
 function stepImage(delta) {
-  if (active === micrograph) return showMineral(delta);
+  if (active === credits) {
+    photoIndex = (photoIndex + delta + minerals.length) % minerals.length;
+    displayPhoto();
+    return;
+  }
   const index = (screens.indexOf(active) + delta + screens.length) % screens.length;
-  display(screens[index]);
+  displayScreen(screens[index]);
 }
 zoom.addEventListener("click", () => setZoom(!enlarged.classList.contains("original")));
 viewer.querySelector(".prev").addEventListener("click", () => stepImage(-1));
@@ -138,9 +126,9 @@ viewer.addEventListener("keydown", (event) => {
 });
 viewer.addEventListener("close", () => {
   setZoom(false);
-  if (active !== micrograph) {
+  if (active !== credits && !trigger.matches("[data-screen]")) {
     active.closest(".view").querySelector("input").checked = true;
-    active.focus({ preventScroll: true });
+    if (trigger !== tourLink) active.focus({ preventScroll: true });
     updateLanguageLink();
   }
 });
@@ -148,11 +136,19 @@ viewer.querySelector(".close").addEventListener("click", () => viewer.close());
 viewer.addEventListener("click", (event) => {
   if (event.target === viewer) viewer.close();
 });
-for (const link of [...screens, micrograph]) {
+for (const link of [...screens, ...document.querySelectorAll("[data-screen]"), tourLink, credits]) {
   link.addEventListener("click", (event) => {
     if (!viewer.showModal || event.metaKey || event.ctrlKey || event.shiftKey) return;
     event.preventDefault();
-    display(link);
+    trigger = link;
+    if (link === credits) {
+      displayPhoto();
+    } else {
+      let screen = link;
+      if (link === tourLink) screen = document.querySelector(".view input:checked ~ .window .screen");
+      if (link.dataset.screen) screen = document.getElementById(link.dataset.screen).closest(".view").querySelector(".screen");
+      displayScreen(screen);
+    }
     viewer.showModal();
   });
 }
@@ -195,6 +191,124 @@ async function updateDownloads() {
       run.textContent = "./" + file;
     }
   }
-  document.getElementById("release").textContent = "Version " + version;
+  for (const label of document.querySelectorAll(".version")) label.textContent = "Version " + version;
 }
 updateDownloads().catch(() => {});
+
+// Die Beispiele stammen aus der Druckausgabe der vier eingebauten Vorlagen.
+const controls = document.querySelector(".controls");
+const template = document.getElementById("template");
+const proof = document.querySelector(".proof figure");
+const labelImage = proof.querySelector("img");
+function showLabel() {
+  const size = controls.querySelector(":checked[type=radio]").value;
+  const [width, height] = size.split("x").map(Number);
+  const preset = template.selectedOptions[0].textContent;
+  const description = t("Titanit", "Titanite") + ", M-2043, " + preset + ", " + width + " × " + height + " mm";
+  labelImage.src = new URL(template.value + "-" + size + ".webp", labelImage.src);
+  labelImage.alt = description;
+  labelImage.width = width * 20;
+  labelImage.height = height * 20;
+  proof.style.setProperty("--s", width / 55);
+  proof.style.setProperty("--ratio", height / width * 100 + "%");
+  proof.dataset.x = width + " mm";
+  proof.dataset.y = height + " mm";
+  document.querySelector(".label-demo [role=status]").textContent = description;
+}
+controls.addEventListener("change", showLabel);
+controls.hidden = false;
+showLabel();
+
+// Der kleine Katalog wird erst geladen, wenn die Suche in die Nähe des Bildschirms kommt.
+const lookup = document.querySelector(".lookup");
+const query = document.getElementById("query");
+const facts = lookup.querySelector(".facts");
+const missing = lookup.querySelector(".missing");
+const noMatch = missing.textContent;
+const systems = {
+  kubisch: "cubic", monoklin: "monoclinic", triklin: "triclinic",
+  orthorhombisch: "orthorhombic", amorph: "amorphous",
+};
+function displayMineral(entry, message = noMatch) {
+  facts.hidden = !entry;
+  missing.hidden = !!entry;
+  if (!entry) {
+    missing.textContent = message;
+    return;
+  }
+  const { id, name, formula, system, mohs } = entry;
+  facts.querySelector("h3").textContent = name;
+  facts.querySelector("a").href = "https://www.wikidata.org/wiki/" + id;
+  document.getElementById("formula").textContent = formula || "–";
+  const crystal = facts.querySelector(".crystal");
+  const shape = document.getElementById("crystal-" + system);
+  crystal.toggleAttribute("hidden", !shape);
+  if (shape) crystal.querySelector("use").setAttribute("href", "#" + shape.id);
+  document.getElementById("system").textContent = system
+    ? t(system, system.split(" / ").map(s => systems[s] || s).join(" / ")) : "–";
+  document.getElementById("hardness").textContent = mohs ? t(mohs, mohs.replaceAll(",", ".")) : "–";
+  const scale = facts.querySelector(".scale");
+  scale.hidden = !mohs;
+  if (mohs) {
+    const [min, max = min] = mohs.replaceAll(",", ".").split("–").map(Number);
+    scale.style.setProperty("--min", min * 10 + "%");
+    scale.style.setProperty("--max", max * 10 + "%");
+  }
+}
+
+async function loadCatalogue() {
+  const response = await fetch(lookup.dataset.catalogue);
+  if (!response.ok) return;
+  const rows = await response.json();
+  const normalise = text => text.trim().toLowerCase().normalize("NFC");
+  const directory = rows.map(([id, de, en, formula, system, mohs, ...aliases]) => ({
+    id, formula, system, mohs,
+    name: t(de, en ? en[0].toUpperCase() + en.slice(1) : de),
+    key: normalise(de),
+    aliases: [en, ...aliases].filter(Boolean).map(normalise),
+  }));
+  const examples = lookup.querySelector(".examples");
+  const suggestions = document.createElement("datalist");
+  suggestions.id = "matches";
+  lookup.append(suggestions);
+  query.setAttribute("list", suggestions.id);
+
+  const initial = directory.find(entry => entry.id === "Q377280");
+  function search() {
+    const value = normalise(query.value);
+    suggestions.replaceChildren();
+    if (!value) return displayMineral(initial);
+    // Wie in der App gehen Mineralnamen vor Synonymen. Ein mehrdeutiges
+    // Synonym (z. B. Olivin) darf nicht willkürlich eine Mineralart auswählen.
+    const named = directory.find(entry => entry.key === value);
+    if (named) return displayMineral(named);
+    const exact = directory.filter(entry => entry.aliases.includes(value));
+    if (exact.length === 1) return displayMineral(exact[0]);
+    if (exact.length > 1) {
+      const options = exact.map(entry => entry.name).join(", ");
+      return displayMineral(null, t("Mehrere Treffer für diesen Namen. Versuche ", "Several matches. Try ") + options + ".");
+    }
+    const matches = directory.filter(entry =>
+      entry.key.startsWith(value) || entry.aliases.some(term => term.startsWith(value))
+    ).slice(0, 8);
+    suggestions.replaceChildren(...matches.map(entry => new Option(entry.name, entry.name)));
+    displayMineral(matches[0]);
+  }
+  query.addEventListener("input", search);
+  for (const button of examples.querySelectorAll("button")) {
+    button.addEventListener("click", () => {
+      query.value = button.textContent;
+      suggestions.replaceChildren();
+      displayMineral(directory.find(entry => entry.id === button.dataset.id));
+    });
+  }
+  search();
+  query.parentElement.hidden = false;
+  examples.hidden = false;
+}
+const nearSearch = new IntersectionObserver(([entry]) => {
+  if (!entry.isIntersecting) return;
+  nearSearch.disconnect();
+  loadCatalogue().catch(() => {}); // Bei fehlender Verbindung bleibt die statische Titanit-Ansicht.
+}, { rootMargin: "600px" });
+nearSearch.observe(lookup);

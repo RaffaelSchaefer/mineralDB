@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Crystal journey – Deine Mineraliensammlung für Windows, macOS und Linux</title>
   <meta name="description" content="Erfasse Mineralien, verknüpfe Fotos und drucke Etiketten für deine Sammlung. Kostenlose Desktop-App für Windows, macOS und Linux auf Deutsch und Englisch.">
-  <meta name="theme-color" content="#eaf4fe">
+  <meta name="theme-color" content="#ffffff">
   <link rel="canonical" href="https://raffaelschaefer.github.io/mineralDB/">
   <link rel="alternate" hreflang="de" href="https://raffaelschaefer.github.io/mineralDB/">
   <link rel="alternate" hreflang="en" href="https://raffaelschaefer.github.io/mineralDB/en/">
@@ -16,12 +16,12 @@
   <meta property="og:type" content="website">
   <meta property="og:title" content="Crystal journey – Deine Mineraliensammlung für Windows, macOS und Linux">
   <meta property="og:description" content="Erfasse Mineralien, verknüpfe Fotos und drucke Etiketten für deine Sammlung. Kostenlose Desktop-App für Windows, macOS und Linux auf Deutsch und Englisch.">
-  <meta property="og:image" content="https://raffaelschaefer.github.io/mineralDB/assets/titanit.webp">
-  <meta property="og:image:alt" content="Titanit vom Bellerberg in der Eifel, fotografiert von Klaus Schäfer">
+  <meta property="og:image" content="https://raffaelschaefer.github.io/mineralDB/screenshots/de/details.webp">
+  <meta property="og:image:alt" content="Stufenansicht von Crystal journey mit einem Titanitfoto von Klaus Schäfer">
   <link rel="icon" href="assets/crystal-journey.svg" type="image/svg+xml">
   <link rel="preload" as="font" type="font/woff2" href="assets/manrope.woff2" crossorigin>
-  <link rel="stylesheet" href="site.css?v=4">
-  <script defer src="site.js?v=3"></script>
+  <link rel="stylesheet" href="site.css?v=10">
+  <script defer src="site.js?v=9"></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -30,10 +30,6 @@
     </symbol>
     <symbol id="chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
     <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
-    <symbol id="camera" viewBox="0 0 24 24">
-      <path d="M3 6.5h3.5L9 3.5h6l2.5 3H21a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1Z"/>
-      <circle cx="12" cy="13" r="4"/>
-    </symbol>
     <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></symbol>
     <symbol id="windows" viewBox="0 0 24 24">
       <path fill="currentColor" stroke="none" d="M1 1h10v10H1zm12 0h10v10H13zM1 13h10v10H1zm12 0h10v10H13z"/>
@@ -44,226 +40,372 @@
     <symbol id="linux" viewBox="0 0 24 24">
       <path fill="currentColor" fill-rule="evenodd" stroke="none" d="M12 .5c-3.4 0-5.1 2.4-5.1 6.1 0 3.8-4.8 6.5-4.8 11l1.9.9L1.3 22l6.9 1.6 1.6-1.8a9 9 0 0 0 4.4 0l1.6 1.8 6.9-1.6-2.7-3.5 1.9-.9c0-4.5-4.8-7.2-4.8-11C17.1 2.9 15.4.5 12 .5ZM9 5.4a1.1 1.4 0 1 1 2.2 0 1.1 1.4 0 1 1-2.2 0Zm3.8 0a1.1 1.4 0 1 1 2.2 0 1.1 1.4 0 1 1-2.2 0ZM9.4 8Q12 6 14.6 8L12 9.7ZM7.1 16.4c0-2.2 1.6-5.3 2.4-6.5L12 11.6l2.5-1.7c.8 1.2 2.4 4.3 2.4 6.5l-3.1 3.5a8 8 0 0 1-3.6 0Z"/>
     </symbol>
+    <symbol id="github" viewBox="0 0 24 24">
+      <path fill="currentColor" stroke="none" d="M12 .7a11.5 11.5 0 0 0-3.63 22.41c.58.1.79-.25.79-.56v-2.14c-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.16.08 1.76 1.18 1.76 1.18 1.03 1.76 2.69 1.25 3.35.96.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .96-.31 3.16 1.18a11.05 11.05 0 0 1 5.76 0c2.2-1.49 3.16-1.18 3.16-1.18.62 1.59.23 2.76.11 3.05.74.81 1.18 1.83 1.18 3.09 0 4.42-2.69 5.39-5.26 5.68.42.36.78 1.06.78 2.14v3.15c0 .31.21.67.79.56A11.5 11.5 0 0 0 12 .7Z"/>
+    </symbol>
+    <symbol id="tour" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m10 8 6 4-6 4Z" fill="currentColor" stroke-width="1"/></symbol>
+    <symbol id="crystal-kubisch" viewBox="0 0 24 24">
+      <path d="M12 2 21 7v10l-9 5-9-5V7Z" fill="currentColor" fill-opacity=".08"/><path d="M3 7l9 5 9-5M12 12v10"/>
+      <path d="M12 12l9-5v10l-9 5Z" fill="currentColor" fill-opacity=".19" stroke="none"/>
+    </symbol>
+    <symbol id="crystal-tetragonal" viewBox="0 0 24 24">
+      <path d="M12 1 19 5v14l-7 4-7-4V5Z" fill="currentColor" fill-opacity=".08"/><path d="M5 5l7 4 7-4M12 9v14"/>
+      <path d="M12 9l7-4v14l-7 4Z" fill="currentColor" fill-opacity=".19" stroke="none"/>
+    </symbol>
+    <symbol id="crystal-orthorhombisch" viewBox="0 0 24 24">
+      <path d="M8 3 22 8v9l-6 4-14-5V7Z" fill="currentColor" fill-opacity=".08"/><path d="M2 7l14 5 6-4M16 12v9"/>
+      <path d="M16 12l6-4v9l-6 4Z" fill="currentColor" fill-opacity=".19" stroke="none"/>
+    </symbol>
+    <symbol id="crystal-trigonal" viewBox="0 0 24 24">
+      <path d="M9 3 22 6l-4 12-4 3-12-3L6 6Z" fill="currentColor" fill-opacity=".08"/><path d="M6 6l12 3 4-3M18 9l-4 12"/>
+      <path d="M18 9l4-3-4 12-4 3Z" fill="currentColor" fill-opacity=".19" stroke="none"/>
+    </symbol>
+    <symbol id="crystal-hexagonal" viewBox="0 0 24 24">
+      <path d="M8 2h8l5 4v12l-5 4H8l-5-4V6Z" fill="currentColor" fill-opacity=".08"/><path d="M3 6l5 4h8l5-4M8 10v12M16 10v12"/>
+      <path d="M16 10l5-4v12l-5 4Z" fill="currentColor" fill-opacity=".19" stroke="none"/>
+    </symbol>
+    <symbol id="crystal-monoklin" viewBox="0 0 24 24">
+      <path d="M15 2 22 6l-6 12-7 4-7-4 6-12Z" fill="currentColor" fill-opacity=".08"/><path d="M8 6l7 4 7-4M15 10 9 22"/>
+      <path d="M15 10l7-4-6 12-7 4Z" fill="currentColor" fill-opacity=".19" stroke="none"/>
+    </symbol>
+    <symbol id="crystal-triklin" viewBox="0 0 24 24">
+      <path d="M12 2 22 5l-4 12-6 5-10-3L6 7Z" fill="currentColor" fill-opacity=".08"/><path d="M6 7l10 3 6-5M16 10l-4 12"/>
+      <path d="M16 10l6-5-4 12-6 5Z" fill="currentColor" fill-opacity=".19" stroke="none"/>
+    </symbol>
+    <symbol id="gem" viewBox="0 0 24 24">
+      <path d="m2 9 4.5-6h11L22 9 12 21 2 9Zm0 0h20M9.8 3 7 9l5 12 5-12-2.8-6"/>
+    </symbol>
+    <symbol id="search" viewBox="0 0 24 24">
+      <circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/>
+    </symbol>
+    <symbol id="images" viewBox="0 0 24 24">
+      <rect x="3" y="3" width="18" height="18" rx="2.5"/><circle cx="8.5" cy="8.5" r="1.6"/>
+      <path d="m3.5 18 5-5 3 3 5.5-6 4 4"/>
+    </symbol>
+    <symbol id="pin" viewBox="0 0 24 24">
+      <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>
+    </symbol>
+    <symbol id="tag" viewBox="0 0 24 24">
+      <path d="M3 5a2 2 0 0 1 2-2h7l9 9a1.7 1.7 0 0 1 0 2.4L14.4 21a1.7 1.7 0 0 1-2.4 0l-9-9Z"/><circle cx="8" cy="8" r="1.35"/>
+    </symbol>
+    <symbol id="printer" viewBox="0 0 24 24">
+      <path d="M6 8V3h12v5M6 18H4a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-2M6 14h12v7H6zM17.5 11h.5"/>
+    </symbol>
+    <symbol id="transfer" viewBox="0 0 24 24">
+      <path d="M4 7h16l-4-4M20 17H4l4 4M20 7l-4 4M4 17l4-4"/>
+    </symbol>
+    <symbol id="backup" viewBox="0 0 24 24">
+      <ellipse cx="12" cy="5.5" rx="8" ry="3.5"/><path d="M4 5.5v13c0 1.93 3.58 3.5 8 3.5s8-1.57 8-3.5v-13M4 12c0 1.93 3.58 3.5 8 3.5s8-1.57 8-3.5"/>
+    </symbol>
+    <symbol id="assistant" viewBox="0 0 24 24">
+      <path d="M7 17.5 3 21V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v8.5a3 3 0 0 1-3 3ZM7.5 8h9m-9 4.5h5"/>
+    </symbol>
+    <symbol id="settings" viewBox="0 0 24 24">
+      <path d="M3 6h3m5 0h10M3 18h10m5 0h3"/><circle cx="8.5" cy="6" r="2.5"/><circle cx="15.5" cy="18" r="2.5"/>
+    </symbol>
   </svg>
   <a class="skip" href="#inhalt">Zum Inhalt</a>
-  <div class="vista" id="start">
-    <header class="wrap top">
-      <a class="brand" href="#start">
-        <img src="assets/crystal-journey.svg" alt="" width="42" height="42">Crystal journey
-      </a>
-      <button type="button" class="menu" hidden aria-expanded="false" aria-controls="nav" aria-label="Menü">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8h18M3 16h18"/></svg>
-      </button>
-      <nav id="nav" aria-label="Hauptnavigation">
-        <a href="#funktionen">Funktionen</a>
-        <a href="#einblicke">Einblicke</a>
-        <a href="#download">Download</a>
-        <a href="#fragen">Häufige Fragen</a>
-      </nav>
-      <div class="languages" role="group" aria-label="Sprache">
-        <a lang="de" hreflang="de" href="./" aria-label="Deutsch" aria-current="page">De<span>utsch</span></a>
-        <a lang="en" hreflang="en" href="en/" aria-label="English">En<span>glish</span></a>
-      </div>
-    </header>
-    <section class="wrap hero" id="inhalt" tabindex="-1" aria-labelledby="hero-title">
-      <div class="intro">
-        <h1 id="hero-title">Deine Mineralien.<br>Bestens sortiert.</h1>
-        <p>Erfasse deine Funde, verknüpfe Fotos und drucke passende Etiketten für deine Sammlungsdosen.</p>
-        <div class="actions">
-          <a class="button primary" href="#download">
-            <svg aria-hidden="true"><use href="#download-icon"/></svg>Herunterladen
-          </a>
-          <a class="button secondary" href="#einblicke">
-            <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="2.5"/><path d="M3 9h18m-12 0v11"/></svg>
-            App ansehen
-          </a>
-        </div>
-        <div class="platforms">
-          <svg aria-hidden="true"><use href="#windows"/></svg>
-          <svg aria-hidden="true"><use href="#apple"/></svg>
-          <svg aria-hidden="true"><use href="#linux"/></svg>
-          Kostenlos für Windows, macOS und Linux
-        </div>
-      </div>
-      <div class="lens">
-        <a class="micrograph" href="assets/titanit.webp" aria-label="Titanit vergrößern">
-          <img src="assets/titanit.webp" alt="Oranger Titanitkristall vom Bellerberg in der Eifel" fetchpriority="high" width="2200" height="1650">
-        </a>
-      </div>
-      <div class="specimen" role="group" aria-label="Mineralfotos vom Bellerberg">
-        <div class="mineral" aria-live="polite" aria-atomic="true">
-          <div><strong>Titanit</strong> <span>CaTiSiO₅</span></div>
-          <div class="byline">
-            Bellerberg, Eifel
-            <a href="https://www.mineralienatlas.de/lexikon/index.php/Bildanzeige?pict=1706553199" title="Foto im Mineralienatlas öffnen">© Klaus Schäfer<svg aria-hidden="true"><use href="#external"/></svg></a>
+  <header id="start" class="wrap top">
+    <a class="brand" href="#start">
+      <img src="assets/crystal-journey.svg" alt="" width="42" height="42">Crystal journey
+    </a>
+    <button type="button" class="menu" hidden aria-expanded="false" aria-controls="nav" aria-label="Menü">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8h18M3 16h18"/></svg>
+    </button>
+    <nav id="nav" aria-label="Hauptnavigation">
+      <a href="#funktionen">Funktionen</a>
+      <a href="#download">Download</a>
+      <a href="#fragen">FAQ</a>
+      <a class="source" href="https://github.com/RaffaelSchaefer/mineralDB"><svg aria-hidden="true"><use href="#github"/></svg>Open Source<svg aria-hidden="true"><use href="#external"/></svg></a>
+    </nav>
+    <div class="languages" role="group" aria-label="Sprache">
+      <a lang="de" hreflang="de" href="./" aria-label="DE – Deutsch" aria-current="page">DE</a>
+      <a lang="en" hreflang="en" href="en/" aria-label="EN – English">EN</a>
+    </div>
+  </header>
+  <main id="inhalt" tabindex="-1">
+    <section class="vista" aria-labelledby="hero-title">
+      <div class="wrap hero">
+        <div class="intro">
+          <h1 id="hero-title">Deine Mineralien im Überblick.</h1>
+          <p>Erfasse Stufen, kartiere Fundorte und drucke Etiketten.<br> Mit Crystal&nbsp;journey bleibt deine Sammlung auf deinem Rechner.</p>
+          <div class="actions">
+            <a class="button primary" href="#download">
+              <svg aria-hidden="true"><use href="#download-icon"/></svg><span class="long">Kostenlos laden</span><span class="short">Gratis laden</span>
+            </a>
+            <a class="button secondary" href="#funktionen">
+              <svg aria-hidden="true"><use href="#tour"/></svg>App-Tour
+            </a>
+          </div>
+          <div class="platforms">
+            <a href="#windows-link"><svg aria-hidden="true"><use href="#windows"/></svg>Windows</a>
+            <a href="#mac-link"><svg aria-hidden="true"><use href="#apple"/></svg>macOS</a>
+            <a href="#linux-link"><svg aria-hidden="true"><use href="#linux"/></svg>Linux</a>
           </div>
         </div>
-        <div class="controls" hidden>
-          <button type="button" aria-label="Vorheriges Mineral"><svg aria-hidden="true"><use href="#chevron"/></svg></button>
-          <button type="button" aria-label="Nächstes Mineral"><svg aria-hidden="true"><use href="#chevron"/></svg></button>
+        <div class="terrain">
+          <a class="marker" href="screenshots/de/map.webp" data-screen="map" aria-label="Bellerberg auf der Fundstellenkarte öffnen">
+            <svg aria-hidden="true"><use href="#pin"/></svg><span>Bellerberg</span>
+          </a>
         </div>
-      </div>
-    </section>
-  </div>
-  <main>
-    <section class="wrap features" id="funktionen" aria-label="Funktionen">
-      <div>
-        <svg aria-hidden="true" viewBox="0 0 48 48">
-          <path fill="#dbeeff" d="m5 17 19-9 19 9-19 10z"/>
-          <path d="M5 17v18l19 10 19-10V17M24 27v18m-7-15-6-3"/>
-          <path fill="white" d="m13 21-1-8 4-6 6 5 1 7 3-13 6-4 4 7-3 13-9 5Z"/>
-          <path d="m22 13-6 2-4-2m4 2 2 8M26 6l5 4 5-1m-5 1-3 15m-5-6-1 6"/>
-          <path fill="#c0dcff" d="m24 27 19-10v18L24 45Z"/>
-        </svg>
-        <h2>Stufen erfassen</h2>
-        <p>Beginne mit dem Mineralnamen. Ergänze Fundort, Begleitminerale und Erwerb, wenn du möchtest.</p>
-      </div>
-      <div>
-        <svg aria-hidden="true" viewBox="0 0 48 48">
-          <path fill="#dbeeff" d="M13 14 13 9q0-3 3-3l24-2q3 0 3 3l2 21q0 3-3 3l-5 .5Z"/>
-          <rect x="4" y="13" width="33" height="28" rx="3.5" fill="#fff"/>
-          <circle cx="13.5" cy="21.5" r="3" fill="#dbeeff"/>
-          <path fill="#c0dcff" d="m4 35 9-7 6 5 9-11 9 10v5.5q0 3.5-3.5 3.5h-26Q4 41 4 37.5Z"/>
-          <path d="m19 33 4 3.3"/>
-        </svg>
-        <h2>Fotos verknüpfen</h2>
-        <p>Wähle die Bilder deiner Stufe direkt aus. Sie behalten ihren Dateinamen und bleiben in ihrem Ordner.</p>
-      </div>
-      <div>
-        <svg aria-hidden="true" viewBox="0 0 48 48">
-          <path fill="#dbeeff" d="m4 20 13-5 14 5 13-5v24l-13 5-14-5-13 5z"/>
-          <path fill="white" d="M17 15v24l14 5V20Z"/>
-          <path fill="#b9ddff" d="M35 14c0 8-11 17-11 17s-11-9-11-17a11 11 0 0 1 22 0Z"/>
-          <circle cx="24" cy="14" r="4" fill="white"/>
-          <path stroke-dasharray="2 4" d="M9 34q5-7 14 0t16-6"/>
-        </svg>
-        <h2>Fundorte kartieren</h2>
-        <p>Prüfe vorgeschlagene Koordinaten und entdecke auf der Karte, welche Stufen vom selben Ort stammen.</p>
-      </div>
-      <div>
-        <svg aria-hidden="true" viewBox="0 0 48 48">
-          <path fill="#c0dcff" d="M4 13h40v29H4z"/>
-          <path fill="#fff" d="M4 6h40v29H4z"/>
-          <path d="M8 10h32v21H8z"/>
-          <path d="M16 16h16M13 21h22M19 26h10"/>
-        </svg>
-        <h2>Etiketten drucken</h2>
-        <p>Gestalte eine Vorlage für deine Sammlung. Schrift und Layout passen sich der jeweiligen Dose an.</p>
-      </div>
-    </section>
-
-    <section class="tour" id="einblicke" aria-labelledby="tour-title">
-      <div class="wrap walkthrough">
-        <h2 id="tour-title">Ein Blick in die App</h2>
-        <fieldset>
+        <fieldset id="einblicke" class="tour">
           <legend class="sr-only">App-Ansicht auswählen</legend>
           <div class="view">
             <input id="details" aria-describedby="details-text" type="radio" name="ansicht" checked>
-            <label for="details">Mineral und Kenndaten <svg aria-hidden="true"><use href="#chevron"/></svg></label>
-            <p id="details-text">Wähle selbst, was neben dem Foto steht. Formel, Härte und Systematiknummern nach Lapis, Strunz und Dana sind für viele Minerale offline verfügbar.</p>
-            <figure>
-              <a class="screen" href="screenshots/de/details.webp" aria-label="Mineral und Kenndaten vergrößern">
-                <img src="screenshots/de/details.webp" width="2560" height="1600" loading="lazy" alt="Titanit vom Bellerberg mit Mikrofoto, Formel und Systematiknummern">
+            <label for="details"><svg aria-hidden="true"><use href="#gem"/></svg>Details</label>
+            <div class="window">
+              <a class="screen" href="screenshots/de/details.webp" aria-label="Kenndaten nachschlagen – Ansicht vergrößern">
+                <img src="screenshots/de/details.webp" width="2560" height="1600" fetchpriority="high" alt="Titanit vom Bellerberg mit Mikrofoto, Formel und Systematiknummern">
+                <span class="tour-copy" hidden>Zum Titanit M-2043 siehst du die Formel, die Mohs-Härte und das Kristallsystem. Wähle selbst, ob du auch die Systematik nach Lapis, Strunz oder Dana sehen möchtest.</span>
                 <svg aria-hidden="true"><use href="#expand"/></svg>
               </a>
-              <figcaption class="credits">
-                <span>Beispielsammlung</span>
-                <span><svg aria-hidden="true"><use href="#camera"/></svg>Mikrofotografien © <a href="https://github.com/RaffaelSchaefer/mineralDB/tree/main/docs#bildnachweise">Klaus Schäfer</a></span>
-              </figcaption>
-            </figure>
-          </div>
-          <div class="view">
-            <input id="photos" aria-describedby="photos-text" type="radio" name="ansicht">
-            <label for="photos">Fotogalerie <svg aria-hidden="true"><use href="#chevron"/></svg></label>
-            <p id="photos-text">Öffne Bilder in der Großansicht und markiere deine Favoriten. Von jedem Foto gelangst du direkt zur Stufe.</p>
-            <figure>
-              <a class="screen" href="screenshots/de/photos.webp" aria-label="Fotogalerie vergrößern">
-                <img src="screenshots/de/photos.webp" width="2484" height="2046" loading="lazy" alt="Titanit, Mullit, Wollastonit und Quarz vom Bellerberg in der Fotoansicht">
-                <svg aria-hidden="true"><use href="#expand"/></svg>
+              <a class="paper" href="#etikett" aria-label="Etikett von M-2043 ausprobieren">
+                <img src="assets/labels/de/systematik-55x37.webp" alt="" width="1100" height="740">
               </a>
-              <figcaption class="credits">
-                <span>Beispielsammlung</span>
-                <span><svg aria-hidden="true"><use href="#camera"/></svg>Mikrofotografien © <a href="https://github.com/RaffaelSchaefer/mineralDB/tree/main/docs#bildnachweise">Klaus Schäfer</a></span>
-              </figcaption>
-            </figure>
+              <label class="hotspot" for="map" aria-hidden="true" title="Fundort ansehen"></label>
+            </div>
           </div>
           <div class="view">
             <input id="collection" aria-describedby="collection-text" type="radio" name="ansicht">
-            <label for="collection">Sammlung und Suche <svg aria-hidden="true"><use href="#chevron"/></svg></label>
-            <p id="collection-text">Suche nach Mineral oder Fundort. Markiere einzelne Stufen für den Excel-Export oder übernimm sie direkt in den Druckauftrag.</p>
-            <figure>
-              <a class="screen" href="screenshots/de/collection.webp" aria-label="Sammlung und Suche vergrößern">
+            <label for="collection"><svg aria-hidden="true"><use href="#search"/></svg>Sammlung</label>
+            <div class="window">
+              <a class="screen" href="screenshots/de/collection.webp" aria-label="Sammlung durchsuchen – Ansicht vergrößern">
                 <img src="screenshots/de/collection.webp" width="2560" height="1600" loading="lazy" alt="Vier markierte Stufen vom Bellerberg mit den Aktionen für Excel und Etiketten">
+                <span class="tour-copy" hidden>Suche nach „Bellerberg“ und wähle die vier Stufen für den Druck aus. Du kannst die Auswahl auch als Excel-Datei speichern.</span>
                 <svg aria-hidden="true"><use href="#expand"/></svg>
               </a>
-            </figure>
+              <label class="hotspot" for="details" aria-hidden="true" title="Titanit öffnen"></label>
+            </div>
+          </div>
+          <div class="view">
+            <input id="photos" aria-describedby="photos-text" type="radio" name="ansicht">
+            <label for="photos"><svg aria-hidden="true"><use href="#images"/></svg>Fotos</label>
+            <div class="window">
+              <a class="screen" href="screenshots/de/photos.webp" aria-label="Fotos zuordnen – Ansicht vergrößern">
+                <img src="screenshots/de/photos.webp" width="2484" height="2046" loading="lazy" alt="Titanit, Mullit, Wollastonit und Quarz vom Bellerberg in der Fotoansicht">
+                <span class="tour-copy" hidden>Mit dem Stern markierst du Favoriten für die Galerie. Weitere Fotos kannst du ausblenden, ohne die Originale in deinem Fotoordner zu verändern.</span>
+                <svg aria-hidden="true"><use href="#expand"/></svg>
+              </a>
+              <label class="hotspot" for="details" aria-hidden="true" title="Titanit öffnen"></label>
+            </div>
           </div>
           <div class="view">
             <input id="map" aria-describedby="map-text" type="radio" name="ansicht">
-            <label for="map">Fundstellenkarte <svg aria-hidden="true"><use href="#chevron"/></svg></label>
-            <p id="map-text">Wähle einen Fundort auf der Karte und rufe alle zugehörigen Stufen auf. Die Ortssuche gleicht Namen mit einem lokalen Verzeichnis ab.</p>
-            <figure>
-              <a class="screen" href="screenshots/de/map.webp" aria-label="Fundstellenkarte vergrößern">
+            <label for="map"><svg aria-hidden="true"><use href="#pin"/></svg>Fundorte</label>
+            <div class="window">
+              <a class="screen" href="screenshots/de/map.webp" aria-label="Fundorte kartieren – Ansicht vergrößern">
                 <img src="screenshots/de/map.webp" width="2560" height="1600" loading="lazy" alt="Fundstellenkarte der Eifel mit dem ausgewählten Bellerberg bei Ettringen">
+                <span class="tour-copy" hidden>Hier siehst du die Funde vom Bellerberg. Vergleiche vorgeschlagene Koordinaten, speichere den Fundpunkt und verknüpfe ihn mit dem Mineralienatlas.</span>
                 <svg aria-hidden="true"><use href="#expand"/></svg>
               </a>
-            </figure>
+              <label class="hotspot" for="collection" aria-hidden="true" title="Stufen anzeigen"></label>
+            </div>
           </div>
           <div class="view">
             <input id="labels" aria-describedby="labels-text" type="radio" name="ansicht">
-            <label for="labels">Etiketten gestalten <svg aria-hidden="true"><use href="#chevron"/></svg></label>
-            <p id="labels-text">Füge dein Logo und ein Hintergrundbild ein. Regle die Deckkraft für beide getrennt und verlinke jede Stufe per QR-Code.</p>
-            <figure>
-              <a class="screen" href="screenshots/de/labels.webp?v=1.1" aria-label="Etiketteneditor vergrößern">
+            <label for="labels"><svg aria-hidden="true"><use href="#tag"/></svg>Etiketten</label>
+            <div class="window">
+              <a class="screen" href="screenshots/de/labels.webp?v=1.1" aria-label="Etiketten gestalten – Ansicht vergrößern">
                 <img src="screenshots/de/labels.webp?v=1.1" width="2560" height="1600" loading="lazy" alt="Titanit-Etikett mit Logo und QR-Code im Editor. Die Deckkraft des Hintergrundbilds ist auf 38 % eingestellt.">
+                <span class="tour-copy" hidden>Lege die Maße deiner Dose fest und platziere die Felder. Ein QR-Code kann die Stufennummer oder einen eigenen Link für jede Stufe enthalten.</span>
                 <svg aria-hidden="true"><use href="#expand"/></svg>
               </a>
-            </figure>
+              <label class="hotspot" for="print" aria-hidden="true" title="Zur Druckvorschau"></label>
+            </div>
           </div>
           <div class="view">
             <input id="print" aria-describedby="print-text" type="radio" name="ansicht">
-            <label for="print">Druckbogen und PDF <svg aria-hidden="true"><use href="#chevron"/></svg></label>
-            <p id="print-text">Kombiniere mehrere Dosengrößen auf einem Blatt. Prüfe alle Etiketten, bevor du den Auftrag druckst oder als PDF speicherst.</p>
-            <figure>
-              <a class="screen" href="screenshots/de/print.webp?v=1.1" aria-label="Druckvorschau vergrößern">
+            <label for="print"><svg aria-hidden="true"><use href="#printer"/></svg>Druck</label>
+            <div class="window">
+              <a class="screen" href="screenshots/de/print.webp?v=1.1" aria-label="Druck und PDF-Export – Ansicht vergrößern">
                 <img src="screenshots/de/print.webp?v=1.1" width="2560" height="1600" loading="lazy" alt="Druckvorschau mit zehn Etiketten in zwei Größen auf einem A5-Querbogen. Links stehen die Maße für jede Stufe.">
+                <span class="tour-copy" hidden>Prüfe den fertigen Bogen mit unterschiedlichen Dosengrößen. Du kannst Papier sparen, gerade Schnittlinien wählen oder vorgestanzte Bögen nutzen.</span>
                 <svg aria-hidden="true"><use href="#expand"/></svg>
               </a>
-            </figure>
+              <label class="hotspot" for="labels" aria-hidden="true" title="Etiketteneditor"></label>
+            </div>
+          </div>
+          <div class="shortcuts" aria-hidden="true">
+            <label for="collection" title="Sammlung"></label>
+            <label for="photos" title="Fotos"></label>
+            <label for="map" title="Fundstellenkarte"></label>
+            <label for="labels" title="Etiketten"></label>
           </div>
         </fieldset>
       </div>
     </section>
 
-    <section class="wrap split" id="download" aria-labelledby="download-title">
-      <div>
-        <h2 id="download-title">Download</h2>
-        <p>Crystal journey ist kostenlos und auf Deutsch und Englisch verfügbar. Deine Sammlung liegt auf deinem Rechner. Du brauchst kein Konto.</p>
-        <a class="link" href="https://github.com/RaffaelSchaefer/mineralDB/releases/latest">
-          <span id="release">Version 1.1.0</span> auf GitHub <svg aria-hidden="true"><use href="#external"/></svg>
+    <section class="wrap features" id="funktionen" aria-labelledby="catalogue-title">
+      <div class="catalogue">
+        <div class="feature-copy">
+          <h2 id="catalogue-title">Ein Name genügt.</h2>
+          <p id="details-text">Für die erste Stufe reicht der Mineralname. Crystal journey zeigt dir passende Kenndaten aus dem Offline-Verzeichnis mit 6.787 Einträgen. Fundort, Begleitminerale und Erwerb ergänzt du, wann du möchtest.</p>
+          <span id="details-name" class="sr-only">Kenndaten nachschlagen</span>
+          <a class="excerpt link" data-screen="details" href="screenshots/de/details.webp"><svg aria-hidden="true"><use href="#expand"/></svg>Stufenansicht öffnen</a>
+        </div>
+        <div class="lookup" data-catalogue="assets/minerals.json">
+          <div class="search-input" hidden>
+            <svg aria-hidden="true"><use href="#search"/></svg>
+            <input id="query" type="search" aria-label="Mineral im Verzeichnis suchen" autocomplete="off" spellcheck="false" placeholder="Mineral suchen …">
+          </div>
+          <div class="examples" hidden>
+            <button type="button" data-id="Q377280">Titanit</button>
+            <button type="button" data-id="Q102151">Fluorit</button>
+            <button type="button" data-id="Q43010">Quarz</button>
+            <button type="button" data-id="Q5283">Diamant</button>
+          </div>
+          <div class="facts" aria-live="polite" aria-atomic="true">
+            <div class="identity">
+              <h3>Titanit</h3>
+              <a href="https://www.wikidata.org/wiki/Q377280">Wikidata <svg aria-hidden="true"><use href="#external"/></svg></a>
+            </div>
+            <dl>
+              <div><dt>Formel</dt><dd id="formula">CaTiSiO₅</dd></div>
+              <div><dt>Kristallsystem</dt>
+                <dd><svg class="crystal" aria-hidden="true"><use href="#crystal-monoklin"/></svg><span id="system">monoklin</span></dd></div>
+              <div><dt>Mohs-Härte</dt>
+                <dd><span id="hardness">5,5</span><span class="scale" aria-hidden="true"></span></dd></div>
+            </dl>
+          </div>
+          <p class="missing" role="status" hidden>Kein Treffer. Probiere einen anderen Mineralnamen.</p>
+        </div>
+      </div>
+      <div class="tools">
+        <article class="feature">
+          <a class="excerpt crop" data-screen="collection" href="screenshots/de/collection.webp" aria-label="App-Ansicht öffnen – Stufen wiederfinden">
+            <img src="screenshots/de/collection.webp" width="2560" height="1600" loading="lazy" alt="">
+            <svg aria-hidden="true"><use href="#expand"/></svg>
+          </a>
+          <h3 id="collection-name">Stufen wiederfinden</h3>
+          <p id="collection-text">Suche nach Nummer, Mineral oder Fundort. Kombiniere Filter, um etwa Fluorite aus dem Schwarzwald ohne Quarz zu finden.</p>
+        </article>
+        <article class="feature">
+          <a class="excerpt crop" data-screen="map" href="screenshots/de/map.webp" aria-label="App-Ansicht öffnen – Fundorte kartieren, OpenFreeMap © OpenMapTiles © OpenStreetMap">
+            <img src="screenshots/de/map.webp" width="2560" height="1600" loading="lazy" alt="">
+            <small>OpenFreeMap © OpenMapTiles © OpenStreetMap</small><svg aria-hidden="true"><use href="#expand"/></svg>
+          </a>
+          <h3 id="map-name">Fundorte kartieren</h3>
+          <p id="map-text">Prüfe vorgeschlagene Koordinaten oder setze eigene Punkte. Ein Klick auf die Karte zeigt dir alle Stufen vom selben Fundort.</p>
+        </article>
+        <article class="feature">
+          <a class="excerpt crop" data-screen="photos" href="screenshots/de/photos.webp" aria-label="App-Ansicht öffnen – Fotos zuordnen">
+            <img src="screenshots/de/photos.webp" width="2484" height="2046" loading="lazy" alt="">
+            <svg aria-hidden="true"><use href="#expand"/></svg>
+          </a>
+          <h3 id="photos-name">Fotos zuordnen</h3>
+          <p id="photos-text">Füge Fotos einzeln hinzu oder ordne ganze Ordner per Stufennummer zu. Markiere Favoriten und öffne aus der Galerie direkt den passenden Eintrag.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="wrap lab" id="etikett" aria-labelledby="label-title">
+      <div class="feature-copy">
+        <h2 id="label-title">Für jede Dose das passende Etikett.</h2>
+        <p id="labels-text">Probiere die vier Vorlagen am Titanit vom Bellerberg aus. In der App kannst du Maße frei festlegen und Text, Logo und QR-Code millimetergenau platzieren.</p>
+        <p id="print-text">Kombiniere mehrere Größen auf einem Bogen. Prüfe den Druck mit Schnittmarken in der Vorschau oder speichere den Bogen als PDF.</p>
+        <div class="lab-links">
+          <span class="sr-only" id="labels-name">Etiketten gestalten</span>
+          <a class="excerpt link" data-screen="labels" href="screenshots/de/labels.webp?v=1.1"><svg aria-hidden="true"><use href="#expand"/></svg>Etiketteneditor</a>
+          <span class="sr-only" id="print-name">Druck und PDF-Export</span>
+          <a class="excerpt link" data-screen="print" href="screenshots/de/print.webp?v=1.1"><svg aria-hidden="true"><use href="#expand"/></svg>Druckvorschau</a>
+        </div>
+        <a class="button secondary sheet" href="assets/labels/de/samples.pdf" download="Crystal-journey-de-A4.pdf">
+          <svg aria-hidden="true"><use href="#download-icon"/></svg>Musterbogen laden (PDF)
         </a>
       </div>
-      <div class="installers">
+      <div class="label-demo">
+        <div class="proof">
+          <figure data-x="55 mm" data-y="37 mm">
+            <img src="assets/labels/de/systematik-55x37.webp" alt="Titanit, M-2043, Vorlage Systematik, 55 × 37 mm" width="1100" height="740" loading="lazy">
+          </figure>
+        </div>
+        <div class="controls" hidden>
+          <label>
+            Vorlage
+            <select id="template">
+              <option value="systematik">Systematik</option>
+              <option value="kabinett">Kabinett</option>
+              <option value="sammlungsdose">Sammlungsdose</option>
+              <option value="inventar">Inventar</option>
+            </select>
+          </label>
+          <fieldset>
+            <legend>Dosengröße in mm</legend>
+            <div class="formats">
+              <label><input type="radio" name="size" value="25x25">25 × 25</label>
+              <label><input type="radio" name="size" value="40x30">40 × 30</label>
+              <label><input type="radio" name="size" value="55x37" checked>55 × 37</label>
+            </div>
+          </fieldset>
+        </div>
+        <span class="sr-only" role="status"></span>
+      </div>
+    </section>
+
+    <section class="wrap local" aria-labelledby="local-title">
+      <h2 id="local-title">Deine Sammlung bleibt bei dir.</h2>
+      <div class="benefits">
+        <div class="benefit">
+          <svg aria-hidden="true"><use href="#transfer"/></svg>
+          <div>
+            <h3>ODS importieren, Excel exportieren</h3>
+            <p>Übernimm eine Liste im passenden ODS-Format in eine leere Sammlung. Exportiere einzelne Stufen, Suchergebnisse oder die ganze Sammlung als Excel-Tabelle.</p>
+          </div>
+        </div>
+        <div class="benefit">
+          <svg aria-hidden="true"><use href="#backup"/></svg>
+          <div>
+            <h3>Lokal arbeiten und sichern</h3>
+            <p>Arbeite offline und ohne Konto. Sichere Einträge und Etikettendesigns in einer SQLite-Datei. Fotos bleiben in ihren Ordnern und brauchen eine eigene Sicherung.</p>
+          </div>
+        </div>
+        <div class="benefit">
+          <svg aria-hidden="true"><use href="#settings"/></svg>
+          <div>
+            <h3>Die App anpassen</h3>
+            <p>Wähle Deutsch oder Englisch, ändere Schriftgröße und Farbschema und blende Funktionen aus, die du selten brauchst. Ein Rundgang hilft dir beim Einstieg.</p>
+          </div>
+        </div>
+        <div class="benefit">
+          <svg aria-hidden="true"><use href="#assistant"/></svg>
+          <div>
+            <h3>KI-Assistenten verbinden</h3>
+            <p>Ab Version 1.2 kannst du etwa Claude zu deinen Funden befragen und Änderungen prüfen. Der Zugriff ist standardmäßig aus. Abgefragte Daten gehen an den Anbieter. <a href="#ki">Mehr erfahren</a></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="downloads" id="download" aria-labelledby="download-title">
+      <div class="wrap release">
+        <img src="assets/crystal-journey.svg" alt="" width="68" height="68" loading="lazy">
+        <h2 id="download-title">Crystal journey herunterladen</h2>
+        <p>Kostenlos für Windows, macOS und Linux. Die App und der geführte Rundgang sind auf Deutsch und Englisch verfügbar.</p>
+        <a class="link" href="https://github.com/RaffaelSchaefer/mineralDB/releases/latest">
+          <span id="release" class="version">Version 1.2.0</span> auf GitHub <svg aria-hidden="true"><use href="#external"/></svg>
+        </a>
+      </div>
+      <div class="wrap installers">
         <div class="installer">
           <svg aria-hidden="true"><use href="#windows"/></svg>
-          <div><h3>Windows</h3><p>x64 <span>EXE</span> <span id="windows-size">14,1 MB</span></p></div>
-          <a class="button primary" id="windows-link" aria-label="Crystal journey für Windows herunterladen" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.1.0/Crystal-journey_1.1.0_x64-setup.exe">
+          <div><h3>Windows 11</h3><p>x64 <span>EXE</span> <span id="windows-size">17,3 MB</span></p></div>
+          <a class="button primary" id="windows-link" aria-label="Crystal journey für Windows herunterladen" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.2.0/Crystal-journey_1.2.0_x64-setup.exe">
             <svg aria-hidden="true"><use href="#download-icon"/></svg>Herunterladen
           </a>
           <p>Öffne die EXE-Datei und folge dem Installationsassistenten. Der Installer ist unsigniert, daher kann Windows SmartScreen eine Warnung anzeigen.</p>
         </div>
         <div class="installer">
           <svg aria-hidden="true"><use href="#apple"/></svg>
-          <div><h3>macOS</h3><p>Apple Silicon <span>DMG</span> <span id="mac-size">16,4 MB</span></p></div>
-          <a class="button primary" id="mac-link" aria-label="Crystal journey für macOS herunterladen" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.1.0/Crystal-journey_1.1.0_aarch64.dmg">
+          <div><h3>macOS</h3><p>Apple Silicon <span>DMG</span> <span id="mac-size">21,4 MB</span></p></div>
+          <a class="button primary" id="mac-link" aria-label="Crystal journey für macOS herunterladen" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.2.0/Crystal-journey_1.2.0_aarch64.dmg">
             <svg aria-hidden="true"><use href="#download-icon"/></svg>Herunterladen
           </a>
           <p>Öffne die DMG-Datei und ziehe die App in „Programme“. Die App ist nicht von Apple notarisiert. macOS kann den ersten Start blockieren.</p>
         </div>
         <div class="installer">
           <svg aria-hidden="true"><use href="#linux"/></svg>
-          <div><h3>Linux</h3><p>x86_64 <span>AppImage</span> <span id="linux-size">96,4 MB</span></p></div>
-          <a class="button primary" id="linux-link" aria-label="Crystal journey für Linux als AppImage herunterladen" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.1.0/Crystal-journey_1.1.0_amd64.AppImage">
+          <div><h3>Linux</h3><p>x86_64 <span>AppImage</span> <span id="linux-size">101,1 MB</span></p></div>
+          <a class="button primary" id="linux-link" aria-label="Crystal journey für Linux als AppImage herunterladen" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.2.0/Crystal-journey_1.2.0_amd64.AppImage">
             <svg aria-hidden="true"><use href="#download-icon"/></svg>Herunterladen
           </a>
           <p>Markiere das AppImage in den Dateieigenschaften als ausführbar. Starte es per Doppelklick oder <a href="#linux-start">im Terminal</a>.</p>
@@ -271,7 +413,7 @@
       </div>
     </section>
 
-    <section class="wrap split faq" id="fragen" aria-labelledby="faq-title">
+    <section class="wrap faq" id="fragen" aria-labelledby="faq-title">
       <div>
         <h2 id="faq-title">Häufige Fragen</h2>
         <a class="link" href="https://github.com/RaffaelSchaefer/mineralDB#bedienung">
@@ -280,8 +422,8 @@
       </div>
       <div>
         <details>
-          <summary>Was ist neu in Version 1.2?</summary>
-          <p>Ein KI-Assistent wie Claude kann deine Sammlung durchsuchen und Fragen dazu beantworten. Wenn du es erlaubst, schlägt er neue Stufen und Änderungen vor, entwirft Etiketten und bereitet Druckaufträge vor. In deine Sammlung kommt nur, was du in der App übernimmst. Der Zugriff ist anfangs ausgeschaltet.</p>
+          <summary>Gibt es automatische Updates?</summary>
+          <p>Crystal journey sucht beim Start nach einer neuen Version. Du entscheidest, wann du sie installierst. Im <a href="https://github.com/RaffaelSchaefer/mineralDB/blob/main/CHANGELOG.md">Änderungsprotokoll</a> siehst du, was neu ist.</p>
         </details>
         <details>
           <summary>Wie lege ich meine erste Stufe an?</summary>
@@ -289,7 +431,7 @@
         </details>
         <details>
           <summary>Wie wechsle ich die Sprache?</summary>
-          <p>Wähle beim ersten Start oder unter „Einstellungen → Allgemein → Sprache“ Deutsch oder Englisch. Deine Einträge und eigenen Etikettentexte bleiben so, wie du sie eingegeben hast.</p>
+          <p>Wähle beim ersten Start oder unter „Einstellungen → Allgemein → Darstellung → Sprache“ Deutsch oder Englisch. Deine Einträge und eigenen Etikettentexte bleiben so, wie du sie eingegeben hast.</p>
         </details>
         <details>
           <summary>Passen die Etiketten auch auf meine Dosen?</summary>
@@ -305,7 +447,7 @@
         </details>
         <details>
           <summary>Kann ich einen KI-Assistenten zu meiner Sammlung befragen?</summary>
-          <p>Ja, ab Version 1.2.0. Wähle unter „Einstellungen → Experimente → KI-Assistenten“ den Zugriff und verbinde zum Beispiel Claude Desktop. Der Assistent kann Stufen und Fundorte lesen und dir Vorschauen von Fotos und Etiketten zeigen. Wenn du es erlaubst, schlägt er auch neue Stufen und Änderungen vor und bereitet Etikettendesigns und Druckaufträge vor. Den Druck startest du selbst. In deine Sammlung kommt davon nur, was du in der App übernimmst. Was er abfragt, geht an seinen Anbieter. Erwerb und Wert gibst du getrennt frei. Die <a href="https://github.com/RaffaelSchaefer/mineralDB#ki-assistenten">Anleitung</a> beschreibt die Einrichtung.</p>
+          <p id="ki">Ja, ab Version 1.2.0. Wähle unter „Einstellungen → Experimente → KI-Assistenten“ den Zugriff und verbinde zum Beispiel Claude Desktop. Der Assistent kann Stufen und Fundorte lesen und dir Vorschauen von Fotos und Etiketten zeigen. Wenn du es erlaubst, schlägt er auch neue Stufen und Änderungen vor und bereitet Etikettendesigns und Druckaufträge vor. Den Druck startest du selbst. In deine Sammlung kommt davon nur, was du in der App übernimmst. Was er abfragt, geht an seinen Anbieter. Erwerb und Wert gibst du getrennt frei. Die <a href="https://github.com/RaffaelSchaefer/mineralDB#ki-assistenten">Anleitung</a> beschreibt die Einrichtung.</p>
         </details>
         <details>
           <summary>Wie sichere ich meine Sammlung und Fotos?</summary>
@@ -314,8 +456,8 @@
         <details>
           <summary>Wie starte ich das AppImage im Linux-Terminal?</summary>
           <p id="linux-start">Öffne ein Terminal im Ordner mit dem heruntergeladenen AppImage. Führe diese beiden Befehle nacheinander aus.</p>
-          <pre id="linux-commands"><code>chmod +x Crystal-journey_1.1.0_amd64.AppImage</code>
-<code>./Crystal-journey_1.1.0_amd64.AppImage</code></pre>
+          <pre id="linux-commands"><code>chmod +x Crystal-journey_1.2.0_amd64.AppImage</code>
+<code>./Crystal-journey_1.2.0_amd64.AppImage</code></pre>
           <p>Bei einer FUSE-Fehlermeldung hilft die <a href="https://docs.appimage.org/user-guide/troubleshooting/fuse.html">AppImage-Anleitung für deine Distribution</a> (Englisch).</p>
         </details>
         <details>
@@ -328,16 +470,17 @@
   <footer>
     <div class="wrap">
       <a class="brand" href="#start"><img src="assets/crystal-journey.svg" alt="" width="32" height="32">Crystal journey</a>
-      <a href="https://github.com/RaffaelSchaefer/mineralDB">GitHub</a>
+      <a href="https://github.com/RaffaelSchaefer/mineralDB"><svg aria-hidden="true"><use href="#github"/></svg>Quellcode auf GitHub</a>
       <a href="https://github.com/RaffaelSchaefer/mineralDB/issues/new?template=bug-de.md">Fehler melden</a>
       <a href="https://github.com/RaffaelSchaefer/mineralDB/issues/new?template=feature-de.md">Funktionswunsch</a>
-      <a href="https://github.com/RaffaelSchaefer/mineralDB/tree/main/docs#bildnachweise">Bildnachweise</a>
+      <a class="credits" href="https://github.com/RaffaelSchaefer/mineralDB/tree/main/docs#bildnachweise">Fotos © Klaus Schäfer</a>
     </div>
+    <p class="wrap attribution">Höhenlinien am Bellerberg aus den <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Mapzen Terrain Tiles</a> (EU-DEM, Copernicus / Europäische Union, USGS)</p>
   </footer>
 
-  <dialog aria-label="Großansicht">
+  <dialog aria-describedby="viewer-copy" aria-label="Großansicht">
     <div class="viewer-actions">
-      <span aria-live="polite"></span>
+      <span aria-live="polite" aria-atomic="true"></span>
       <button type="button" class="prev" aria-label="Vorheriges Bild"><svg aria-hidden="true"><use href="#chevron"/></svg></button>
       <button type="button" class="next" aria-label="Nächstes Bild"><svg aria-hidden="true"><use href="#chevron"/></svg></button>
       <button type="button" aria-label="Originalgröße" aria-pressed="false">
@@ -347,6 +490,7 @@
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></svg>
       </button>
     </div>
+    <p class="viewer-copy" id="viewer-copy"></p>
     <div class="photo-frame" tabindex="0"><img src="screenshots/de/details.webp" loading="lazy" alt=""></div>
   </dialog>
 </body>
