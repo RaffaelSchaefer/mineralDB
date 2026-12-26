@@ -1,5 +1,14 @@
 # Crystal journey – Änderungen
 
+## 1.2.0 – 26. Dezember 2026
+
+### KI-Assistenten (Experiment)
+
+- Ein KI-Assistent wie Claude kann deine Sammlung durchsuchen und Fragen dazu beantworten, etwa „Welche Fluorite aus dem Schwarzwald habe ich?“. Den Zugriff schaltest du unter **Einstellungen → Experimente → KI-Assistenten** ein. Er ist anfangs ausgeschaltet. Die [Anleitung](https://github.com/RaffaelSchaefer/mineralDB#ki-assistenten) beschreibt die Einrichtung für Claude Desktop, Claude Code und andere Programme mit MCP-Unterstützung.
+- Mit **Lesen und vorschlagen** kann der Assistent neue Stufen und Änderungen vorschlagen. Sie erscheinen unter **KI-Vorschläge** mit dem bisherigen und dem neuen Wert. In die Sammlung kommt nur, was du übernimmst.
+- Der Assistent kann Etikettendesigns entwerfen, als Vorschau zeigen und Druckaufträge vorbereiten. Du speicherst das Design und startest den Druck selbst.
+- Was der Assistent abfragt, geht an seinen Anbieter. Erwerb und Wert erhält er erst mit **Erwerb und Wert einbeziehen**. Ausgeblendete Fotos, Dateipfade und der Papierkorb bleiben immer privat.
+
 ## 1.1.0 – 25. Dezember 2026
 
 **Vor dem Update** empfiehlt sich eine Sicherung unter **Einstellungen → Daten & Sicherung → Jetzt sichern**. Beim ersten Start stellt Crystal journey die Sammlung auf Datenbankversion 7 um. Für einen Wechsel zurück zu 1.0.x brauchst du eine Sicherung aus der alten Version.
