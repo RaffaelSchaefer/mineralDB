@@ -42,13 +42,8 @@ fn examples(store: &mut Store) -> Result<()> {
     Ok(())
 }
 
-#[test]
-fn v7_imported_specimens_and_old_and_new_backups_keep_their_ids_and_data() -> Result<()> {
-    let dir = tempdir()?;
-    let path = dir.path().join("Mineralien.sqlite");
-    let old = dir.path().join("v7.sqlite");
-    let backup = dir.path().join("v9.sqlite");
-    let mut db = Connection::open(&path)?;
+fn open_v7(path: &std::path::Path) -> Result<Connection> {
+    let db = Connection::open(path)?;
     for sql in [
         include_str!("../src/schema.sql"),
         include_str!("../src/trash.sql"),
@@ -59,6 +54,58 @@ fn v7_imported_specimens_and_old_and_new_backups_keep_their_ids_and_data() -> Re
     ] {
         db.execute_batch(sql)?;
     }
+    Ok(db)
+}
+
+#[test]
+fn failed_upgrade_from_v7_rolls_back_both_steps_and_can_be_retried() -> Result<()> {
+    let dir = tempdir()?;
+    let path = dir.path().join("Mineralien.sqlite");
+    let mut db = open_v7(&path)?;
+    let tx = db.transaction()?;
+    catalog::write(&tx, None, &specimen("F-1"), false, None)?;
+    tx.commit()?;
+    // Der verwaiste Fotoverweis löst erst nach dem Tabellenumbau einen Fehler aus.
+    db.execute_batch(
+        "PRAGMA foreign_keys=OFF;
+         INSERT INTO photo(specimen_id,path) VALUES(1,'fluorit.jpg'),(99,'missing.jpg');
+         INSERT INTO specimen_label(specimen_id,provenance) VALUES(1,'Sammlung A');",
+    )?;
+    drop(db);
+
+    let err = catalog::open(&path).unwrap_err();
+    assert!(err.to_string().contains("ungültige Verweise"));
+    let db = Connection::open(&path)?;
+    assert_eq!(
+        db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))?,
+        7
+    );
+    assert!(!db.prepare(
+        "SELECT 1 FROM sqlite_schema WHERE name IN ('custom_field','custom_value','custom_search','next_specimen')",
+    )?.exists([])?);
+    assert_eq!(
+        db.query_row("SELECT code FROM active_specimen", [], |r| r
+            .get::<_, String>(0))?,
+        "F-1"
+    );
+    assert_eq!(db.execute("DELETE FROM photo WHERE specimen_id=99", [])?, 1);
+    drop(db);
+
+    let db = catalog::open(&path)?;
+    assert!(!db.prepare("PRAGMA foreign_key_check")?.exists([])?);
+    let first = catalog::detail(&db, 1)?;
+    assert_eq!(first["label"]["provenance"], "Sammlung A");
+    assert_eq!(first["photos"].as_array().unwrap().len(), 1);
+    Ok(())
+}
+
+#[test]
+fn v7_imported_specimens_and_old_and_new_backups_keep_their_ids_and_data() -> Result<()> {
+    let dir = tempdir()?;
+    let path = dir.path().join("Mineralien.sqlite");
+    let old = dir.path().join("v7.sqlite");
+    let backup = dir.path().join("v9.sqlite");
+    let mut db = open_v7(&path)?;
     let tx = db.transaction()?;
     let original = json!({"A_Code":"F-3", "Ausbildung":"Würfel auf Baryt"});
     let first = catalog::write(
@@ -310,18 +357,8 @@ fn xlsx_includes_even_hidden_fields_with_typed_values_literal_text_and_unique_he
 fn migrating_v8_preserves_related_data_and_reserves_expiring_ids() -> Result<()> {
     let dir = tempdir()?;
     let old = dir.path().join("v8.sqlite");
-    let mut db = Connection::open(&old)?;
-    for sql in [
-        include_str!("../src/schema.sql"),
-        include_str!("../src/trash.sql"),
-        include_str!("../src/photo_settings.sql"),
-        include_str!("../src/atlas.sql"),
-        include_str!("../src/locations.sql"),
-        include_str!("../src/label_data.sql"),
-        include_str!("../src/custom_fields.sql"),
-    ] {
-        db.execute_batch(sql)?;
-    }
+    let mut db = open_v7(&old)?;
+    db.execute_batch(include_str!("../src/custom_fields.sql"))?;
     let tx = db.transaction()?;
     for code in ["F-1", "F-2", "F-3"] {
         catalog::write(&tx, None, &specimen(code), false, None)?;

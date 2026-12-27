@@ -99,17 +99,16 @@ pub(crate) fn migrate(db: &Connection) -> Result<()> {
         tx.execute_batch(include_str!("label_data.sql"))?;
         tx.commit()?;
     }
-    if version < 8 {
-        let tx = db.unchecked_transaction()?;
-        tx.execute_batch(include_str!("custom_fields.sql"))?;
-        tx.commit()?;
-    }
     if version < 9 {
         // DROP TABLE darf keine verknüpften Fotos, Etiketten oder Feldwerte löschen.
         // SQLite akzeptiert den Schalter nur außerhalb einer Transaktion.
         db.execute_batch("PRAGMA foreign_keys=OFF")?;
         let migration = (|| -> Result<()> {
             let tx = db.unchecked_transaction()?;
+            // Bei einem Abbruch muss 1.2.0 die Sammlung weiterhin als Version 7 öffnen können.
+            if version < 8 {
+                tx.execute_batch(include_str!("custom_fields.sql"))?;
+            }
             tx.execute_batch(include_str!("specimen_ids.sql"))?;
             ensure!(
                 !tx.prepare("PRAGMA foreign_key_check")?.exists([])?,
