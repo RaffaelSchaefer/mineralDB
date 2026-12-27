@@ -56,6 +56,29 @@
   flex: 1;
   min-width: 0;
 }
+.pickerTop .fui-Select {
+  max-width: 45%;
+}
+.pickerTop .fui-Select select,
+.pickerTop .fui-Input__contentAfter > span,
+.choiceField,
+.ruleField {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.choiceField,
+.ruleField {
+  display: inline-block;
+  vertical-align: bottom;
+  max-width: 13em;
+}
+.choiceField {
+  max-width: min(13em, 60%);
+}
+.pickerTop .fui-Input__contentAfter {
+  max-width: 40%;
+}
 .pickerTop .fui-Button {
   margin-left: auto;
 }
@@ -77,6 +100,10 @@
 }
 .searchChoice > span {
   overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 .choiceLabel,
 .joiner,
@@ -104,6 +131,7 @@
   color: var(--negative);
 }
 .noChoice {
+  display: block;
   padding: 16px;
 }
 .activeRules {

@@ -15,6 +15,7 @@ fn links_belong_to_places_and_survive_restart_and_backup() -> Result<()> {
     let mut add = |name: &str, place: &str| {
         store.execute(Request::Save {
             label: None,
+            custom_values: Default::default(),
             id: None,
             fields: catalog::Fields {
                 mineral: name.into(),

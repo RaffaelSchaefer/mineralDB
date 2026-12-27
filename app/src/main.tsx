@@ -67,6 +67,8 @@ import {
   mouseDirection,
   resultDirection,
   start,
+  syncCustomFields,
+  syncSelection,
   travel,
   visit,
   type History,
@@ -118,10 +120,9 @@ function App() {
   const [systemDark, setSystem] = useState(appearance.matches);
   const dark =
     prefs.theme === "dark" || (prefs.theme === "system" && systemDark);
-  const [history, setHistory] = useState(() =>
+  const [storedHistory, setHistory] = useState(() =>
     start({ page: "Sammlung", filter: initial, focus: null, scroll: 0 }),
   );
-  const { page, filter, focus, id, anchor } = history.current;
   const [version, revise] = useState(0);
   const refresh = () => revise((n) => n + 1);
   const [revision, revalidate] = useState(0);
@@ -143,6 +144,22 @@ function App() {
   const [updating, setUpdating] = useState(false);
   const meta = useQuery<Meta>("meta", {}, version, 0, revision);
   const m = meta.data;
+  const routes = useMemo(
+    () => (m ? syncCustomFields(storedHistory, m.customFields) : storedHistory),
+    [storedHistory, m],
+  );
+  const { page, filter, focus, id, anchor } = routes.current;
+  const setup = m?.count === 0 && (m.onboarding || manualImport);
+  const results = useResults(
+    filter,
+    version,
+    !!m && !setup && (page === "Sammlung" || page === "Fotos"),
+    revision,
+  );
+  const ids = results.data;
+  const history = useMemo(() => syncSelection(routes, ids), [routes, ids]);
+  // Entfernte Filter und Markierungen dürfen bei der nächsten Suche nicht wiederkehren.
+  if (history !== storedHistory) setHistory(history);
   const countries = useMemo(() => countryTotals(m?.places ?? []), [m]);
   const [proposals, setProposals] = useState<string[]>([]);
   const suggesting = m?.mcp.access === "suggest";
@@ -163,7 +180,7 @@ function App() {
       live = false;
       clearTimeout(timer);
     };
-  }, [suggesting, revision]);
+  }, [suggesting, revision, version]);
   const detail = useQuery<Detail>(
     "detail",
     id ? { id } : null,
@@ -419,18 +436,10 @@ function App() {
     message(undefined);
     setManualImport(true);
   }
-  const setup = m?.count === 0 && (m.onboarding || manualImport);
   const standalone = setup || (!m && version === 0);
   const d = id ? detail.data : undefined;
   const place = d ? m?.places.find((p) => p.id === d.placeId) : undefined;
   const error = meta.error || (id ? detail.error : undefined);
-  const results = useResults(
-    filter,
-    version,
-    !!m && !setup && (page === "Sammlung" || page === "Fotos"),
-    revision,
-  );
-  const ids = results.data;
   const position = id && ids ? ids.indexOf(id) : -1;
   function step(direction: -1 | 1) {
     const next = ids?.[position + direction];
@@ -610,6 +619,7 @@ function App() {
         <Specimen
           key={d.id}
           data={d}
+          customFields={m.customFields}
           search={filter}
           parent={pageTitle(page)}
           place={place}
@@ -685,6 +695,7 @@ function App() {
             }
             revision={revision + proposals.join()}
             open={open}
+            related={related}
             refresh={refreshInPlace}
             notify={notify}
           />
@@ -750,6 +761,7 @@ function App() {
           meta={m}
           change={change}
           refresh={refresh}
+          refreshInPlace={refreshInPlace}
           results={results}
           features={prefs}
           selection={history.current.selection}

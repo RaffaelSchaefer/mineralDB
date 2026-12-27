@@ -181,7 +181,7 @@ fn library_migration_and_backups_keep_collection_data_together() -> Result<()> {
     let safety = files::restore(&mut other, &old, dir.path())?;
     assert_eq!(
         other.query_row("PRAGMA user_version", [], |r| r.get::<_, u32>(0))?,
-        7
+        9
     );
     let restored = label_data::rows(&other, &[id])?;
     assert_eq!(restored[0]["code"], "V6-17");

@@ -14,13 +14,24 @@ export interface Place {
   locationSource?: string;
   locationKind?: "mine" | "locality" | "review";
 }
+export interface CustomField {
+  id: number;
+  name: string;
+  kind: "number" | "text" | "multiline" | "date";
+  unit: string;
+  count: number;
+  visible: boolean;
+}
+export type CustomValues = Record<string, string>;
 export interface Meta {
+  customFields: CustomField[];
   undoLocations: number;
   showHidden: boolean;
   /** Freigaben für KI-Assistenten und der Programmpfad für deren Einrichtung. */
   mcp: {
     access: "off" | "read" | "suggest";
     acquisition: boolean;
+    customFields: boolean;
     command: string;
   };
   count: number;
@@ -51,6 +62,7 @@ export interface Fields {
   currency: "EUR" | "DM";
 }
 export interface Row extends Omit<Fields, "price"> {
+  customValues: CustomValues;
   id: number;
   placeId: number | null;
   country: string;
@@ -75,6 +87,7 @@ export type SpecimenLabel = {
   provenance: string;
 };
 export interface Detail {
+  customValues: CustomValues;
   label: SpecimenLabel | null;
   id: number;
   reference: boolean;

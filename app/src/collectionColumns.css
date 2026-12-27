@@ -1,0 +1,73 @@
+.columnPicker .factPickerGroups {
+  grid-template-columns: repeat(auto-fit, minmax(min(224px, 100%), 1fr));
+  align-items: start;
+  gap: 2px 12px;
+  padding-block: 10px;
+}
+.columnPicker .factPickerActions {
+  margin: 0 0 8px;
+}
+.columnPicker .fui-SearchBox {
+  min-width: 0;
+  flex: 1;
+}
+.columnPicker .fui-Label {
+  overflow-wrap: anywhere;
+}
+.columnPicker h2 {
+  font-size: 1.28em;
+}
+/* Nummer und Mineral bleiben auch beim horizontalen Blättern neben den Werten. */
+.table.withCustomColumns {
+  --table-width: 920px;
+  --number-width: 9em;
+  --mineral-width: 9.5em;
+  scroll-padding-inline-start: calc(var(--number-width) + var(--mineral-width));
+}
+@media (max-width: 960px) {
+  .collectionTitle:has(.columnPickerButton) .actions {
+    order: 1;
+    flex-basis: 100%;
+    gap: 4px;
+  }
+  .collectionTitle:has(.columnPickerButton) .actions > .fui-Button {
+    padding-inline: 10px;
+  }
+  .table.withCustomColumns {
+    --table-width: 800px;
+    --number-width: 7.5em;
+    --mineral-width: 8.5em;
+  }
+}
+.withCustomColumns [data-column="code"],
+.withCustomColumns [data-column="mineral"] {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--row-color, var(--base));
+}
+.withCustomColumns [data-column="mineral"] {
+  left: var(--number-width);
+  border-right: 1px solid var(--line);
+}
+.withCustomColumns .row:hover,
+.withCustomColumns .row:focus-within {
+  --row-color: var(--colorNeutralBackground1Hover);
+}
+.withCustomColumns .row.selected {
+  --row-color: var(--chosen);
+}
+.withCustomColumns .rowData [data-column="code"],
+.withCustomColumns .rowData [data-column="mineral"] {
+  align-content: center;
+  height: 100%;
+}
+.withCustomColumns [data-kind="number"] {
+  justify-content: flex-end;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.withCustomColumns .rowData [data-kind="number"],
+.withCustomColumns .grid.head button[data-kind="number"] {
+  padding-right: 1em;
+}

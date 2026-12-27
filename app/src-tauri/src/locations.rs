@@ -16,7 +16,27 @@ pub struct Location {
     kind: String,
 }
 
-fn check_source(url: &str) -> Result<()> {
+pub fn valid(lat: f64, lon: f64) -> bool {
+    (-90.0..=90.0).contains(&lat) && (-180.0..=180.0).contains(&lon)
+}
+
+/// Eine bewusste Korrektur löst über clear_location_match auch die automatische Zuordnung.
+pub fn locate(db: &Connection, id: i64, lat: Option<f64>, lon: Option<f64>) -> Result<()> {
+    ensure!(
+        (lat.is_none() && lon.is_none()) || lat.zip(lon).is_some_and(|(a, b)| valid(a, b)),
+        "Ungültige Koordinaten."
+    );
+    ensure!(
+        db.execute(
+            "UPDATE place SET lat=?,lon=? WHERE id=?",
+            params![lat, lon, id]
+        )? == 1,
+        "Fundort nicht gefunden."
+    );
+    Ok(())
+}
+
+pub fn check_source(url: &str) -> Result<()> {
     // Nur die kanonischen Objekt-URLs der drei Quellen. Auch nach dem
     // Einspielen einer Sicherung vor jedem externen Öffnen prüfen.
     static SOURCE: LazyLock<Regex> = LazyLock::new(|| {
@@ -46,8 +66,7 @@ pub fn apply(db: &mut Connection, locations: &[Location]) -> Result<Value> {
             location.id > 0
                 && !location.name.trim().is_empty()
                 && ids.insert(location.id)
-                && (-90.0..=90.0).contains(&location.lat)
-                && (-180.0..=180.0).contains(&location.lon)
+                && valid(location.lat, location.lon)
                 && matches!(location.kind.as_str(), "mine" | "locality" | "review"),
             "Ungültiger oder doppelter Fundortvorschlag."
         );

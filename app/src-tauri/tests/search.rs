@@ -318,3 +318,125 @@ fn country_links_include_regions_aliases_and_exact_locations_but_skip_trash() ->
     assert_eq!(count, 2);
     Ok(())
 }
+
+#[test]
+fn custom_values_match_across_indexes_and_filters_keep_distinct_types() -> Result<()> {
+    use crystal_journey::Store;
+    let folder = tempfile::tempdir()?;
+    let mut store = Store::new(folder.path().into())?;
+    for (name, kind, unit) in [
+        ("Beschreibung", "multiline", ""),
+        ("Gewicht", "number", "g"),
+        ("Erwerbsdatum", "date", ""),
+        ("Fach", "text", ""),
+    ] {
+        store.execute(serde_json::from_value(json!({
+            "action":"saveCustomField", "name":name, "kind":kind, "unit":unit
+        }))?)?;
+    }
+    for (code, values) in [
+        (
+            "A",
+            json!({"1":"Blau\nÄtzfiguren","2":"12,50","3":"2024-02-29","4":"Q1"}),
+        ),
+        ("B", json!({"1":"Gold auf Baryt","2":"0","4":"Blau"})),
+        ("C", json!({"2":"2","3":"2023-05-01"})),
+        ("D", json!({})),
+    ] {
+        let fields = Fields {
+            code: code.into(),
+            mineral: "Fluorit".into(),
+            currency: "EUR".into(),
+            ..Default::default()
+        };
+        store.execute(serde_json::from_value(json!({
+            "action":"save", "fields":fields,"customValues":values, "confirmed":false,"paths":[]
+        }))?)?;
+    }
+    let db = open(&folder.path().join("Mineralien.sqlite"))?;
+    let run = |filter| find(&db, serde_json::from_value(filter)?);
+    let query = |rules| run(json!({"rules":rules}));
+    let filter = |id, value: &str| json!({"field":format!("custom:{id}"),"value":value});
+    let blue = filter(1, "blau");
+    let missing = filter(2, "");
+    for phrase in [
+        "ÄTZFIGUR",
+        "q1",
+        "12,5 g",
+        "12.5",
+        "2024-02-29",
+        "29.02.2024",
+        "02/29/2024",
+    ] {
+        assert_eq!(search(&db, &["Fluor", phrase], &[], &[])?, [1], "{phrase}");
+    }
+    assert_eq!(search(&db, &["Fluorit"], &["Q1", "Gold"], &["tzf"])?, [2]);
+    assert_eq!(search(&db, &[], &[], &["Q1", "Gold"])?, [3, 4]);
+    assert!(search(&db, &["Blau Q1"], &[], &[])?.is_empty());
+    assert_eq!(query(json!([blue]))?, [1]);
+    assert_eq!(query(json!([blue, filter(1, "BARYT")]))?, [1, 2]);
+    assert_eq!(query(json!([blue, filter(2, "12,50")]))?, [1]);
+    assert_eq!(query(json!([filter(2, "2")]))?, [3]);
+    assert_eq!(query(json!([filter(2, "0"), missing]))?, [2, 4]);
+    assert_eq!(query(json!([filter(3, "2024-02-29")]))?, [1]);
+    assert_eq!(
+        query(json!([{"field":"custom:2","value":"","exclude":true}]))?,
+        [1, 2, 3]
+    );
+    assert_eq!(
+        query(json!([{"field":"custom:4","value":"blau","exclude":true}]))?,
+        [1, 3, 4]
+    );
+    assert_eq!(run(json!({"sort":"custom:2"}))?, [2, 3, 1, 4]);
+    assert_eq!(run(json!({"sort":"custom:2","desc":true}))?, [1, 3, 2, 4]);
+    assert_eq!(
+        run(json!({"required":["Fluorit"],"sort":"custom:3"}))?,
+        [3, 1, 2, 4]
+    );
+    assert_eq!(filter_values(&db, FilterField::Custom(2), "12,")?, ["12.5"]);
+    assert!(run(json!({"rules":[{"field":"custom:1 OR 1","value":"x"}]})).is_err());
+
+    let update = |id, name, unit| json!({"action":"saveCustomField","name":name,"id":id,"kind":"number","unit":unit,"confirmUnit":true});
+    store.execute(serde_json::from_value(update(2, "Masse", "g"))?)?;
+    assert_eq!(query(json!([filter(2, "12.5")]))?, [1]);
+    store.execute(serde_json::from_value(update(2, "Masse", "mg"))?)?;
+    assert!(search(&db, &["12,5 g"], &[], &[])?.is_empty());
+    assert_eq!(search(&db, &["12,5 mg"], &[], &[])?, [1]);
+    let fields = detail(&db, 1)?["fields"].clone();
+    for text in ["Bergkristall", ""] {
+        store.execute(serde_json::from_value(json!({
+            "action":"save","id":1,"fields":fields,"customValues":{"1":text},"confirmed":false,"paths":[]
+        }))?)?;
+        assert!(search(&db, &["Ätzfiguren"], &[], &[])?.is_empty());
+        assert_eq!(
+            search(&db, &["Bergkristall"], &[], &[])?.is_empty(),
+            text.is_empty()
+        );
+        assert_eq!(
+            query(json!([filter(1, "kristall")]))?.is_empty(),
+            text.is_empty()
+        );
+        assert_eq!(
+            filter_values(&db, FilterField::Custom(1), "Berg")?.is_empty(),
+            text.is_empty()
+        );
+    }
+    crystal_journey::trash::move_to_trash(&db, 1)?;
+    assert!(search(&db, &["Q1"], &[], &[])?.is_empty());
+    assert!(filter_values(&db, FilterField::Custom(4), "Q1")?.is_empty());
+    crystal_journey::trash::recover(&db, 1)?;
+    assert_eq!(search(&db, &["Q1"], &[], &[])?, [1]);
+    store.execute(serde_json::from_value(
+        json!({"action":"deleteCustomField","id":4,"count":2}),
+    )?)?;
+    assert!(search(&db, &["Q1"], &[], &[])?.is_empty());
+    assert_eq!(search(&db, &["12,5 mg"], &[], &[])?, [1]);
+    db.execute("DELETE FROM custom_search", [])?;
+    reindex(&db)?;
+    assert_eq!(
+        db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))?,
+        9
+    );
+    assert_eq!(search(&db, &["Fluor", "12,5 mg"], &[], &[])?, [1]);
+    Ok(())
+}

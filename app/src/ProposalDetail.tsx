@@ -10,17 +10,21 @@ import {
   Info16Regular,
   LockClosed16Regular,
 } from "@fluentui/react-icons";
-import { amount, type Fields, type Meta } from "./api";
+import { amount, type Fields, type Meta, type Place } from "./api";
+import { PlaceResults, specimens } from "./PlaceResults";
 import { catalogue } from "./catalogue";
 import { Crystal } from "./Crystal";
 import { localizeError, t } from "./i18n";
 import { mineralLookup } from "./minerals";
 import { propertyText } from "./propertyText";
 import {
+  customDifferences,
+  localityDifferences,
   privateFields,
   publicFields,
   wordChanges,
   type Entry,
+  type LocalityReview,
   type Review,
 } from "./proposalReview";
 import { acquisitionKind, searchFieldLabel } from "./search";
@@ -85,6 +89,27 @@ function Comparison({ entry, fields }: { entry: Review; fields: Field[] }) {
       </dl>
     );
   return (
+    <ComparisonTable
+      rows={fields.map((field) => ({
+        label: fieldName(field),
+        old: value(before, field),
+        next: value(after, field),
+      }))}
+      highlight
+    />
+  );
+}
+
+type Difference = { label: string; old: string; next: string };
+
+function ComparisonTable({
+  rows,
+  highlight,
+}: {
+  rows: Difference[];
+  highlight?: boolean;
+}) {
+  return (
     <table className="proposalComparison">
       <thead>
         <tr>
@@ -94,13 +119,11 @@ function Comparison({ entry, fields }: { entry: Review; fields: Field[] }) {
         </tr>
       </thead>
       <tbody>
-        {fields.map((field) => {
-          const old = value(before, field);
-          const next = value(after, field);
-          const changes = wordChanges(old, next);
+        {rows.map(({ label, old, next }) => {
+          const changes = highlight ? wordChanges(old, next) : undefined;
           return (
-            <tr key={field}>
-              <th scope="row">{fieldName(field)}</th>
+            <tr key={label}>
+              <th scope="row">{label}</th>
               <td>
                 {emphasize(old, changes?.removed) || (
                   <span className="missingValue">
@@ -123,16 +146,85 @@ function Comparison({ entry, fields }: { entry: Review; fields: Field[] }) {
   );
 }
 
+function LocalityDetail({
+  review,
+  place,
+  related,
+}: {
+  review: LocalityReview;
+  place?: Place;
+  related: (target: Place | string) => void;
+}) {
+  const { before, after, stale } = review;
+  const source = before.position_source;
+  const removingSource = source && !after.position_source;
+  const rows = localityDifferences(review);
+  const count = specimens(before.specimens);
+  return (
+    <>
+      <div className="reviewIdentity">
+        <div className="reviewName">
+          <h2>{before.name}</h2>
+          <p>
+            {t("Fundort", "Locality")} #{before.id}
+            {before.country && " · " + before.country}
+          </p>
+        </div>
+        {place && <PlaceResults place={place} related={related} />}
+      </div>
+      {stale ? (
+        <MessageBar intent="warning" layout="multiline">
+          <MessageBarBody>
+            {t(
+              "Die Fundortangaben oder die Zuordnung der Stufen stimmen nicht mehr sicher mit dem Vorschlag überein. Bitte deinen Assistenten um einen neuen Vorschlag.",
+              "The locality details or the linked specimens could not be verified against this suggestion. Ask your assistant for a new suggestion.",
+            )}
+          </MessageBarBody>
+        </MessageBar>
+      ) : (
+        <p>
+          {before.specimens === 1
+            ? t(
+                "Die Änderung gilt für eine Stufe an diesem Fundort.",
+                "This change applies to one specimen from this locality.",
+              )
+            : t(
+                `Die Änderung gilt für alle ${count} an diesem Fundort.`,
+                `This change applies to all ${count} from this locality.`,
+              )}
+        </p>
+      )}
+      {rows.length > 0 && <ComparisonTable rows={rows} />}
+      {removingSource && !stale && (
+        <p className="reviewNote">
+          <Info16Regular />
+          {source.undoable
+            ? t(
+                "Die automatische Zuordnung wird entfernt. „Rückgängig“ auf der Karte gilt danach nicht mehr für diesen Fundort.",
+                "This removes the automatic match. Undo on the map will no longer affect this locality.",
+              )
+            : t(
+                "Die automatische Zuordnung wird entfernt.",
+                "This removes the automatic match.",
+              )}
+        </p>
+      )}
+    </>
+  );
+}
+
 export function ProposalDetail({
   entry,
   meta,
   showSystem,
   open,
+  related,
 }: {
   entry: Entry;
   meta: Meta;
   showSystem: boolean;
   open: (id: number) => void;
+  related: (target: Place | string) => void;
 }) {
   if (entry.error !== undefined)
     return (
@@ -148,6 +240,14 @@ export function ProposalDetail({
           )}
         </p>
       </div>
+    );
+  if ("locality" in entry)
+    return (
+      <LocalityDetail
+        review={entry.locality}
+        place={meta.places.find((p) => p.id === entry.locality.before.id)}
+        related={related}
+      />
     );
   if ("design" in entry || "print" in entry)
     return (
@@ -169,6 +269,7 @@ export function ProposalDetail({
       (id !== null || (field !== "code" && field !== "mineral")),
   );
   const financial = privateFields.filter(changed);
+  const custom = customDifferences(entry.custom);
   const newMineral =
     changed("mineral") &&
     !meta.minerals.some(([name]) => name === after.mineral);
@@ -226,17 +327,28 @@ export function ProposalDetail({
             )}
             {stale && (
               <p>
-                {t(
-                  "Die Stufe wurde inzwischen geändert. Prüfe, ob der Vorschlag noch passt.",
-                  "The specimen has changed since this suggestion was made. Check that it still fits.",
-                )}
+                {custom.length > 0
+                  ? t(
+                      "Die Stufe oder ein eigener Wert wurde inzwischen geändert. Bitte deinen Assistenten um einen neuen Vorschlag.",
+                      "The specimen or a custom field value has changed. Ask your assistant for a new suggestion.",
+                    )
+                  : t(
+                      "Die Stufe wurde inzwischen geändert. Prüfe, ob der Vorschlag noch passt.",
+                      "The specimen has changed since this suggestion was made. Check that it still fits.",
+                    )}
               </p>
             )}
           </MessageBarBody>
         </MessageBar>
       )}
       {fields.length > 0 && <Comparison entry={entry} fields={fields} />}
-      {id !== null && !fields.length && !financial.length && (
+      {custom.length > 0 && (
+        <>
+          <h3>{t("Eigene Felder", "Custom fields")}</h3>
+          <ComparisonTable rows={custom} highlight />
+        </>
+      )}
+      {id !== null && !fields.length && !financial.length && !custom.length && (
         <p>
           {t(
             "Die Angaben stimmen bereits überein.",

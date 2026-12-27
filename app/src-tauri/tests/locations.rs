@@ -12,6 +12,7 @@ fn collection(folder: &Path) -> Result<Store> {
     for (n, place) in ["A", "A", "B", "C", "D"].into_iter().enumerate() {
         store.execute(Request::Save {
             label: None,
+            custom_values: Default::default(),
             id: None,
             fields: catalog::Fields {
                 mineral: "Quarz".into(),

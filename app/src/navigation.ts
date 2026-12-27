@@ -1,4 +1,6 @@
-import type { Features, Filter, Page } from "./api";
+import type { CustomField, Features, Filter, Page } from "./api";
+import { customValueError } from "./customFields.ts";
+import { customKey, isCustom } from "./search.ts";
 import type { SettingsView } from "./settingsSearch";
 import type { ReviewView } from "./proposalReview";
 
@@ -47,6 +49,63 @@ export type Route = {
 };
 
 export type History = { past: Route[]; current: Route; future: Route[] };
+
+// Nach einer Bearbeitung kann eine markierte Stufe aus dem Filter fallen.
+// Liste und zugehörige Detailseiten teilen sich dieselbe Auswahl.
+export function syncSelection(history: History, ids?: number[]): History {
+  const { selection, filter } = history.current;
+  if (!ids || !selection?.size) return history;
+  const remaining = listOrder(ids, selection);
+  if (remaining.length === selection.size) return history;
+  const next = remaining.length ? new Set(remaining) : undefined;
+  const sync = (route: Route) =>
+    route.selection === selection && route.filter === filter
+      ? { ...route, selection: next }
+      : route;
+  return {
+    past: history.past.map(sync),
+    current: sync(history.current),
+    future: history.future.map(sync),
+  };
+}
+
+// Auch beim Zurückblättern keine unsichtbaren Filter oder Sortierungen behalten.
+export function syncCustomFields(
+  history: History,
+  fields: CustomField[],
+): History {
+  const known = new Map(fields.map((f) => [customKey(f), f]));
+  const replacements = new Map<Filter, Filter>();
+  function sync(route: Route) {
+    const { filter } = route;
+    const resetSort = isCustom(filter.sort) && !known.get(filter.sort)?.visible;
+    const rules = filter.rules.filter((rule) => {
+      if (!isCustom(rule.field)) return true;
+      const field = known.get(rule.field);
+      if (!field) return false;
+      // Auch gleich aussehende Werte wie „12“ ändern beim Typwechsel ihre Bedeutung.
+      if (rule.customKind) return rule.customKind === field.kind;
+      return !customValueError(field, rule.value);
+    });
+    if (!resetSort && rules.length === filter.rules.length) return route;
+    if (!replacements.has(filter))
+      replacements.set(filter, {
+        ...filter,
+        rules,
+        ...(resetSort && { sort: "code", desc: false }),
+      });
+    return {
+      ...route,
+      filter: replacements.get(filter)!,
+      scroll: 0,
+      anchor: undefined,
+    };
+  }
+  const current = sync(history.current);
+  const past = history.past.map(sync);
+  const future = history.future.map(sync);
+  return replacements.size ? { current, past, future } : history;
+}
 
 // Beim Umschalten in den Einstellungen auch Rückwärts- und Vorwärtsziele aktualisieren.
 export function filterHistory(history: History, features: Features): History {

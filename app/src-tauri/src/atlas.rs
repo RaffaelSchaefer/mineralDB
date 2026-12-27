@@ -1,4 +1,5 @@
 use anyhow::{ensure, Context, Result};
+use rusqlite::{params, Connection};
 use tauri::Url;
 
 const HOST: &str = "www.mineralienatlas.de";
@@ -34,6 +35,15 @@ pub fn checked(value: &str) -> Result<String> {
     ensure!(article || short, INVALID);
     url.set_host(Some(HOST))?;
     Ok(url.into())
+}
+
+pub fn set(db: &Connection, id: i64, url: Option<&str>) -> Result<Option<String>> {
+    let url = url.map(checked).transpose()?;
+    ensure!(
+        db.execute("UPDATE place SET atlas_url=? WHERE id=?", params![url, id])? == 1,
+        "Fundort nicht gefunden."
+    );
+    Ok(url)
 }
 
 pub fn open(value: &str) -> Result<()> {

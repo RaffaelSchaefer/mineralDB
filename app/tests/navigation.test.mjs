@@ -9,6 +9,7 @@ import {
   pageEnabled,
   resultDirection,
   start,
+  syncSelection,
   travel,
   visit,
 } from "../src/navigation.ts";
@@ -104,6 +105,54 @@ test("a full result list never starts a bulk label job implicitly, even after a 
   });
   assert.deepEqual(listOrder(ids, new Set()), ids);
   assert.deepEqual(listOrder(ids, new Set([25, 4])), [4, 25]);
+});
+
+test("editing the only selected result out of a weight filter clears both list and detail selection", () => {
+  const collection = {
+    ...list,
+    filter: { ...list.filter, rules: [{ field: "custom:1", value: "5" }] },
+    selection: new Set([21]),
+  };
+  const opened = visit(start(collection), { ...collection, id: 21 });
+  assert.equal(syncSelection(opened, undefined), opened);
+  assert.equal(syncSelection(opened, [21, 33]), opened);
+  // After editing 21 to 6 g, only the unmarked specimen still matches 5 g.
+  const updated = syncSelection(opened, [33]);
+  const back = travel(updated, -1);
+  assert.equal(back.current.selection, undefined);
+  assert.equal(travel(back, 1).current.selection, undefined);
+  assert.equal(syncSelection(back, [33, 21]), back);
+  assert.deepEqual(labelJob([33], 2, back.current.selection), {
+    ids: [33],
+    selected: false,
+  });
+  assert.equal(syncSelection(opened, []).current.selection, undefined);
+  assert.deepEqual([...collection.selection], [21]);
+});
+
+test("selection, Excel and labels keep only matching ids in the current sort order", () => {
+  const selection = new Set([21, 33, 84]);
+  const collection = { ...list, selection };
+  const opened = visit(start(collection), { ...collection, id: 21 });
+  const back = travel(opened, -1);
+  const hits = [84, 55, 33];
+  const updated = syncSelection(back, hits);
+  const marked = updated.current.selection;
+  assert.deepEqual(marked, new Set([33, 84]));
+  assert.equal(updated.future[0].selection, marked);
+  assert.equal(syncSelection(updated, hits), updated);
+  assert.deepEqual(listOrder(hits, marked), [84, 33]);
+  assert.deepEqual(labelJob(hits, 4, marked), {
+    ids: [84, 33],
+    selected: true,
+  });
+  const sorted = [33, 55, 84];
+  assert.equal(syncSelection(updated, sorted), updated);
+  assert.deepEqual(listOrder(sorted, marked), [33, 84]);
+  assert.deepEqual(labelJob(sorted, 4, marked), {
+    ids: [33, 84],
+    selected: true,
+  });
 });
 
 test("optional features default to enabled and older device preferences are preserved", (t) => {

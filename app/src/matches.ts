@@ -1,4 +1,4 @@
-import type { conditions, SearchField } from "./search";
+import { isCustom, type conditions, type SearchField } from "./search.ts";
 
 type Range = [number, number];
 export type ResultField = Exclude<SearchField, "text" | "kind"> | "code";
@@ -43,6 +43,7 @@ export function resultMatches({
       .map((r) => r.value.trim());
   const full = [...required, ...words("text")];
   const fullText = matchTerms(full);
+  const custom = new Map<string, ReturnType<typeof matchTerms>>();
   const byField = {
     code: fullText,
     mineral: fullText,
@@ -56,6 +57,26 @@ export function resultMatches({
     value: string,
     placeId?: number | null,
   ): Range[] {
+    if (isCustom(key)) {
+      if (exact(key, value)) return [[0, value.length]];
+      if (!custom.has(key)) {
+        const terms = [...full, ...words(key)];
+        // Eingaben, Suchbegriffe und die lokalisierte Anzeige können sich unterscheiden.
+        const variants = terms.flatMap((term) => {
+          const date = /^(\d{4})-(\d{2})-(\d{2})$/.exec(term);
+          if (date)
+            return [
+              `${date[3]}.${date[2]}.${date[1]}`,
+              `${date[2]}/${date[3]}/${date[1]}`,
+            ];
+          return /^-?\d+[.,]\d+$/.test(term)
+            ? [term.replace(/[.,]/, term.includes(",") ? "." : ",")]
+            : [];
+        });
+        custom.set(key, matchTerms([...terms, ...variants]));
+      }
+      return custom.get(key)!(value);
+    }
     const id = key === "place" ? String(placeId ?? "") : value;
     return key !== "code" && exact(key, id)
       ? [[0, value.length]]

@@ -3,8 +3,9 @@
 //! schlägt er vor, siehe `proposals`.
 //! Texte für den Assistenten sind englisch, er antwortet in der Sprache des Gesprächs.
 use crate::{
-    catalog, files, label_data,
+    catalog, files, label_data, mcp_custom,
     mcp_labels::{Prepare, Print, Show},
+    mcp_localities::{self, LocalityId},
     proposals::{self, Proposal},
     DATABASE,
 };
@@ -18,13 +19,58 @@ use rmcp::{
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
-use std::path::{Path, PathBuf};
+use std::{
+    fs::File,
+    io::ErrorKind,
+    ops::{Deref, DerefMut},
+    path::{Path, PathBuf},
+};
 
 /// Freigaben aus den Einstellungen, als Dateien neben der Datenbank. Dieser Prozess kann die
 /// Einstellungen der Oberfläche nicht lesen.
 pub(crate) const ENABLED: &str = "KI-Zugriff.erlaubt";
 pub(crate) const SUGGEST: &str = "KI-Vorschlag.erlaubt";
 pub(crate) const ACQUISITION: &str = "KI-Erwerb.erlaubt";
+pub(crate) const CUSTOM_FIELDS: &str = "KI-Eigene-Felder.erlaubt";
+
+/// Die Freigabedatei dient zugleich als prozessübergreifende Sperre. Vor dem
+/// Entzug warten wir auch auf Aufrufe, die noch Vorschläge ablegen.
+pub(crate) fn lock_grant(folder: &Path) -> std::io::Result<Option<File>> {
+    match File::open(folder.join(ENABLED)) {
+        Ok(file) => {
+            file.lock()?;
+            Ok(Some(file))
+        }
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+/// Ein Aufruf hält die Freigabe bis zum Schluss, auch nach der letzten SQL-Abfrage.
+struct GrantedConnection {
+    db: Connection,
+    _grant: File,
+}
+
+impl Deref for GrantedConnection {
+    type Target = Connection;
+
+    fn deref(&self) -> &Connection {
+        &self.db
+    }
+}
+
+impl DerefMut for GrantedConnection {
+    fn deref_mut(&mut self) -> &mut Connection {
+        &mut self.db
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Sharing {
+    acquisition: bool,
+    custom: bool,
+}
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -94,7 +140,7 @@ impl IntoContents for Failure {
 }
 
 /// Treffer oder Namen pro Aufruf, wenn der Assistent nichts angibt.
-fn page() -> usize {
+pub(crate) fn page() -> usize {
     25
 }
 
@@ -114,8 +160,9 @@ enum Sort {
 
 #[derive(Deserialize, Default, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
+#[schemars(transform = without_null)]
 struct Search {
-    /// Words that must all occur in the number, mineral, companions, locality or form. Parts of words match too.
+    /// Words that must all occur in the number, mineral, companions, locality, form or separately shared acquisition and custom values. Parts of words match too.
     query: String,
     /// Exact mineral name as spelled in the collection, for example "Fluorit".
     mineral: String,
@@ -123,6 +170,10 @@ struct Search {
     country: String,
     /// Part of the locality name, for example "Grube Clara".
     locality: String,
+    /// Only specimens linked to this exact id from search_localities.
+    locality_id: Option<i64>,
+    /// Up to 50 filters on shared custom fields. Different fields combine, included values for the same field are alternatives.
+    custom_filters: Vec<mcp_custom::Filter>,
     /// Part of the companions, for example "Quarz".
     companions: String,
     /// Part of the form, for example "Kristall".
@@ -163,10 +214,10 @@ struct Values {
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct Page {
-    /// Specimens per call, 100 at most.
+    /// Entries per call, 100 at most.
     #[serde(default = "page")]
     limit: usize,
-    /// Specimens to skip, for the next page.
+    /// Entries to skip for the next page.
     #[serde(default)]
     offset: usize,
 }
@@ -205,7 +256,7 @@ struct Change {
     code: Option<String>,
     /// Required for a new specimen.
     mineral: Option<String>,
-    /// From the place to the country, separated by commas, for example "Grube Clara, Oberwolfach, Schwarzwald, Deutschland".
+    /// Assign only this specimen to a locality by name, e.g. "Grube Clara, Oberwolfach, Schwarzwald, Deutschland". For shared coordinates or a link use suggest_locality_change.
     locality: Option<String>,
     /// Associated minerals, for example "Quarz, Baryt".
     companions: Option<String>,
@@ -221,10 +272,17 @@ struct Change {
     price: Option<String>,
     /// Value in euros. For an existing specimen in its own currency, which can be DM.
     value: Option<f64>,
+    /// Only changed values of shared custom fields, at most 50 per specimen. Omit other fields to preserve their values.
+    #[serde(default)]
+    custom_values: Vec<mcp_custom::Input>,
 }
 
 impl Change {
-    fn proposal(self, db: &Connection, acquisition: bool) -> anyhow::Result<Proposal> {
+    fn proposal(self, db: &Connection, sharing: Sharing) -> anyhow::Result<Proposal> {
+        ensure!(
+            sharing.custom || self.custom_values.is_empty(),
+            mcp_custom::HIDDEN
+        );
         let before =
             proposals::current(db, self.id).context("There is no specimen with this id")?;
         let mut after = before.clone();
@@ -234,7 +292,7 @@ impl Change {
             || self.price.is_some()
             || self.value.is_some();
         ensure!(
-            acquisition || self.id.is_none() || !hidden,
+            sharing.acquisition || self.id.is_none() || !hidden,
             ACQUISITION_HIDDEN
         );
         for (field, text) in [
@@ -256,9 +314,11 @@ impl Change {
             after.cents = Some((value * 100.0).round() as i64);
         }
         let proposal = Proposal {
+            schema: catalog::SCHEMA_VERSION,
             id: self.id,
             before,
             after,
+            custom: mcp_custom::edits(db, self.id, self.custom_values)?,
         };
         proposal.check()?;
         Ok(proposal)
@@ -292,18 +352,26 @@ fn tally(db: &Connection, field: Field, contains: &str) -> rusqlite::Result<Vec<
 }
 
 /// Angaben einer Stufe. Leere Felder entfallen, Erwerb und Wert gibt es nur mit Freigabe.
-fn specimen(row: &Value, acquisition: bool) -> Map<String, Value> {
+fn specimen(row: &Value, sharing: Sharing) -> Map<String, Value> {
     let mut names = vec![
         ("id", "id"),
         ("code", "code"),
         ("mineral", "mineral"),
         ("companions", "companions"),
         ("place", "locality"),
+        ("placeId", "locality_id"),
         ("country", "country"),
         ("form", "form"),
         ("photo", "photo_id"),
     ];
-    if acquisition {
+    if sharing.custom
+        && row["customValues"]
+            .as_object()
+            .is_some_and(|v| !v.is_empty())
+    {
+        names.push(("customValues", "custom_values"));
+    }
+    if sharing.acquisition {
         names.extend([
             ("kind", "acquisition"),
             ("source", "source"),
@@ -316,7 +384,7 @@ fn specimen(row: &Value, acquisition: bool) -> Map<String, Value> {
         .filter(|(key, _)| !row[key].is_null() && row[key] != "")
         .map(|(key, name)| (name.to_owned(), row[key].clone()))
         .collect();
-    if let Some(cents) = row["cents"].as_i64().filter(|_| acquisition) {
+    if let Some(cents) = row["cents"].as_i64().filter(|_| sharing.acquisition) {
         out.insert("value".into(), json!(cents as f64 / 100.0));
         out.insert("currency".into(), row["currency"].clone());
     }
@@ -324,15 +392,16 @@ fn specimen(row: &Value, acquisition: bool) -> Map<String, Value> {
 }
 
 impl Server {
-    /// Prüft die Freigaben bei jedem Aufruf, damit das Ausschalten sofort gilt. Die Verbindung
-    /// lebt nur für diesen Aufruf und hält weder Sperren noch die Datei fest.
-    fn open(&self) -> anyhow::Result<(Connection, bool)> {
-        ensure!(
-            Access::of(&self.folder) != Access::Off,
+    /// Prüft die Freigaben bei jedem Aufruf und schließt die Verbindung danach wieder.
+    fn open(&self) -> anyhow::Result<(GrantedConnection, Sharing)> {
+        const DISABLED: &str =
             "Access is turned off. Only the user can turn it on in the Crystal journey app: \
              Einstellungen > Experimente > KI-Assistenten (in English: Settings > Experiments > \
-             AI assistants)."
-        );
+             AI assistants).";
+        let grant = File::open(self.folder.join(ENABLED)).map_err(|_| anyhow!(DISABLED))?;
+        grant.lock_shared().map_err(|_| anyhow!(DISABLED))?;
+        // Beim Warten kann die App die Freigabe zurückgenommen haben.
+        ensure!(Access::of(&self.folder) != Access::Off, DISABLED);
         let db = catalog::open_read_only(&self.folder.join(DATABASE)).map_err(|error| {
             // SQLite nennt den vollen Pfad. Er gehört ins Protokoll des Programms, nicht zum Anbieter.
             eprintln!("{error:#}");
@@ -341,10 +410,16 @@ impl Server {
                  and then to restart this AI assistant."
             )
         })?;
-        Ok((db, self.folder.join(ACQUISITION).is_file()))
+        Ok((
+            GrantedConnection { db, _grant: grant },
+            Sharing {
+                acquisition: self.folder.join(ACQUISITION).is_file(),
+                custom: self.folder.join(CUSTOM_FIELDS).is_file(),
+            },
+        ))
     }
 
-    fn for_suggestions(&self) -> anyhow::Result<(Connection, bool)> {
+    fn for_suggestions(&self) -> anyhow::Result<(GrantedConnection, Sharing)> {
         let access = self.open()?;
         ensure!(
             Access::of(&self.folder) == Access::Suggest,
@@ -355,21 +430,23 @@ impl Server {
     }
 
     fn suggest(&self, changes: Vec<Change>) -> anyhow::Result<String> {
-        let (db, acquisition) = self.for_suggestions()?;
+        let (mut db, sharing) = self.for_suggestions()?;
         let total = changes.len();
         ensure!(
             (1..=50).contains(&total),
             "Suggest 1 to 50 changes at once."
         );
         let mut proposals = vec![];
+        let tx = db.transaction()?;
         for (n, change) in (1..).zip(changes) {
             let proposal = change
-                .proposal(&db, acquisition)
+                .proposal(&tx, sharing)
                 .with_context(|| format!("Nothing was suggested because of change {n}"))?;
-            if !proposal.changes().is_empty() {
+            if !proposal.changes().is_empty() || !proposal.custom.is_empty() {
                 proposals.push(proposal);
             }
         }
+        tx.commit()?;
         let (waiting, _) = self.submit(&proposals)?;
         Ok(json!({
             "suggested": proposals.len(),
@@ -427,16 +504,22 @@ impl Server {
         .to_string())
     }
 
-    /// Find specimens. All filters apply together. `total` counts every match, so it also answers "how many" questions.
+    /// Find specimens. All filters apply together. `total` counts every match, so it also answers "how many" questions. If shared, custom_values maps field ids to nonempty strings. Use list_custom_fields for names, units and filter ids.
     #[tool(annotations(
         title = "Search specimens",
         read_only_hint = true,
         open_world_hint = false
     ))]
     fn search_specimens(&self, Parameters(search): Parameters<Search>) -> Result<String, Failure> {
-        let (db, acquisition) = self.open()?;
-        if search.sort == Sort::Value && !acquisition {
+        let (db, sharing) = self.open()?;
+        if search.sort == Sort::Value && !sharing.acquisition {
             return Err(anyhow!(ACQUISITION_HIDDEN).into());
+        }
+        if !sharing.custom && !search.custom_filters.is_empty() {
+            return Err(anyhow!(mcp_custom::HIDDEN).into());
+        }
+        if search.custom_filters.len() > 50 {
+            return Err(anyhow!("Use at most 50 custom field filters.").into());
         }
         let contains = |field, value: &str| {
             (!value.trim().is_empty()).then(|| catalog::Rule {
@@ -445,6 +528,19 @@ impl Server {
                 exclude: false,
             })
         };
+        let mut rules = search
+            .custom_filters
+            .into_iter()
+            .map(|f| f.rule(&db))
+            .collect::<anyhow::Result<Vec<_>>>()?;
+        rules.extend(
+            [
+                contains(catalog::FilterField::Companions, &search.companions),
+                contains(catalog::FilterField::Form, &search.form),
+            ]
+            .into_iter()
+            .flatten(),
+        );
         let ids = catalog::find(
             &db,
             catalog::Filter {
@@ -452,13 +548,8 @@ impl Server {
                 mineral: search.mineral.trim().into(),
                 country: search.country.trim().into(),
                 place_name: search.locality.trim().into(),
-                rules: [
-                    contains(catalog::FilterField::Companions, &search.companions),
-                    contains(catalog::FilterField::Form, &search.form),
-                ]
-                .into_iter()
-                .flatten()
-                .collect(),
+                place: search.locality_id,
+                rules,
                 photos: search.with_photo,
                 sort: match search.sort {
                     Sort::Relevance => "rank",
@@ -470,7 +561,8 @@ impl Server {
                 }
                 .into(),
                 desc: search.descending,
-                hide_acquisition: !acquisition,
+                hide_acquisition: !sharing.acquisition,
+                hide_custom: !sharing.custom,
                 ..Default::default()
             },
         )?;
@@ -480,11 +572,52 @@ impl Server {
             .skip(search.offset)
             .take(search.limit.clamp(1, 100))
             .collect();
-        let specimens: Vec<_> = catalog::rows(&db, page)?
+        let specimens: Vec<_> = catalog::rows_with_custom(&db, page, sharing.custom)?
             .iter()
-            .map(|row| specimen(row, acquisition))
+            .map(|row| specimen(row, sharing))
             .collect();
         Ok(json!({"total": total, "offset": search.offset, "specimens": specimens}).to_string())
+    }
+
+    /// List shared custom fields by stable id with name, kind (text, multiline, number or date), unit and number of active specimens with a value. Requires separate permission. Use the ids in search_specimens custom_filters and suggest_changes custom_values.
+    #[tool(annotations(
+        title = "List custom fields",
+        read_only_hint = true,
+        open_world_hint = false
+    ))]
+    fn list_custom_fields(
+        &self,
+        Parameters(Page { limit, offset }): Parameters<Page>,
+    ) -> Result<String, Failure> {
+        let (db, sharing) = self.open()?;
+        if !sharing.custom {
+            return Err(anyhow!(mcp_custom::HIDDEN).into());
+        }
+        Ok(mcp_custom::list(&db, limit, offset)?.to_string())
+    }
+
+    /// Find shared localities with active specimens, sorted by name. Use coordinates="missing" for missing GPS or "present" for saved pairs. Only saved positions count, never area markers. Use total and offset to page through all matches.
+    #[tool(annotations(
+        title = "Search localities",
+        read_only_hint = true,
+        open_world_hint = false
+    ))]
+    fn search_localities(
+        &self,
+        Parameters(search): Parameters<mcp_localities::Search>,
+    ) -> Result<String, Failure> {
+        let (mut db, _) = self.open()?;
+        Ok(search.find(&mut db)?.to_string())
+    }
+
+    /// Get one shared locality, its active specimen count, saved coordinates, Mineralienatlas link and automatic position source if any. Source kind "locality" is approximate, "mine" a mining site and "review" a reviewed match. Use search_specimens with locality_id for the linked specimens.
+    #[tool(annotations(title = "Get locality", read_only_hint = true, open_world_hint = false))]
+    fn get_locality(
+        &self,
+        Parameters(LocalityId { id }): Parameters<LocalityId>,
+    ) -> Result<String, Failure> {
+        let (db, _) = self.open()?;
+        Ok(serde_json::to_string(&mcp_localities::get(&db, id)?)?)
     }
 
     /// List the minerals, countries or localities of the collection with their number of specimens, most common first. Use it to find the exact spelling for search_specimens.
@@ -497,31 +630,30 @@ impl Server {
         Ok(json!({"total": total, "values": names}).to_string())
     }
 
-    /// Everything the user shares about one specimen, including saved coordinates, photos and the box size in millimetres that its label is printed for.
+    /// Everything the user shares about one specimen, including locality_id for get_locality, saved coordinates, photos and the box size in millimetres that its label is printed for. Shared custom_values maps ids from list_custom_fields to nonempty strings.
     #[tool(annotations(title = "Get specimen", read_only_hint = true, open_world_hint = false))]
     fn get_specimen(
         &self,
         Parameters(SpecimenId { id }): Parameters<SpecimenId>,
     ) -> Result<String, Failure> {
-        let (db, acquisition) = self.open()?;
-        let detail = catalog::detail(&db, id)
+        let (db, sharing) = self.open()?;
+        let mut detail = catalog::standard_detail(&db, id)
             .with_context(|| format!("There is no specimen with id {id}"))?;
         // `original` bleibt weg: Die Importzeile enthält Preise und absolute Fotopfade.
-        let mut row = detail["fields"].clone();
+        let mut row = detail["fields"].take();
         row["id"] = json!(id);
         row["country"] = detail["country"].clone();
-        let mut out = specimen(&row, acquisition);
+        row["placeId"] = detail["placeId"].clone();
+        if sharing.custom {
+            row["customValues"] = json!(crate::custom_fields::values(&db, id)?);
+        }
+        let mut out = specimen(&row, sharing);
         if let Some(place) = detail["placeId"].as_i64() {
-            let (lat, lon, atlas): (Option<f64>, Option<f64>, Option<String>) = db.query_row(
-                "SELECT lat,lon,atlas_url FROM place WHERE id=?",
-                [place],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
-            )?;
-            if let (Some(lat), Some(lon)) = (lat, lon) {
-                out.insert("coordinates".into(), json!({"lat": lat, "lon": lon}));
-            }
-            if let Some(url) = atlas {
-                out.insert("mineralienatlas_url".into(), json!(url));
+            let mut locality = json!(mcp_localities::get(&db, place)?);
+            for key in ["coordinates", "mineralienatlas_url", "position_source"] {
+                if !locality[key].is_null() {
+                    out.insert(key.into(), locality[key].take());
+                }
             }
         }
         let label = &detail["label"];
@@ -529,7 +661,7 @@ impl Server {
             out.insert("box_size_mm".into(), label["size"].clone());
         }
         // Der Vorbesitz nennt wie die Quelle einen Dritten.
-        if let Some(owner) = label["provenance"].as_str().filter(|_| acquisition) {
+        if let Some(owner) = label["provenance"].as_str().filter(|_| sharing.acquisition) {
             if !owner.is_empty() {
                 out.insert("previous_owner".into(), json!(owner));
             }
@@ -603,8 +735,8 @@ impl Server {
         open_world_hint = false
     ))]
     fn show_design(&self, Parameters(input): Parameters<Show>) -> Result<ContentBlock, Failure> {
-        let (db, acquisition) = self.open()?;
-        let png = input.png(&db, &self.folder, acquisition)?;
+        let (db, sharing) = self.open()?;
+        let png = input.png(&db, &self.folder, sharing.acquisition)?;
         Ok(ContentBlock::image(
             BASE64_STANDARD.encode(png),
             "image/png",
@@ -646,7 +778,27 @@ impl Server {
         ))
     }
 
-    /// Suggest new specimens or changes to existing ones. Nothing is saved until the user accepts the suggestions in Crystal journey. If one change is invalid, none is suggested.
+    /// Suggest a position or Mineralienatlas link change once for ALL specimens sharing a locality. Check get_locality first. Never guess coordinates or copy an area marker. If uncertain, ask the user. Replacing a position removes its automatic source and undo link. The user must accept in AI suggestions.
+    #[tool(annotations(
+        title = "Suggest a locality change",
+        read_only_hint = false,
+        destructive_hint = false,
+        open_world_hint = false
+    ))]
+    fn suggest_locality_change(
+        &self,
+        Parameters(change): Parameters<mcp_localities::Change>,
+    ) -> Result<String, Failure> {
+        let (db, _) = self.for_suggestions()?;
+        let proposal = change.proposal(&db)?;
+        let (waiting, _) = self.submit(&[json!({"locality":proposal})])?;
+        Ok(json!({
+            "suggested": 1, "waiting": waiting, "specimens": proposal.specimens(),
+            "next_step": "Nothing is saved yet. Review this shared locality in Crystal journey under KI-Vorschläge → Fundorte (AI suggestions → Localities)."
+        }).to_string())
+    }
+
+    /// Suggest new specimens or changes to existing ones. Changing locality reassigns only that specimen. For shared GPS or atlas changes use suggest_locality_change. Nothing is saved until the user accepts in Crystal journey. If one change is invalid, none is suggested.
     #[tool(annotations(
         title = "Suggest changes",
         read_only_hint = false,
@@ -669,6 +821,10 @@ minerals, German: Paragenese), a locality with country and a form (habit, size a
 Ausprägung). Names are stored as the user typed them, mostly in German: search for Fluorit, not \
 fluorite, and for Deutschland, not Germany. If a search finds nothing, look up the spelling with \
 list_values. Localities are free text with many variants, so search for their most distinctive part. \
+Use search_localities to find shared localities (German: Fundorte or Fundstellen), get_locality to verify the id and name, \
+and suggest_locality_change once per locality. Never infer precise coordinates from an approximate area. \
+Custom fields (Eigene Felder) need separate permission. Use list_custom_fields for stable field ids and units. \
+Use suggest_changes with custom_values to propose specimen values, never change definitions or guess measurements. \
 Use prepare_design for a new label design, show_design for its preview and layout_print for a separate print job. \
 suggest_changes saves nothing by itself, the user reviews every suggestion in the app. Suggest only \
 what the user asked for and spell minerals and localities like existing entries."

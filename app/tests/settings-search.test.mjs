@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { settingsGroups, settingsTabs } from "../src/settingsSearch.ts";
+import {
+  settingsGroups,
+  settingsTabs,
+  tabLabel,
+} from "../src/settingsSearch.ts";
+import { customFieldTemplates } from "../src/customFieldTemplates.ts";
+import { setLanguage } from "../src/i18n.ts";
 
 const collection = {
   count: 12,
@@ -64,6 +70,50 @@ test("all search words must match the same setting", () => {
   );
 });
 
+test("custom fields are discoverable by template, type, name and unit in either language", (context) => {
+  context.after(() => setLanguage("de"));
+  const withFields = {
+    ...collection,
+    customFields: [{ name: "Dichteprüfung", unit: "g/cm³" }],
+  };
+  assert.ok(settingsTabs.includes("Eigene Felder"));
+  assert.deepEqual(ids("", "Eigene Felder", empty), ["customFields"]);
+  for (const language of ["en", "de"]) {
+    setLanguage(language);
+    assert.equal(
+      tabLabel("Eigene Felder"),
+      language === "en" ? "Custom fields" : "Eigene Felder",
+    );
+    for (const term of [
+      "Eigene Felder",
+      "Custom fields",
+      "Zahl Einheit",
+      "Multiline text",
+      "Dichtepruefung",
+      "g/cm³",
+      ...customFieldTemplates.flatMap(({ name }) => name),
+    ]) {
+      assert.ok(ids(term, "Fotos", withFields).includes("customFields"), term);
+    }
+    assert.ok(!ids("Dichteprüfung", "Fotos", empty).includes("customFields"));
+  }
+});
+
+test("the seven individual templates use the intended types and units", () => {
+  assert.deepEqual(
+    customFieldTemplates.map(({ name, kind, unit }) => [name[0], kind, unit]),
+    [
+      ["Länge", "number", "mm"],
+      ["Breite", "number", "mm"],
+      ["Höhe", "number", "mm"],
+      ["Gewicht", "number", "g"],
+      ["Beschreibung", "multiline", ""],
+      ["Aufbewahrungsort", "text", ""],
+      ["Erwerbsdatum", "date", ""],
+    ],
+  );
+});
+
 test("a hidden map offers the map switch instead of location suggestions", () => {
   const enabled = ids("Karte");
   assert.ok(enabled.includes("mapEnabled"));
@@ -76,7 +126,13 @@ test("a hidden map offers the map switch instead of location suggestions", () =>
 });
 
 test("setup and acquisition appear only after allowing access for AI assistants", () => {
-  const rows = ["mcp", "mcpAcquisition", "mcpConfig", "mcpCommand"];
+  const rows = [
+    "mcp",
+    "mcpAcquisition",
+    "mcpCustomFields",
+    "mcpConfig",
+    "mcpCommand",
+  ];
   const allowed = { ...collection, mcp: true };
   for (const query of [
     "MCP",
@@ -113,6 +169,8 @@ test("AI access descriptions and individual setup actions are searchable in eith
     ["Befehl kopieren", "mcpCommand"],
     ["Copy command", "mcpCommand"],
     ["Erwerbsart", "mcpAcquisition"],
+    ["Eigene Felder einbeziehen", "mcpCustomFields"],
+    ["Include custom fields", "mcpCustomFields"],
   ]) {
     assert.deepEqual(ids(query, "Fotos", allowed), [row], query);
     assert.deepEqual(ids(query), [], query);

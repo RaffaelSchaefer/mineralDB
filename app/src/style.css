@@ -219,7 +219,7 @@ main > .fui-MessageBar {
 .collectionTitle .actions {
   gap: 10px;
 }
-.collectionTitle .actions .fui-Button {
+.collectionTitle .actions > .fui-Button {
   min-height: 36px;
   padding-inline: 14px;
   white-space: nowrap;
@@ -244,7 +244,7 @@ main > .fui-MessageBar {
 }
 .grid,
 .table .spacer {
-  min-width: var(--table-width);
+  min-width: calc(var(--table-width) + var(--custom-width, 0px));
 }
 .size2 .table {
   --table-width: 1050px;
@@ -252,7 +252,9 @@ main > .fui-MessageBar {
 .grid {
   display: grid;
   grid-template-columns:
-    var(--selection-width) 36px minmax(122px, 1.4fr) minmax(112px, 1.3fr)
+    var(--selection-width) 36px
+    var(--number-width, minmax(122px, 1.4fr))
+    var(--mineral-width, minmax(112px, 1.3fr)) var(--custom-columns,)
     minmax(128px, 1.55fr) minmax(138px, 2fr) minmax(155px, 2fr)
     minmax(84px, 1fr) 52px;
   align-items: center;
@@ -264,8 +266,9 @@ main > .fui-MessageBar {
   --sort-space: 36px;
   grid-template-columns:
     var(--selection-width) 36px
-    minmax(calc(4em + var(--sort-space)), 1.4fr)
-    minmax(calc(3.75em + var(--sort-space)), 1.3fr)
+    var(--number-width, minmax(calc(4em + var(--sort-space)), 1.4fr))
+    var(--mineral-width, minmax(calc(3.75em + var(--sort-space)), 1.3fr))
+    var(--custom-columns,)
     minmax(calc(10em + var(--sort-space)), 1.55fr)
     minmax(calc(2.75em + var(--sort-space)), 1.4fr)
     minmax(calc(4em + var(--sort-space)), 2fr)
@@ -846,10 +849,11 @@ button.areaRow strong {
   }
   .grid {
     grid-template-columns:
-      var(--selection-width) 32px 1.1fr 1fr minmax(112px, 1.25fr) minmax(
-        113px,
-        1.4fr
-      )
+      var(--selection-width) 32px var(--number-width, 1.1fr)
+      var(--mineral-width, 1fr) var(--custom-columns,) minmax(
+        112px,
+        1.25fr
+      ) minmax(113px, 1.4fr)
       1.4fr 0.8fr 42px;
     padding-right: 4px;
   }

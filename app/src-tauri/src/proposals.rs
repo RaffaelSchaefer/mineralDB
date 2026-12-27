@@ -1,10 +1,10 @@
-//! Eine Datei pro vorgeschlagener Stufe, Etikettendesign oder Druckauftrag.
+//! Eine Datei pro Stufen- oder Fundortvorschlag, Etikettendesign oder Druckauftrag.
 //! Der MCP-Prozess legt sie nur ab. In die Sammlung schreibt erst die App.
 use crate::{
     catalog::{self, Fields},
-    files,
+    files, mcp_custom,
     mcp_labels::{self, Job, Layout},
-    Language,
+    mcp_localities, Language,
 };
 use anyhow::{ensure, Context, Result};
 use rusqlite::Connection;
@@ -18,17 +18,22 @@ use std::{
 };
 use tempfile::NamedTempFile;
 
-const INBOX: &str = "KI-Eingang";
+pub(crate) const INBOX: &str = "KI-Eingang";
 /// Jeder Vorschlag wird von Hand geprüft, mehr offene helfen niemandem.
 pub(crate) const MOST: usize = 500;
 
 #[derive(Serialize, Deserialize)]
 pub(crate) struct Proposal {
+    /// Erst ab Schema 9 bleiben IDs auch nach dem endgültigen Löschen eindeutig.
+    #[serde(default)]
+    pub schema: i64,
     /// Fehlt bei einer neuen Stufe.
     pub id: Option<i64>,
     /// Stand der Stufe beim Vorschlagen.
     pub before: Fields,
     pub after: Fields,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub custom: Vec<mcp_custom::Edit>,
 }
 
 impl Proposal {
@@ -75,6 +80,8 @@ struct Review {
     after: Fields,
     /// Die Stufe, die eine vorgeschlagene Nummer schon trägt.
     duplicate: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    custom: Vec<mcp_custom::Edit>,
     /// Die Stufe ist nicht mehr so, wie der Assistent sie gesehen hat.
     stale: bool,
 }
@@ -137,7 +144,7 @@ pub(crate) fn current(db: &Connection, id: Option<i64>) -> Result<Fields> {
             ..Default::default()
         });
     };
-    let mut detail = catalog::detail(db, id)?;
+    let mut detail = catalog::standard_detail(db, id)?;
     Ok(serde_json::from_value(detail["fields"].take())?)
 }
 
@@ -145,8 +152,15 @@ pub(crate) fn current(db: &Connection, id: Option<i64>) -> Result<Fields> {
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum Entry {
-    Design { design: Layout },
-    Print { print: Job },
+    Locality {
+        locality: Box<mcp_localities::Proposal>,
+    },
+    Design {
+        design: Layout,
+    },
+    Print {
+        print: Job,
+    },
     Specimen(Box<Proposal>),
 }
 
@@ -162,6 +176,7 @@ fn read(folder: &Path, name: &str) -> Result<Entry> {
     let entry = serde_json::from_reader(std::io::BufReader::new(file))?;
     match &entry {
         Entry::Specimen(p) => p.check()?,
+        Entry::Locality { locality } => locality.check()?,
         Entry::Design { design } => design.check()?,
         Entry::Print { print } => print.check()?,
     }
@@ -179,16 +194,21 @@ pub(crate) fn design(folder: &Path, name: &str) -> Result<Layout> {
     )
 }
 
-fn review(db: &Connection, name: &str, proposal: Proposal) -> Result<Review> {
+fn review(db: &Connection, name: &str, mut proposal: Proposal) -> Result<Review> {
+    ensure!(
+        proposal.id.is_none() || proposal.schema >= 9,
+        "Dieser ältere Vorschlag lässt sich keiner Stufe sicher zuordnen. Bitte den Assistenten um einen neuen Vorschlag."
+    );
     let before =
         current(db, proposal.id).context("Diese Stufe ist nicht mehr in deiner Sammlung.")?;
     let (seen, today, changes) = (json!(proposal.before), json!(before), proposal.changes());
-    // Nummer und Mineral zählen immer. Nach einer Wiederherstellung kann dieselbe ID eine andere
-    // Stufe meinen.
-    let stale = ["code", "mineral"]
-        .into_iter()
-        .chain(changes.keys().map(String::as_str))
-        .any(|field| seen[field] != today[field]);
+    // Nummer und Mineral zählen auch dann, wenn nur eigene Felder vorgeschlagen wurden.
+    let custom_stale = mcp_custom::review(db, proposal.id, &mut proposal.custom)?;
+    let stale = custom_stale
+        || ["code", "mineral"]
+            .into_iter()
+            .chain(changes.keys().map(String::as_str))
+            .any(|field| seen[field] != today[field]);
     let mut after = today;
     for (field, value) in changes {
         after[field] = value;
@@ -205,6 +225,7 @@ fn review(db: &Connection, name: &str, proposal: Proposal) -> Result<Review> {
         id: proposal.id,
         before,
         after,
+        custom: proposal.custom,
         duplicate,
         stale,
     })
@@ -214,6 +235,7 @@ fn item(db: &Connection, folder: &Path, name: &str) -> Result<Value> {
     Ok(
         match read(folder, name).context("Dieser Vorschlag ist nicht lesbar.")? {
             Entry::Specimen(p) => json!(review(db, name, *p)?),
+            Entry::Locality { locality } => json!({"name": name, "locality": locality.review(db)?}),
             Entry::Design { design } => json!({"name": name, "design": design}),
             Entry::Print { print } => json!({"name": name, "print": print}),
         },
@@ -230,6 +252,32 @@ pub(crate) fn list(db: &Connection, folder: &Path) -> Result<Vec<Value>> {
         .collect())
 }
 
+fn apply_specimen(
+    db: &mut Connection,
+    name: &str,
+    proposal: Proposal,
+    confirmed: bool,
+    lang: Language,
+) -> Result<bool> {
+    let tx = db.transaction()?;
+    let only_custom = !proposal.custom.is_empty() && proposal.changes().is_empty();
+    let Ok(review) = review(&tx, name, proposal) else {
+        return Ok(false);
+    };
+    if (review.stale && (!confirmed || !review.custom.is_empty()))
+        || (!confirmed && review.duplicate.is_some())
+    {
+        return Ok(false);
+    }
+    let id = match review.id {
+        Some(id) if only_custom => id,
+        _ => catalog::save_in(&tx, review.id, review.after, confirmed)?,
+    };
+    mcp_custom::save(&tx, id, review.custom, lang)?;
+    tx.commit()?;
+    Ok(true)
+}
+
 /// Übernimmt nur die angezeigten Vorschläge. Was inzwischen fehlt, ist schon erledigt, etwa nach
 /// einem Doppelklick. Ohne Bestätigung bleiben doppelte Nummern und geänderte Stufen offen.
 pub(crate) fn accept(
@@ -241,24 +289,17 @@ pub(crate) fn accept(
 ) -> Result<Value> {
     let (mut accepted, mut left) = (0, 0);
     for name in waiting(folder)?.iter().filter(|name| names.contains(name)) {
-        let entry = match read(folder, name) {
-            Ok(Entry::Specimen(p)) => {
-                let Ok(review) = review(db, name, *p) else {
-                    left += 1;
-                    continue;
-                };
-                if !confirmed && (review.stale || review.duplicate.is_some()) {
-                    left += 1;
-                    continue;
-                }
-                Ok(review)
-            }
-            Ok(Entry::Design { design }) if confirmed && names.len() == 1 => Err(design),
-            _ => {
-                left += 1;
-                continue;
-            }
+        let Ok(entry) = read(folder, name) else {
+            left += 1;
+            continue;
         };
+        let single = confirmed && names.len() == 1;
+        if matches!(&entry, Entry::Print { .. })
+            || (!single && !matches!(&entry, Entry::Specimen(_)))
+        {
+            left += 1;
+            continue;
+        }
         // Erst aus dem Eingang nehmen, dann speichern. Bliebe die Datei nach dem Speichern liegen,
         // legte ein zweiter Versuch die Stufe doppelt an.
         // ponytail: Ein Absturz zwischen beiden Schritten verliert den Vorschlag. Sonst die
@@ -269,12 +310,16 @@ pub(crate) fn accept(
         );
         fs::rename(&file, &taken)?;
         let saved = match entry {
-            Ok(review) => catalog::save(db, review.id, review.after, confirmed, &[]).map(drop),
-            Err(design) => mcp_labels::save(db, design, lang).map(drop),
+            Entry::Specimen(p) => apply_specimen(db, name, *p, confirmed, lang),
+            Entry::Design { design } => mcp_labels::save(db, design, lang).map(|_| true),
+            Entry::Locality { locality } => locality.apply(db),
+            Entry::Print { .. } => unreachable!(),
         };
-        if let Err(error) = saved {
-            let _ = fs::rename(&taken, &file);
-            return Err(error);
+        if !matches!(saved, Ok(true)) {
+            fs::rename(&taken, &file)?;
+            saved?;
+            left += 1;
+            continue;
         }
         let _ = fs::remove_file(taken);
         accepted += 1;
