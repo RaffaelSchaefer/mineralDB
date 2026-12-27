@@ -14,7 +14,8 @@ rfd = "0.15"
 rusqlite = { version = "0.37", features = ["bundled", "backup", "functions"] }
 anyhow = "1"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+# GPS-Werte müssen den Weg über den KI-Eingang bitgenau überstehen.
+serde_json = { version = "1", features = ["float_roundtrip"] }
 regex = "1"
 unicode-normalization = "0.1"
 rust_xlsxwriter = { version = "0.106", features = ["constant_memory"] }
@@ -31,6 +32,8 @@ tauri-plugin-updater = "2"
 tauri-plugin-opener = "2"
 # MCP-Server (`--mcp`). tokio, base64 und dirs stehen über Tauri bereits in Cargo.lock.
 rmcp = { version = "3", default-features = false, features = ["macros", "server", "transport-io"] }
+# Abgleich der zugehörigen Stufen bei Fundortvorschlägen.
+sha2 = "0.11"
 tokio = { version = "1", features = ["rt"] }
 base64 = "0.23"
 dirs = "7"

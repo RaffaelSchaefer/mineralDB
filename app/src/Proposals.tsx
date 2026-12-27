@@ -26,6 +26,7 @@ import {
   ChevronRight20Regular,
   Dismiss20Regular,
   Edit20Regular,
+  Location20Regular,
   Settings20Regular,
   SearchRegular,
   PaintBrush20Regular,
@@ -33,11 +34,20 @@ import {
   Warning16Regular,
   Warning20Regular,
 } from "@fluentui/react-icons";
-import { number, request, useQuery, type Meta, type Notice } from "./api";
+import {
+  number,
+  request,
+  useQuery,
+  type Meta,
+  type Notice,
+  type Place,
+} from "./api";
 import { localizeError, t } from "./i18n";
 import { Confirm } from "./shared";
 import { ProposalDetail, specimen } from "./ProposalDetail";
+import { specimens } from "./PlaceResults";
 import {
+  acceptLabel,
   batch,
   needsReview,
   reviewGroups,
@@ -66,6 +76,28 @@ function Summary({ entry }: { entry: Entry }) {
         </span>
       </>
     );
+  if ("locality" in entry) {
+    const { before, stale } = entry.locality;
+    return (
+      <>
+        <Location20Regular />
+        <span>
+          <span className="reviewItemTitle">
+            <strong>{before.name}</strong>
+          </span>
+          <small>
+            {t("Fundort", "Locality")} · {specimens(before.specimens)}
+          </small>
+        </span>
+        {stale && (
+          <Warning16Regular
+            className="reviewWarning"
+            aria-label={t("Veraltet", "Outdated")}
+          />
+        )}
+      </>
+    );
+  }
   if ("print" in entry || "design" in entry) {
     const printing = "print" in entry;
     const design = printing ? entry.print.layout.design : entry.design.design;
@@ -161,6 +193,7 @@ type Props = {
   view?: ReviewView;
   setView: (view: ReviewView) => void;
   open: (id: number) => void;
+  related: (target: Place | string) => void;
   refresh: () => void;
   notify: Notice;
 };
@@ -173,6 +206,7 @@ export default function Proposals({
   view = { filter: "all", query: "" },
   setView,
   open,
+  related,
   refresh,
   notify,
 }: Props) {
@@ -201,11 +235,13 @@ export default function Proposals({
   const visible = groups[filter];
   const index = reviewPosition(visible, name);
   const entry = visible[index];
+  const accept = entry && acceptLabel(entry);
   const ready = batch(visible, "accept");
   const tabs = {
     all: t("Alle", "All"),
     new: t("Neue Stufen", "New specimens"),
-    edit: t("Änderungen", "Changes"),
+    edit: t("Geänderte Stufen", "Specimen changes"),
+    localities: t("Fundorte", "Localities"),
     labels: t("Etiketten", "Labels"),
     warning: t("Einzeln prüfen", "Needs review"),
   };
@@ -243,6 +279,16 @@ export default function Proposals({
           accepted: number;
           left: number;
         }>("acceptProposals", { names, confirmed });
+        if (left && confirmed && "locality" in entry) {
+          notify(
+            t(
+              "Der Fundort hat sich geändert. Der Vorschlag bleibt offen.",
+              "The locality has changed. The suggestion remains pending.",
+            ),
+            true,
+          );
+          return;
+        }
         notify(
           count(accepted) +
             t(" übernommen.", " accepted.") +
@@ -272,7 +318,7 @@ export default function Proposals({
       if (event.detail < 2)
         void run(
           { action, names: [entry.name] },
-          "design" in entry || needsReview(entry),
+          "design" in entry || "locality" in entry || needsReview(entry),
         );
     };
   }
@@ -300,8 +346,8 @@ export default function Proposals({
             <p>
               {meta.mcp.access === "suggest"
                 ? t(
-                    "Bitte deinen KI-Assistenten um eine neue Stufe, eine Änderung, ein Etikettendesign oder einen Druckauftrag. Hier prüfst du die Vorschläge.",
-                    "Ask your AI assistant for a new specimen, a change, a label design or a print job. Review the suggestions here.",
+                    "Hier prüfst du Vorschläge deines KI-Assistenten für Stufen, Fundorte, Etikettendesigns und Druckaufträge.",
+                    "Review your AI assistant’s suggestions for specimens, localities, label designs and print jobs here.",
                   )
                 : t(
                     "Wähle „Lesen und vorschlagen“, um neue Vorschläge zu erhalten.",
@@ -414,6 +460,7 @@ export default function Proposals({
                   entry={entry}
                   meta={meta}
                   open={open}
+                  related={related}
                   showSystem={showSystem}
                 />
               </div>
@@ -450,18 +497,14 @@ export default function Proposals({
                     ? t("Auftrag entfernen", "Remove job")
                     : t("Verwerfen", "Discard")}
                 </Button>
-                {entry.error === undefined && !("print" in entry) && (
+                {accept && (
                   <Button
                     appearance="primary"
                     icon={<Checkmark20Regular />}
                     disabled={busy}
                     onClick={single("accept")}
                   >
-                    {"design" in entry
-                      ? t("Design speichern", "Save design")
-                      : needsReview(entry)
-                        ? t("Trotzdem übernehmen", "Accept anyway")
-                        : t("Übernehmen", "Accept")}
+                    {accept}
                   </Button>
                 )}
               </div>
@@ -482,8 +525,8 @@ export default function Proposals({
             ) +
             (confirm.skipped
               ? t(
-                  " Etiketten und Vorschläge mit Warnhinweis bleiben offen.",
-                  " Labels and suggestions with a warning stay open.",
+                  " Fundorte, Etiketten und Vorschläge mit Warnhinweis bleiben offen.",
+                  " Localities, labels and suggestions with a warning stay open.",
                 )
               : "")
           }

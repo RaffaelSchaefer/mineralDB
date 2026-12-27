@@ -98,7 +98,15 @@ const nativeErrors = new Map([
     "Diese Stufe ist nicht mehr in deiner Sammlung.",
     "This specimen is no longer in your collection.",
   ],
+  [
+    "Dieser ältere Vorschlag lässt sich keiner Stufe sicher zuordnen. Bitte den Assistenten um einen neuen Vorschlag.",
+    "This older suggestion cannot be reliably matched to a specimen. Ask your assistant for a new suggestion.",
+  ],
   ["Dieser Vorschlag ist nicht lesbar.", "This suggestion could not be read."],
+  [
+    "Ein eigenes Feld wurde geändert oder gelöscht.",
+    "A custom field was changed or deleted.",
+  ],
   ["Unbekanntes Textfeld.", "Unknown text field."],
   [
     "Ungültiges Steuerzeichen im Suchtext.",
@@ -112,6 +120,15 @@ const nativeErrors = new Map([
   ["Bitte eine .ods Tabelle auswählen.", "Choose an .ods spreadsheet."],
   ["Bitte die Fotos erneut auswählen.", "Select the photos again."],
   ["Fundort nicht gefunden.", "Locality not found."],
+  ["Ungültige Koordinaten.", "Invalid coordinates."],
+  [
+    "Dieser Fundort ist nicht mehr in deiner Sammlung.",
+    "This locality is no longer in your collection.",
+  ],
+  [
+    "Die ID gehört inzwischen zu einem anderen Fundort.",
+    "This ID now belongs to a different locality.",
+  ],
   ["Bitte zuerst den Fotoordner wählen.", "Choose a photo folder first."],
   [
     "Die Einrichtung konnte nicht abgeschlossen werden.",

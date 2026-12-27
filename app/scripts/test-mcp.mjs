@@ -36,6 +36,10 @@ send({ method: "notifications/initialized" });
 const { tools } = await request(2, "tools/list", {});
 for (const name of [
   "search_specimens",
+  "list_custom_fields",
+  "search_localities",
+  "get_locality",
+  "suggest_locality_change",
   "prepare_design",
   "show_design",
   "layout_print",

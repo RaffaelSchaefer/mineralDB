@@ -19,9 +19,9 @@ Die vier Mikrofotografien vom Steinbruch Caspar am Bellerberg in der Eifel sind 
 | [Wollastonit](https://www.mineralienatlas.de/lexikon/index.php/Bildanzeige?pict=1706553674) | ca. 2,3 mm | Lithothek der Münchener Micromounter, A008254 |
 | [Quarz](https://www.mineralienatlas.de/lexikon/index.php/Bildanzeige?pict=1735835454) | ca. 1 mm | Günther Blaß, BB0494 |
 
-Die [deutschen](screenshots/de/) und [englischen](screenshots/en/) Screenshots zeigen den Etiketteneditor und die Druckvorschau von Crystal journey 1.1.0. Die übrigen Ansichten stammen aus Version 1.0. Alle sichtbaren Mineralfotos stammen von Klaus Schäfer. Die Beispielnummern, Einträge und QR-Links dienen der Demonstration. Für die tatsächlichen Sammlungsangaben gilt die Tabelle oben.
+Die [deutschen](screenshots/de/) und [englischen](screenshots/en/) Screenshots von Sammlung, Stufendetails und eigenen Feldern zeigen die Vorschau auf Version 1.3.0 mit fiktiven Maßen, Gewichten, Aufbewahrungsorten und Erwerbsdaten. Etiketteneditor und Druckvorschau stammen aus Version 1.1.0, Fotos und Karte aus Version 1.0. Alle sichtbaren Mineralfotos stammen von Klaus Schäfer. Die Beispielnummern, Einträge und QR-Links dienen der Demonstration. Für die tatsächlichen Sammlungsangaben gilt die Tabelle oben.
 
-The [English screenshots](screenshots/en/) show the label designer and print preview in Crystal journey 1.1.0. The other views show version 1.0. The collection data and QR links are examples. All mineral photographs are © Klaus Schäfer and used with permission. The table above lists the original photographs, fields of view and collections.
+The [English screenshots](screenshots/en/) of the collection, specimen details and custom field settings preview version 1.3.0. The label designer and print preview show version 1.1.0. The gallery and map show version 1.0. The collection data and QR links are examples. All mineral photographs are © Klaus Schäfer and used with permission. The table above lists the original photographs, fields of view and collections.
 
 Die Kartenansichten verwenden [OpenFreeMap](https://openfreemap.org/), [OpenMapTiles](https://openmaptiles.org/) und Daten von [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 

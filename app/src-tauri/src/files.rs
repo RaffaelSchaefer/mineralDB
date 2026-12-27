@@ -1,7 +1,10 @@
-use crate::{index, Language};
+use crate::{custom_fields, index, mcp, proposals, Language};
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use rusqlite::{Connection, OpenFlags};
-use rust_xlsxwriter::{Format, FormatAlign, IgnoreError, Workbook, Worksheet, XlsxError};
+use rust_xlsxwriter::{
+    ExcelDateTime, Format, FormatAlign, IgnoreError, Workbook, Worksheet, XlsxError,
+};
+use std::collections::HashSet;
 use std::io::{Cursor, Write};
 use std::path::{Path, PathBuf};
 use tempfile::NamedTempFile;
@@ -73,6 +76,12 @@ pub fn restore(db: &mut Connection, path: &Path, folder: &Path) -> Result<PathBu
     if version >= 7 {
         expected.execute_batch(include_str!("label_data.sql"))?;
     }
+    if version >= 8 {
+        expected.execute_batch(include_str!("custom_fields.sql"))?;
+    }
+    if version >= 9 {
+        expected.execute_batch(include_str!("specimen_ids.sql"))?;
+    }
     let mut current = expected
         .prepare("SELECT name,sql FROM sqlite_schema WHERE sql IS NOT NULL ORDER BY name")?;
     let read = |s: &mut rusqlite::Statement| -> rusqlite::Result<Vec<(String, String)>> {
@@ -89,6 +98,23 @@ pub fn restore(db: &mut Connection, path: &Path, folder: &Path) -> Result<PathBu
     );
     let safety = folder.join(format!("Vor-Wiederherstellung-{}.sqlite", stamp()));
     backup(db, &safety)?;
+
+    // Erst nach Prüfung und Sicherheitskopie, aber vor dem ersten neuen Datensatz.
+    // Bei einem Fehler darf die neue Sammlung niemals mit alten Freigaben starten.
+    let _grant = mcp::lock_grant(folder)?;
+    for flag in [
+        mcp::ENABLED,
+        mcp::SUGGEST,
+        mcp::ACQUISITION,
+        mcp::CUSTOM_FIELDS,
+    ] {
+        crate::mark(&folder.join(flag), false)?;
+    }
+    let inbox = folder.join(proposals::INBOX);
+    if inbox.try_exists()? {
+        std::fs::rename(inbox, safety.with_extension(proposals::INBOX))?;
+    }
+
     let restore = rusqlite::backup::Backup::new(&source, db)?;
     restore.run_to_completion(512, std::time::Duration::from_millis(1), None)?;
     drop(restore);
@@ -182,7 +208,7 @@ pub fn export(db: &Connection, path: &Path, ids: &[i64]) -> Result<()> {
 }
 
 pub fn export_in(db: &Connection, path: &Path, ids: &[i64], lang: Language) -> Result<()> {
-    let columns = [
+    let mut columns = vec![
         (lang.t("Nummer", "Number"), 22),
         ("Mineral", 23),
         (lang.t("Fundort", "Locality"), 48),
@@ -197,10 +223,57 @@ pub fn export_in(db: &Connection, path: &Path, ids: &[i64], lang: Language) -> R
         (lang.t("Währung", "Currency"), 13),
         (lang.t("Fotopfade", "Photo paths"), 65),
     ];
+    let standard = columns.len();
+    let fields = custom_fields::fields(db)?;
+    ensure!(
+        standard + fields.len() <= 16_384,
+        lang.t(
+            "Excel unterstützt höchstens 16.384 Spalten.",
+            "Excel supports up to 16,384 columns."
+        )
+    );
+    // Ein eigener Feldname kann z. B. auch „Quelle“ lauten. Überschriften
+    // müssen selbst nach dem Anfügen der Einheit voneinander unterscheidbar sein.
+    let mut names: HashSet<_> = columns
+        .iter()
+        .map(|(name, _)| name.to_lowercase())
+        .collect();
+    let mut headers = Vec::new();
+    for field in &fields {
+        let mut header = field.name.clone();
+        if !field.unit.is_empty() {
+            header.push_str(&format!(" ({})", field.unit));
+        }
+        if !names.insert(header.to_lowercase()) {
+            let prefix = lang.t("Eigenes Feld", "Custom field");
+            let base = format!("{prefix} – {header}");
+            header = base.clone();
+            let mut n = 2;
+            while !names.insert(header.to_lowercase()) {
+                header = format!("{base} ({n})");
+                n += 1;
+            }
+        }
+        let width = match field.kind.as_str() {
+            "multiline" => 55,
+            "text" => 30,
+            _ => 18,
+        };
+        headers.push((header, width));
+    }
+    columns.extend(headers.iter().map(|(header, width)| {
+        (
+            header.as_str(),
+            (header.chars().count() as u16 + 4).clamp(*width, 65),
+        )
+    }));
     workbook(path, lang.minerals(), &columns, |sheet, formats| {
         // Die Nummer bleibt auch rechts bei den Werten und Fotopfaden sichtbar.
         sheet.set_freeze_panes(1, 1)?;
         let years = formats.clone().map(|f| f.set_align(FormatAlign::Center));
+        let dates = formats
+            .clone()
+            .map(|f| f.set_num_format(lang.t("dd.mm.yyyy", "yyyy-mm-dd")));
         let amounts = formats.clone().map(|f| {
             f.set_num_format("#,##0.00")
                 .set_align(FormatAlign::Right)
@@ -210,7 +283,7 @@ pub fn export_in(db: &Connection, path: &Path, ids: &[i64], lang: Language) -> R
             "SELECT code,mineral,coalesce(name,''),coalesce(country,''),form,companions,
                     kind,source,year,price,cents,currency,
                     coalesce((SELECT group_concat(path,char(10) ORDER BY favorite DESC,id)
-                              FROM visible_photo WHERE specimen_id=s.id),'')
+                              FROM visible_photo WHERE specimen_id=s.id),''), s.id
              FROM json_each(?) j JOIN active_specimen s ON j.value=s.id
              LEFT JOIN resolved_place p ON s.place_id=p.id ORDER BY j.key",
         )?;
@@ -223,7 +296,7 @@ pub fn export_in(db: &Connection, path: &Path, ids: &[i64], lang: Language) -> R
             let text = |col| row.get::<_, String>(col);
             // Alle Freitexte, auch Nummern mit führenden Nullen und Eingaben
             // wie „=1+2“, bleiben unverändert als Text in der Arbeitsmappe.
-            for col in (0..columns.len()).filter(|&i| i != 8 && i != 10) {
+            for col in (0..standard).filter(|&i| i != 8 && i != 10) {
                 sheet.write_string_with_format(n, col as u16, text(col)?, format)?;
             }
             let year = text(8)?;
@@ -245,6 +318,30 @@ pub fn export_in(db: &Connection, path: &Path, ids: &[i64], lang: Language) -> R
                     sheet.write_number_with_format(n, 10, cents as f64 / 100.0, &amounts[stripe])?
                 }
             };
+            if fields.is_empty() {
+                continue;
+            }
+            let values = custom_fields::values(db, row.get(standard)?)?;
+            for (index, field) in fields.iter().enumerate() {
+                let col = (standard + index) as u16;
+                let Some(value) = values.get(&field.id) else {
+                    sheet.write_blank(n, col, format)?;
+                    continue;
+                };
+                match field.kind.as_str() {
+                    "number" => {
+                        sheet.write_number_with_format(n, col, value.parse::<f64>()?, format)?
+                    }
+                    // Excel kann ältere Daten nur als Text verlustfrei darstellen.
+                    "date" if value.as_str() >= "1900-01-01" => sheet.write_datetime_with_format(
+                        n,
+                        col,
+                        &ExcelDateTime::parse_from_str(value)?,
+                        &dates[stripe],
+                    )?,
+                    _ => sheet.write_string_with_format(n, col, value, format)?,
+                };
+            }
         }
         if n > 0 {
             sheet.ignore_error_range(1, 0, n, 0, IgnoreError::NumberStoredAsText)?;

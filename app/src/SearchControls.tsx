@@ -13,6 +13,11 @@ import {
   Subtract16Regular,
 } from "@fluentui/react-icons";
 import { useQuery, type Meta } from "./api";
+import {
+  customFilterInput,
+  customInputValue,
+  formatCustomValue,
+} from "./customFields";
 import { highlight } from "./Highlight";
 import { locale, t } from "./i18n.ts";
 import { matchTerms } from "./matches";
@@ -20,7 +25,9 @@ import {
   acceptSearch,
   acquisitionKind,
   acquisitionKinds,
+  customKey,
   editRule,
+  isCustom,
   isTextField,
   parseSearch,
   searchFieldLabel,
@@ -106,6 +113,13 @@ export function SearchControls({ search, meta, change, reset }: Props) {
   const [editor, setEditor] = useState<Editor>();
   const open = !!editor || suggest;
   const { q, rules } = search;
+  const { customFields } = meta;
+  const allFields = useMemo(
+    () => [...searchFields, ...customFields.map(customKey)],
+    [customFields],
+  );
+  const definition = customFields.find((f) => customKey(f) === editor?.field);
+  const typed = definition?.kind === "date" || definition?.kind === "number";
   const parsed = useMemo(() => parseSearch(q), [q]);
   const region = locale();
   const { values, places } = useMemo(
@@ -113,19 +127,42 @@ export function SearchControls({ search, meta, change, reset }: Props) {
     [meta, region],
   );
   const term = editor ? editor.term.trim() : parsed.value;
+  const { candidate, error: termError } = customFilterInput(definition, term);
   const matchTerm = useMemo(() => matchTerms([term]), [term]);
   const { data: suggestions } = useQuery<string[]>(
     "filterValues",
-    editor && (editor.field === "companions" || editor.field === "form")
+    editor &&
+      !termError &&
+      (editor.field === "companions" || editor.field === "form" || definition)
       ? { field: editor.field, term }
       : null,
     0,
     term ? 125 : 0,
   );
   const choices = useMemo(() => {
-    if (!open) return [];
+    if (!open || termError) return [];
     const results: Choice[] = [];
+    if (editor && definition) {
+      const { field } = editor;
+      if (!term) results.push({ field, value: "", name: missing() });
+      else if (candidate)
+        results.push({
+          field,
+          value: candidate,
+          name: formatCustomValue(definition, candidate),
+        });
+      for (const value of suggestions ?? []) {
+        if (value.toLowerCase() !== candidate?.toLowerCase())
+          results.push({
+            field,
+            value,
+            name: formatCustomValue(definition, value),
+          });
+      }
+      return results;
+    }
     for (const field of editor ? [editor.field] : searchFields) {
+      if (isCustom(field)) continue;
       if (isTextField(field)) {
         if (term) results.push({ field, value: term, name: term });
         if (editor && field !== "text") {
@@ -146,7 +183,16 @@ export function SearchControls({ search, meta, change, reset }: Props) {
       }
     }
     return results;
-  }, [open, editor, term, values, suggestions]);
+  }, [
+    open,
+    editor,
+    term,
+    values,
+    suggestions,
+    definition,
+    termError,
+    candidate,
+  ]);
   const minus = editor
     ? !!editor.original?.exclude
     : parsed.start >= 0 && q[parsed.start] !== "+";
@@ -186,6 +232,8 @@ export function SearchControls({ search, meta, change, reset }: Props) {
 
   function nameOf(rule: Rule) {
     if (!rule.value) return missing();
+    const custom = customFields.find((f) => customKey(f) === rule.field);
+    if (custom) return formatCustomValue(custom, rule.value);
     if (rule.field === "kind") return acquisitionKind(rule.value);
     return rule.field === "place"
       ? (places.get(rule.value) ?? t("Fundort #", "Locality #") + rule.value)
@@ -193,10 +241,15 @@ export function SearchControls({ search, meta, change, reset }: Props) {
   }
   function showEditor(original?: Rule) {
     setSuggest(false);
+    const custom = customFields.find((f) => customKey(f) === original?.field);
     setEditor({
       original,
       field: original?.field ?? "mineral",
-      term: original?.value ? nameOf(original) : "",
+      term: original?.value
+        ? custom
+          ? customInputValue(custom, original.value)
+          : nameOf(original)
+        : "",
     });
   }
   function replace(original?: Rule, next?: Rule) {
@@ -204,7 +257,8 @@ export function SearchControls({ search, meta, change, reset }: Props) {
     focusSearch();
   }
   function choose({ field, value }: Choice, exclude: boolean) {
-    const rule = { field, value, exclude };
+    const rule: Rule = { field, value, exclude };
+    if (definition) rule.customKind = definition.kind;
     if (editor) replace(editor.original, rule);
     else {
       change(acceptSearch(search, rule));
@@ -225,13 +279,16 @@ export function SearchControls({ search, meta, change, reset }: Props) {
       if (e.key === "Enter") {
         e.preventDefault();
         if (editor) {
-          if (term && choices[0]) choose(choices[0], minus);
+          if (candidate && choices[0]) choose(choices[0], minus);
         } else if (parsed.pending) setSuggest(true);
         else {
           if (parsed.start >= 0) change(acceptSearch(search));
           close();
         }
-      } else if (e.key === "ArrowDown") {
+      } else if (
+        e.key === "ArrowDown" &&
+        (target as HTMLInputElement).type !== "date"
+      ) {
         e.preventDefault();
         if (!open) setSuggest(true);
         else
@@ -327,6 +384,7 @@ export function SearchControls({ search, meta, change, reset }: Props) {
                 <>
                   <Select
                     aria-label={t("Filterfeld", "Filter field")}
+                    title={definition?.name}
                     value={editor.field}
                     onChange={(e) => {
                       setEditor({
@@ -342,14 +400,38 @@ export function SearchControls({ search, meta, change, reset }: Props) {
                         {searchFieldLabel(field)}
                       </option>
                     ))}
+                    {!!customFields.length && (
+                      <optgroup label={t("Eigene Felder", "Custom fields")}>
+                        {customFields.map((field) => (
+                          <option key={field.id} value={customKey(field)}>
+                            {field.name}
+                            {field.unit ? ` (${field.unit})` : ""}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
                   </Select>
                   <Input
                     ref={editInput}
                     aria-label={t("Filterwert", "Filter value")}
+                    type={definition?.kind === "date" ? "date" : "text"}
+                    inputMode={
+                      definition?.kind === "number" ? "decimal" : undefined
+                    }
+                    contentAfter={
+                      definition?.unit ? (
+                        <span title={definition.unit}>{definition.unit}</span>
+                      ) : undefined
+                    }
                     placeholder={
-                      isTextField(editor.field)
-                        ? t("Enthaltenen Text eingeben", "Enter text to match")
-                        : t("Wert suchen …", "Find a value …")
+                      definition?.kind === "number"
+                        ? t("Zahl eingeben", "Enter a number")
+                        : isTextField(editor.field) || definition
+                          ? t(
+                              "Enthaltenen Text eingeben",
+                              "Enter text to match",
+                            )
+                          : t("Wert suchen …", "Find a value …")
                     }
                     value={editor.term}
                     onChange={(_, data) =>
@@ -385,22 +467,35 @@ export function SearchControls({ search, meta, change, reset }: Props) {
               key={editor?.field}
             >
               {choices.map((c) => {
-                const prefix =
-                  searchFieldLabel(c.field) +
-                  (!c.value
-                    ? " · "
-                    : isTextField(c.field)
-                      ? t(
-                          " enthält ",
-                          c.field === "companions" ? " contain " : " contains ",
-                        )
-                      : t(" ist ", " is "));
-                const title = prefix + c.name;
+                const name = searchFieldLabel(c.field, customFields);
+                const operator = !c.value
+                  ? " · "
+                  : isTextField(c.field) || (isCustom(c.field) && !typed)
+                    ? t(
+                        " enthält ",
+                        c.field === "companions" ? " contain " : " contains ",
+                      )
+                    : t(" ist ", " is ");
+                const title = name + operator + c.name;
+                // Auch bei langen Beschreibungen die Fundstelle im Vorschlag zeigen.
+                const at = isCustom(c.field)
+                  ? c.name.toLowerCase().indexOf(term.toLowerCase())
+                  : -1;
+                const preview =
+                  at > 32
+                    ? "… " +
+                      c.name
+                        .slice(at - 20)
+                        .replace(/^\S{0,19}\s+|^[\uDC00-\uDFFF]/u, "")
+                    : c.name;
                 return (
                   <div className="searchChoice" key={c.field + ":" + c.value}>
                     <span title={title}>
-                      <span className="choiceLabel">{prefix}</span>
-                      {highlight(c.name, matchTerm(c.name))}
+                      <span className="choiceLabel">
+                        <span className="choiceField">{name}</span>
+                        {operator}
+                      </span>
+                      {highlight(preview, matchTerm(preview))}
                     </span>
                     <Button
                       size="small"
@@ -426,14 +521,17 @@ export function SearchControls({ search, meta, change, reset }: Props) {
                 );
               })}
               {!choices.length && (
-                <div className="noChoice">
-                  {term
-                    ? t(
-                        "Kein passender Wert in der Sammlung.",
-                        "No matching value in your collection.",
-                      )
-                    : t("Schlagwort eingeben", "Enter a keyword")}
-                </div>
+                <output className="noChoice">
+                  {termError ||
+                    (candidate === undefined
+                      ? t("Zahl vervollständigen", "Finish entering the number")
+                      : term
+                        ? t(
+                            "Kein passender Wert in der Sammlung.",
+                            "No matching value in your collection.",
+                          )
+                        : t("Schlagwort eingeben", "Enter a keyword"))}
+                </output>
               )}
             </div>
           </fieldset>
@@ -442,7 +540,7 @@ export function SearchControls({ search, meta, change, reset }: Props) {
       {!!rules.length && (
         <div className="activeRules">
           {[false, true].map((exclude) => {
-            const group = searchFields.flatMap((field) =>
+            const group = allFields.flatMap((field) =>
               rules.filter((r) => r.field === field && r.exclude === exclude),
             );
             if (!group.length) return null;
@@ -453,10 +551,12 @@ export function SearchControls({ search, meta, change, reset }: Props) {
               >
                 <span className="ruleLabel">{filterAction(exclude)}</span>
                 {group.map((rule, i) => {
-                  const text =
-                    (rule.field === "text"
+                  const name =
+                    rule.field === "text"
                       ? ""
-                      : searchFieldLabel(rule.field) + " · ") + nameOf(rule);
+                      : searchFieldLabel(rule.field, customFields);
+                  const value = nameOf(rule);
+                  const text = name ? name + " · " + value : value;
                   return (
                     <span
                       className="ruleItem"
@@ -486,7 +586,13 @@ export function SearchControls({ search, meta, change, reset }: Props) {
                           aria-label={t(`${text} bearbeiten`, `Edit ${text}`)}
                           onClick={() => showEditor(rule)}
                         >
-                          {text}
+                          {name && (
+                            <>
+                              <span className="ruleField">{name}</span>
+                              {" · "}
+                            </>
+                          )}
+                          {value}
                         </button>
                         <button
                           className="plain"

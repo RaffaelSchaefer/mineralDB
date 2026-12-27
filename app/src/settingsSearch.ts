@@ -1,10 +1,12 @@
 import { t } from "./i18n.ts";
 import type { Meta, Prefs } from "./api";
 import { fieldLabels } from "./factFields.ts";
+import { customFieldTemplates, fieldKinds } from "./customFieldTemplates.ts";
 
 export const settingsTabs = [
   "Allgemein",
   "Funktionen",
+  "Eigene Felder",
   "Fotos",
   "Daten & Sicherung",
   "Experimente",
@@ -13,6 +15,7 @@ export type SettingsTab = (typeof settingsTabs)[number];
 const englishTabs: Record<SettingsTab, string> = {
   Allgemein: "General",
   Funktionen: "Features",
+  "Eigene Felder": "Custom fields",
   Fotos: "Photos",
   "Daten & Sicherung": "Data & backup",
   Experimente: "Experiments",
@@ -31,11 +34,13 @@ export type Setting = {
     | Exclude<keyof Prefs, "factFields">
     | "tutorial"
     | "licenses"
+    | "customFields"
     | "chooseFolder"
     | "indexPhotos"
     | "showHidden"
     | "mcp"
     | "mcpAcquisition"
+    | "mcpCustomFields"
     | "mcpConfig"
     | "mcpCommand"
     | "saveUnassigned"
@@ -56,6 +61,7 @@ type Group = {
   note?: string;
 };
 type Context = Pick<Meta, "count" | "unassigned"> &
+  Partial<Pick<Meta, "customFields">> &
   Pick<Prefs, "mapEnabled"> & { mcp: boolean };
 
 export const themes = () => ({
@@ -88,8 +94,8 @@ export const mcpAccess = [
     value: "suggest",
     title: ["Lesen und vorschlagen", "Read and suggest"],
     hint: [
-      "Du prüfst neue Stufen, Änderungen, Etikettendesigns und Druckaufträge in der App.",
-      "You review new specimens, changes, label designs and print jobs in the app.",
+      "Du prüfst neue Stufen, Änderungen an Stufen und Fundorten, Etikettendesigns und Druckaufträge in der App.",
+      "You review new specimens, changes to specimens and localities, label designs and print jobs in the app.",
     ],
   },
 ] satisfies { value: Meta["mcp"]["access"]; title: Text; hint: Text }[];
@@ -269,6 +275,29 @@ const groups: Section[] = [
     ],
   },
   {
+    tab: "Eigene Felder",
+    title: ["Eigene Felder", "Custom fields"],
+    rows: [
+      {
+        id: "customFields",
+        title: [
+          "Zusätzliche Angaben pro Stufe",
+          "Extra details for each specimen",
+        ],
+        hint: [
+          "Lege Felder für diese Sammlung an. Beim Bearbeiten kannst du die Werte auch für vorhandene Stufen eintragen.",
+          "Add fields to this collection. You can fill them in when editing existing specimens, too.",
+        ],
+        keywords: [
+          "Feld anlegen bearbeiten umbenennen löschen Vorlagen Einheit Größe Maße Abmessungen",
+          "add edit rename delete templates unit size dimensions",
+          ...Object.values(fieldKinds).flat(),
+          ...customFieldTemplates.flatMap(({ name, unit }) => [...name, unit]),
+        ].join(" "),
+      },
+    ],
+  },
+  {
     tab: "Fotos",
     title: ["Fotoordner", "Photo folder"],
     rows: [
@@ -398,6 +427,16 @@ const groups: Section[] = [
         keywords: "MCP Claude KI AI Datenschutz privacy",
       },
       {
+        id: "mcpCustomFields",
+        available: ({ mcp }) => mcp,
+        title: ["Eigene Felder einbeziehen", "Include custom fields"],
+        hint: [
+          "Gibt alle eigenen Felder mit Namen, Typen, Einheiten und Werten frei, auch ausgeblendete Spalten. Dazu können private Angaben wie der Aufbewahrungsort gehören.",
+          "Shares all custom field names, types, units and values, including hidden columns. These may contain private details such as storage locations.",
+        ],
+        keywords: "MCP Claude KI AI Datenschutz privacy",
+      },
+      {
         id: "mcpConfig",
         available: ({ mcp }) => mcp,
         title: [
@@ -461,6 +500,12 @@ export function settingsGroups(
             ...row.title,
             ...(row.hint ?? []),
             row.keywords,
+            ...(row.id === "customFields"
+              ? (context.customFields ?? []).flatMap(({ name, unit }) => [
+                  name,
+                  unit,
+                ])
+              : []),
           ].join(" "),
         );
         if (!words.every((word) => text.includes(word))) continue;

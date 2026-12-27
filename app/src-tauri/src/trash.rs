@@ -74,6 +74,10 @@ pub fn purge_expired(db: &Connection) -> Result<usize> {
         &format!("DELETE FROM search WHERE rowid IN ({expired})"),
         [now],
     )?;
+    tx.execute(
+        &format!("DELETE FROM custom_search WHERE rowid IN ({expired})"),
+        [now],
+    )?;
     // ON DELETE CASCADE löscht die zugehörigen Papierkorbeinträge mit.
     let count = tx.execute(
         &format!("DELETE FROM specimen WHERE id IN ({expired})"),

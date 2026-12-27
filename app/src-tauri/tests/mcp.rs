@@ -16,6 +16,11 @@ use std::{
 };
 use tempfile::{tempdir, TempDir};
 
+#[path = "mcp/custom.rs"]
+mod custom;
+#[path = "mcp/localities.rs"]
+mod localities;
+
 struct Client {
     child: Child,
     stdin: ChildStdin,
@@ -197,13 +202,16 @@ fn the_switch_applies_immediately_and_never_creates_a_collection() -> Result<()>
     let mut client = Client::start(home.path())?;
     let tools = client.request("tools/list", json!({}))?;
     let tools = tools["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 10);
+    assert_eq!(tools.len(), 14);
     for tool in tools {
         let name = tool["name"].as_str().unwrap();
         let hints = &tool["annotations"];
         assert_eq!(
             hints["readOnlyHint"],
-            !matches!(name, "suggest_changes" | "prepare_design" | "layout_print"),
+            !matches!(
+                name,
+                "suggest_changes" | "suggest_locality_change" | "prepare_design" | "layout_print"
+            ),
             "{tool}"
         );
         assert_ne!(hints["destructiveHint"], true, "{tool}");
@@ -213,7 +221,10 @@ fn the_switch_applies_immediately_and_never_creates_a_collection() -> Result<()>
         }
         let arguments = match name {
             "list_values" => json!({"field": "mineral"}),
-            "get_specimen" => json!({"id": 1}),
+            "get_specimen" | "get_locality" => json!({"id": 1}),
+            "suggest_locality_change" => {
+                json!({"id":1, "expected_name":"Ort", "coordinates":{"lat":0,"lon":0}})
+            }
             "get_photo" => json!({"photo_id": 1}),
             "prepare_design" => json!({"name": "Fluorit"}),
             "suggest_changes" => json!({"changes": [{"mineral": "Gold"}]}),
@@ -634,6 +645,7 @@ fn results_are_capped() -> Result<()> {
         let fields = Fields {
             code: format!("C{n}"),
             mineral: format!("Mineral {n}"),
+            place: format!("Teststätte {n:03}, Bayern"),
             currency: "EUR".into(),
             ..Default::default()
         };
@@ -650,6 +662,24 @@ fn results_are_capped() -> Result<()> {
             let found = client.call(tool, limit.clone())?;
             assert_eq!(found["total"], 253, "{tool}");
             assert_eq!(found["specimens"].as_array().unwrap().len(), expected);
+        }
+        let found = client.call("search_localities", limit)?;
+        assert_eq!(found["total"], 253);
+        assert_eq!(found["localities"].as_array().unwrap().len(), expected);
+    }
+    for (offset, size) in [(0, 100), (100, 100), (200, 50), (250, 0)] {
+        let found = client.call(
+            "search_localities",
+            json!({"query":"STÄTTE","coordinates":"missing","limit":100,"offset":offset}),
+        )?;
+        assert_eq!(found["total"], 250);
+        assert_eq!(found["offset"], offset);
+        let page = found["localities"].as_array().unwrap();
+        assert_eq!(page.len(), size);
+        for (n, item) in (offset..).zip(page) {
+            assert_eq!(item["name"], format!("Teststätte {n:03}, Bayern"));
+            assert_eq!(item["country"], "Deutschland");
+            assert!(item["coordinates"].is_null());
         }
     }
     let names = client.call("list_values", json!({"field": "mineral", "limit": 5000}))?;
@@ -1107,5 +1137,55 @@ fn invalid_label_requests_leave_the_inbox_and_database_untouched() -> Result<()>
     }
     assert_eq!(fs::read_dir(inbox)?.count(), 501);
     assert_eq!(fs::read(&path)?, before);
+    Ok(())
+}
+
+#[test]
+fn custom_fields_remain_private_even_when_acquisition_is_shared() -> Result<()> {
+    let (home, mut store) = collection()?;
+    let mut client = Client::start(home.path())?;
+    let fields = ask(&mut store, json!({"action":"detail","id":1}))?["fields"].clone();
+    ask(
+        &mut store,
+        json!({"action":"saveCustomField","name":"Tresorfach","kind":"text"}),
+    )?;
+    ask(
+        &mut store,
+        json!({
+            "action":"save","fields":fields,"id":1,"paths":[],"confirmed":false,
+            "customValues":{"1":"Hinterhaus Z9"}
+        }),
+    )?;
+    let local =
+        |store: &mut Store| ask(store, json!({"action":"find","filter":{"q":"Hinterhaus"}}));
+    assert_eq!(local(&mut store)?, json!([1]));
+    for access in [false, true] {
+        allow(&mut store, "suggest", access)?;
+        for q in ["Hinterhaus", "Z9", "Fluorit Hinterhaus"] {
+            assert!(client.codes(json!({"query":q}))?.is_empty());
+        }
+        for response in [
+            client.call("get_specimen", json!({"id":1}))?,
+            client.call("search_specimens", json!({"query":"Fluorit"}))?,
+        ] {
+            for secret in ["Tresorfach", "Hinterhaus", "customValues"] {
+                assert!(!response.to_string().contains(secret));
+            }
+        }
+        assert!(client
+            .codes(json!({"rules":[{"field":"custom:1","value":"Z9"}]}))
+            .is_err());
+    }
+    client.call(
+        "suggest_changes",
+        json!({"changes":[{"id":1,"form":"Oktaeder"}]}),
+    )?;
+    let (list, names) = proposals(&mut store)?;
+    assert!(!list.to_string().contains("Hinterhaus"));
+    accept(&mut store, &names, false)?;
+    assert_eq!(local(&mut store)?, json!([1]));
+    let detail = ask(&mut store, json!({"action":"detail","id":1}))?;
+    assert_eq!(detail["customValues"]["1"], "Hinterhaus Z9");
+    assert_eq!(detail["fields"]["form"], "Oktaeder");
     Ok(())
 }

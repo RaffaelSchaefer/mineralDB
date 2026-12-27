@@ -1,4 +1,5 @@
 import { t } from "./i18n.ts";
+import type { CustomField } from "./api";
 
 const fieldLabels = {
   text: ["Volltext", "Full text"],
@@ -9,10 +10,27 @@ const fieldLabels = {
   kind: ["Erwerbsart", "Acquisition type"],
   place: ["Fundort", "Locality"],
 } as const;
-export type SearchField = keyof typeof fieldLabels;
-export const searchFields = Object.keys(fieldLabels) as SearchField[];
+export type CustomKey = `custom:${number}`;
+export type SearchField = keyof typeof fieldLabels | CustomKey;
+export const searchFields = Object.keys(
+  fieldLabels,
+) as (keyof typeof fieldLabels)[];
 
-export function searchFieldLabel(field: SearchField) {
+export function isCustom(field: string): field is CustomKey {
+  return field.startsWith("custom:");
+}
+export function customKey(field: CustomField): CustomKey {
+  return `custom:${field.id}`;
+}
+export function searchFieldLabel(
+  field: SearchField,
+  fields: CustomField[] = [],
+) {
+  if (isCustom(field))
+    return (
+      fields.find((f) => customKey(f) === field)?.name ??
+      t("Eigenes Feld", "Custom field")
+    );
   const [de, en] = fieldLabels[field];
   return t(de, en);
 }
@@ -34,6 +52,8 @@ export function acquisitionKind(value: string) {
 
 export type Rule = {
   field: SearchField;
+  /** Der Feldtyp bestimmt, ob ein Wert als Teiltext, Zahl oder Datum gesucht wird. */
+  customKind?: CustomField["kind"];
   /** Fundorte verwenden ihre ID als Text. Ein leerer Feldwert steht für „ohne Angabe“. */
   value: string;
   exclude: boolean;
@@ -45,7 +65,9 @@ export function isTextField(field: SearchField) {
 
 function ruleKey({ field, value }: Rule) {
   return (
-    field + ":" + (isTextField(field) ? value.trim().toLowerCase() : value)
+    field +
+    ":" +
+    (isTextField(field) || isCustom(field) ? value.trim().toLowerCase() : value)
   );
 }
 

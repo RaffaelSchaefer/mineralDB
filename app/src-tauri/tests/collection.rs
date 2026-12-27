@@ -173,10 +173,10 @@ fn old_search_index_is_rebuilt() -> Result<()> {
         |db: &rusqlite::Connection| db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0));
     let mut db = open(&live)?;
     assert_eq!(baryt(&db)?, [id]);
-    assert_eq!(version(&db)?, 7);
+    assert_eq!(version(&db)?, 9);
     files::restore(&mut db, &old, dir.path())?;
     assert_eq!(baryt(&db)?, [id]);
-    assert_eq!(version(&db)?, 7);
+    assert_eq!(version(&db)?, 9);
     Ok(())
 }
 
@@ -755,6 +755,61 @@ fn ods_relocated_photos() -> Result<()> {
     let d = detail(&db, find(&db, Filter::default())?[0])?;
     assert_eq!(d["reference"], true);
     assert_eq!(d["photos"][0]["path"], file.to_string_lossy().as_ref());
+    Ok(())
+}
+
+#[test]
+fn extend_an_imported_specimen_after_removing_the_ods() -> Result<()> {
+    use serde_json::json;
+    let dir = tempdir()?;
+    let path = collection_ods(
+        dir.path(),
+        r#"<table:table-row>
+        <table:table-cell><text:p>F-17</text:p></table:table-cell>
+        <table:table-cell><text:p>Fluorit</text:p></table:table-cell>
+        <table:table-cell/>
+        <table:table-cell><text:p>Grube Clara</text:p></table:table-cell>
+        <table:table-cell><text:p>Würfel auf Baryt</text:p></table:table-cell>
+        <table:table-cell/>
+        <table:table-cell><text:p>Börse München 2024</text:p></table:table-cell>
+    </table:table-row>"#,
+    )?;
+    let mut db = open(&dir.path().join("Mineralien.sqlite"))?;
+    assert_eq!(
+        import::read(&path)?.import(&mut db, false, None)?.specimens,
+        1
+    );
+    let id = find(&db, Filter::default())?[0];
+    drop(db);
+    std::fs::remove_file(path)?;
+
+    let mut store = Store::new(dir.path().into())?;
+    let before = store.execute(Request::Detail { id })?;
+    assert_eq!(before["fields"]["form"], "Würfel auf Baryt");
+    assert_eq!(before["fields"]["source"], "Börse München");
+    let field = store.execute(serde_json::from_value(json!({
+        "action":"saveCustomField", "name":"Gewicht", "kind":"number", "unit":"g"
+    }))?)?;
+    store.execute(serde_json::from_value(json!({
+        "action":"save", "id":id, "fields":before["fields"], "confirmed":false, "paths":[],
+        "customValues":{(field.to_string()):"53,4"}
+    }))?)?;
+    drop(store);
+    let db = open(&dir.path().join("Mineralien.sqlite"))?;
+    let after = detail(&db, id)?;
+    assert_eq!(after["fields"], before["fields"]);
+    assert_eq!(after["original"], before["original"]);
+    assert_eq!(after["customValues"][field.to_string()], "53.4");
+    assert_eq!(
+        find(
+            &db,
+            Filter {
+                q: "Fluorit 53,4".into(),
+                ..Default::default()
+            }
+        )?,
+        [id]
+    );
     Ok(())
 }
 

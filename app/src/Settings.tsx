@@ -36,6 +36,7 @@ import {
   Save20Regular,
   SearchRegular,
   Settings20Regular,
+  TableAdd20Regular,
   Tag20Regular,
   Window20Regular,
 } from "@fluentui/react-icons";
@@ -44,6 +45,7 @@ import { Confirm, exportXlsx } from "./shared";
 import { highlight } from "./Highlight";
 import { matchTerms } from "./matches";
 import FactFieldPicker from "./FactFieldPicker";
+import CustomFieldSettings from "./CustomFieldSettings";
 import {
   mcpAccess,
   settingsGroups,
@@ -61,6 +63,7 @@ import "./settings.css";
 const tabIcons = {
   Allgemein: Settings20Regular,
   Funktionen: Options20Regular,
+  "Eigene Felder": TableAdd20Regular,
   Fotos: ImageMultiple20Regular,
   "Daten & Sicherung": Database20Regular,
   Experimente: Beaker20Regular,
@@ -208,6 +211,7 @@ export default function Settings({
     showHidden: meta.showHidden,
     mcp: meta.mcp.access,
     mcpAcquisition: meta.mcp.acquisition,
+    mcpCustomFields: meta.mcp.customFields,
   };
   const accessGroup = useRef<HTMLElement>(null);
   const priorAccess = useRef(device.mcp);
@@ -228,12 +232,15 @@ export default function Settings({
     setPending(id);
     try {
       if (id === "showHidden") await request(id, { show: value });
-      // Nur die geänderte Freigabe schicken. Die andere kann hier noch veraltet sein.
-      else
-        await request(
-          "allowMcp",
-          id === "mcp" ? { access: value } : { acquisition: value },
-        );
+      // Nur die geänderte Freigabe schicken. Die anderen können hier noch veraltet sein.
+      else {
+        const key = {
+          mcp: "access",
+          mcpAcquisition: "acquisition",
+          mcpCustomFields: "customFields",
+        }[id];
+        await request("allowMcp", { [key]: value });
+      }
     } catch (e) {
       notify(String(e), true);
     } finally {
@@ -276,6 +283,7 @@ export default function Settings({
           }[action] + path,
         );
     } catch (e) {
+      if (action === "restore") refresh(false);
       notify(String(e), true);
     } finally {
       setPending(undefined);
@@ -288,6 +296,7 @@ export default function Settings({
   const search = useRef<HTMLInputElement>(null);
   const groups = settingsGroups(query, tab, {
     count: meta.count,
+    customFields: meta.customFields,
     unassigned: meta.unassigned,
     mapEnabled: prefs.mapEnabled,
     mcp: meta.mcp.access !== "off",
@@ -321,6 +330,15 @@ export default function Settings({
 
   function control({ id, title }: Setting) {
     switch (id) {
+      case "customFields":
+        return (
+          <Button
+            icon={<TableAdd20Regular />}
+            onClick={() => setView({ tab: "Eigene Felder", query: "" })}
+          >
+            {t("Felder verwalten", "Manage fields")}
+          </Button>
+        );
       case "language":
         return (
           <LanguagePicker
@@ -493,6 +511,7 @@ export default function Settings({
         );
       case "showHidden":
       case "mcpAcquisition":
+      case "mcpCustomFields":
         return (
           <Switch
             id={"pref-" + id}
@@ -516,6 +535,17 @@ export default function Settings({
 
   function setting(row: Setting) {
     const { id, title, hint } = row;
+    if (id === "customFields" && !searching)
+      return (
+        <CustomFieldSettings
+          key={id}
+          title={title}
+          hint={hint}
+          fields={meta.customFields}
+          refresh={() => refresh(false)}
+          notify={notify}
+        />
+      );
     if (id === "licenses")
       return (
         <details className="settingsLicenses" key={id}>
@@ -734,8 +764,8 @@ export default function Settings({
         <Confirm
           title={t("Sammlung wiederherstellen?", "Restore collection?")}
           text={t(
-            "Die Sicherung ersetzt alle Stufen, Fotopfade, Etikettendesigns und die Etikettenliste. Ältere Sicherungen enthalten keine Etikettendaten. Vorher wird die aktuelle Datenbank im Datenordner gesichert.",
-            "The backup will replace all specimens, photo paths, label designs and the label list. Older backups contain no label data. The current database will be backed up in the data folder first.",
+            "Die Sicherung ersetzt die gesamte Sammlung einschließlich der Fotopfade. In älteren Sicherungen können eigene Felder oder Etikettendaten fehlen. Die App sichert vorher die aktuelle Sammlung, archiviert offene KI-Vorschläge und schaltet alle KI-Freigaben aus.",
+            "The backup replaces the entire collection, including photo paths. Older backups may lack custom fields or label data. The app first backs up the current collection, archives pending AI suggestions and turns off all AI permissions.",
           )}
           action={t("Sicherung auswählen …", "Select backup…")}
           accept={() => run("restore")}

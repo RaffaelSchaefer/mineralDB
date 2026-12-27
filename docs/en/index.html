@@ -16,11 +16,11 @@
   <meta property="og:type" content="website">
   <meta property="og:title" content="Crystal journey – Mineral collection software for Windows, macOS and Linux">
   <meta property="og:description" content="Catalogue minerals, link photos, map localities and print labels for your collection. A free desktop app for Windows, macOS and Linux in English and German.">
-  <meta property="og:image" content="https://raffaelschaefer.github.io/mineralDB/screenshots/en/details.webp">
+  <meta property="og:image" content="https://raffaelschaefer.github.io/mineralDB/screenshots/en/details.webp?v=1.3">
   <meta property="og:image:alt" content="Crystal journey showing a specimen record with a titanite photo by Klaus Schäfer">
   <link rel="icon" href="../assets/crystal-journey.svg" type="image/svg+xml">
   <link rel="preload" as="font" type="font/woff2" href="../assets/manrope.woff2" crossorigin>
-  <link rel="stylesheet" href="../site.css?v=10">
+  <link rel="stylesheet" href="../site.css?v=11">
   <script defer src="../site.js?v=9"></script>
 </head>
 <body>
@@ -154,9 +154,9 @@
             <input id="details" aria-describedby="details-text" type="radio" name="ansicht" checked>
             <label for="details"><svg aria-hidden="true"><use href="#gem"/></svg>Details</label>
             <div class="window">
-              <a class="screen" href="../screenshots/en/details.webp" aria-label="Enlarge screenshot – Look up mineral properties">
-                <img src="../screenshots/en/details.webp" width="2560" height="1600" fetchpriority="high" alt="Titanite from Bellerberg with a photomicrograph, formula and classification numbers">
-                <span class="tour-copy" hidden>Look up the formula, Mohs hardness and crystal system for titanite M-2043. You can also show Lapis, Strunz or Dana classifications next to the photo.</span>
+              <a class="screen" href="../screenshots/en/details.webp?v=1.3" aria-label="Enlarge screenshot – Look up mineral properties">
+                <img src="../screenshots/en/details.webp?v=1.3" width="2560" height="1600" fetchpriority="high" alt="Titanite from Bellerberg with a photomicrograph, custom weight and length fields and mineral properties">
+                <span class="tour-copy" hidden>In this sample collection, titanite M-2043 weighs 8.6 g and is stored in drawer 3, slot A1. This preview of version 1.3.0 shows your custom fields alongside the photo and mineral properties.</span>
                 <svg aria-hidden="true"><use href="#expand"/></svg>
               </a>
               <a class="paper" href="#etikett" aria-label="Try the label for M-2043">
@@ -169,9 +169,9 @@
             <input id="collection" aria-describedby="collection-text" type="radio" name="ansicht">
             <label for="collection"><svg aria-hidden="true"><use href="#search"/></svg>Collection</label>
             <div class="window">
-              <a class="screen" href="../screenshots/en/collection.webp" aria-label="Enlarge screenshot – Search your collection">
-                <img src="../screenshots/en/collection.webp" width="2560" height="1600" loading="lazy" alt="Four selected specimens from Bellerberg with actions for Excel and labels">
-                <span class="tour-copy" hidden>Search for “Bellerberg” and select the four specimens for printing. You can also save your selection as an Excel file.</span>
+              <a class="screen" href="../screenshots/en/collection.webp?v=1.3" aria-label="Enlarge screenshot – Search your collection">
+                <img src="../screenshots/en/collection.webp?v=1.3" width="2560" height="1600" loading="lazy" alt="Four selected specimens from Bellerberg with a custom column showing weight in grams">
+                <span class="tour-copy" hidden>In this preview of version 1.3.0, choose “Columns” to show weight. You can export the four selected specimens from Bellerberg to Excel or add them to the label list.</span>
                 <svg aria-hidden="true"><use href="#expand"/></svg>
               </a>
               <label class="hotspot" for="details" aria-hidden="true" title="Open titanite"></label>
@@ -241,7 +241,7 @@
           <h2 id="catalogue-title">Start with a name.</h2>
           <p id="details-text">Enter the mineral name to start a record. Crystal journey looks up its properties in a directory of 6,787 entries, even offline. Add the locality, associated minerals, purchase details and value at any time.</p>
           <span id="details-name" class="sr-only">Look up mineral properties</span>
-          <a class="excerpt link" data-screen="details" href="../screenshots/en/details.webp"><svg aria-hidden="true"><use href="#expand"/></svg>View specimen record</a>
+          <a class="excerpt link" data-screen="details" href="../screenshots/en/details.webp?v=1.3"><svg aria-hidden="true"><use href="#expand"/></svg>View specimen record</a>
         </div>
         <div class="lookup" data-catalogue="../assets/minerals.json">
           <div class="search-input" hidden>
@@ -272,12 +272,12 @@
       </div>
       <div class="tools">
         <article class="feature">
-          <a class="excerpt crop" data-screen="collection" href="../screenshots/en/collection.webp" aria-label="Enlarge screenshot – Find a specimen">
-            <img src="../screenshots/en/collection.webp" width="2560" height="1600" loading="lazy" alt="">
+          <a class="excerpt crop" data-screen="collection" href="../screenshots/en/collection.webp?v=1.3" aria-label="Enlarge screenshot – Find a specimen">
+            <img src="../screenshots/en/collection.webp?v=1.3" width="2560" height="1600" loading="lazy" alt="">
             <svg aria-hidden="true"><use href="#expand"/></svg>
           </a>
           <h3 id="collection-name">Find a specimen</h3>
-          <p id="collection-text">Search by number, mineral or locality. Combine filters to find, for instance, Black Forest fluorites without associated quartz.</p>
+          <p id="collection-text">Search by number, mineral or locality. The preview of version 1.3.0 shows how to display and filter by <a href="#custom-fields">custom fields</a> such as weight.</p>
         </article>
         <article class="feature">
           <a class="excerpt crop" data-screen="map" href="../screenshots/en/map.webp" aria-label="Enlarge screenshot – Map localities, OpenFreeMap © OpenMapTiles © OpenStreetMap">
@@ -441,13 +441,21 @@
           <summary>Can I import a spreadsheet?</summary>
           <p>An empty collection can import an ODS file with a specific set of 13 columns. Choose “Skip” on the welcome screen, then “Settings → Data &amp; backup → Import ODS” to see the required format. Matching photos by file name is optional.</p>
         </details>
+        <details id="custom-fields">
+          <summary>How can I add measurements and weight to specimens I’ve already imported?</summary>
+          <p>In the preview of version 1.3.0, go to “Settings → Custom fields” and choose a field such as length in mm or weight in g. Open an existing specimen and select “Edit”. There’s no need to import the collection again.</p>
+          <p>You can rename fields without losing their values. SQLite backups include all custom fields and values. AI assistants can only access them if you turn on “Include custom fields” separately.</p>
+          <a class="field-preview" href="../screenshots/en/custom-fields.webp" aria-label="Enlarge the custom field settings">
+            <img src="../screenshots/en/custom-fields.webp" width="2560" height="1600" loading="lazy" alt="Custom field templates and four fields for weight, length, storage location and acquisition date">
+          </a>
+        </details>
         <details>
           <summary>Can I use Crystal journey offline?</summary>
           <p>Yes. Specimens, photos, search, mineral properties, label printing and locality matching all work offline. The background map, external links and updates require an internet connection.</p>
         </details>
         <details>
           <summary>Can I ask an AI assistant about my collection?</summary>
-          <p id="ki">Yes, from version 1.2.0. Choose the access under “Settings → Experiments → AI assistants” and connect an assistant such as Claude Desktop. It can look up specimens and localities and show you photo and label previews. With your permission it can also suggest new specimens and changes, design labels and prepare print jobs. You start printing yourself. Only what you accept in the app enters your collection. Whatever it looks up is sent to its provider. Acquisition details and values have a separate switch. The <a href="https://github.com/RaffaelSchaefer/mineralDB#ki-assistenten">setup guide</a> is in German.</p>
+          <p id="ki">Yes, from version 1.2.0. Choose the access under “Settings → Experiments → AI assistants” and connect an assistant such as Claude Desktop. It can look up specimens and localities and show you photo and label previews. With your permission it can also suggest new specimens and changes, design labels and prepare print jobs. You start printing yourself. Only what you accept in the app enters your collection. Whatever it looks up is sent to its provider. Acquisition details and values have a separate switch. Version 1.3.0 is also planned to support finding localities without coordinates. You can approve a position or atlas link change once for all specimens from that locality. The <a href="https://github.com/RaffaelSchaefer/mineralDB#ki-assistenten">setup guide</a> is in German.</p>
         </details>
         <details>
           <summary>How do I back up my collection and photos?</summary>
@@ -491,7 +499,7 @@
       </button>
     </div>
     <p class="viewer-copy" id="viewer-copy"></p>
-    <div class="photo-frame" tabindex="0"><img src="../screenshots/en/details.webp" loading="lazy" alt=""></div>
+    <div class="photo-frame" tabindex="0"><img src="../screenshots/en/details.webp?v=1.3" loading="lazy" alt=""></div>
   </dialog>
 </body>
 </html>

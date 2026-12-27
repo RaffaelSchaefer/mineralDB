@@ -1,5 +1,7 @@
+mod custom_search;
 use crate::Language;
 use anyhow::{bail, ensure, Result};
+pub(crate) use custom_search::index_custom;
 use rusqlite::{
     functions::FunctionFlags, params, Connection, OpenFlags, OptionalExtension, Transaction,
 };
@@ -11,7 +13,7 @@ use std::{
     sync::LazyLock,
 };
 
-pub(crate) const SCHEMA_VERSION: i64 = 7;
+pub(crate) const SCHEMA_VERSION: i64 = 9;
 
 pub fn open(path: &Path) -> Result<Connection> {
     let db = Connection::open(path)?;
@@ -97,6 +99,28 @@ pub(crate) fn migrate(db: &Connection) -> Result<()> {
         tx.execute_batch(include_str!("label_data.sql"))?;
         tx.commit()?;
     }
+    if version < 8 {
+        let tx = db.unchecked_transaction()?;
+        tx.execute_batch(include_str!("custom_fields.sql"))?;
+        tx.commit()?;
+    }
+    if version < 9 {
+        // DROP TABLE darf keine verknüpften Fotos, Etiketten oder Feldwerte löschen.
+        // SQLite akzeptiert den Schalter nur außerhalb einer Transaktion.
+        db.execute_batch("PRAGMA foreign_keys=OFF")?;
+        let migration = (|| -> Result<()> {
+            let tx = db.unchecked_transaction()?;
+            tx.execute_batch(include_str!("specimen_ids.sql"))?;
+            ensure!(
+                !tx.prepare("PRAGMA foreign_key_check")?.exists([])?,
+                "Die Sammlung enthält ungültige Verweise."
+            );
+            tx.commit()?;
+            Ok(())
+        })();
+        db.execute_batch("PRAGMA foreign_keys=ON")?;
+        migration?;
+    }
     crate::trash::purge_expired(db)?;
     Ok(())
 }
@@ -148,7 +172,13 @@ pub fn reindex(db: &Connection) -> Result<()> {
             insert.execute(params![r.get::<_, i64>(0)?, terms(&fields)])?;
         }
     }
-    tx.execute_batch("PRAGMA user_version=2")?;
+    // Nur die Migration von Version 1 ändert den Schemastand.
+    let version: i64 = tx.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    if version == 1 {
+        tx.execute_batch("PRAGMA user_version=2")?;
+    } else if version >= 8 {
+        custom_search::rebuild_custom_index(&tx)?;
+    }
     tx.commit()?;
     Ok(())
 }
@@ -299,18 +329,39 @@ pub fn save(
     confirmed: bool,
     paths: &[String],
 ) -> Result<i64> {
-    save_with_label(db, id, f, confirmed, paths, None)
+    save_with(db, id, f, confirmed, paths, |_, _| Ok(()))
 }
 
-pub(crate) fn save_with_label(
+/// Etikett und eigene Werte auf Wunsch in derselben Transaktion speichern.
+pub(crate) fn save_with(
     db: &mut Connection,
+    id: Option<i64>,
+    f: Fields,
+    confirmed: bool,
+    paths: &[String],
+    save_related: impl FnOnce(&Transaction, i64) -> Result<()>,
+) -> Result<i64> {
+    let tx = db.transaction()?;
+    let id = save_in(&tx, id, f, confirmed)?;
+    save_related(&tx, id)?;
+    for path in paths {
+        ensure!(Path::new(path).is_file(), "Foto nicht gefunden.");
+        tx.execute(
+            "INSERT OR IGNORE INTO photo(specimen_id,path) VALUES(?,?)",
+            params![id, path],
+        )?;
+    }
+    tx.commit()?;
+    Ok(id)
+}
+
+/// Auch die Konfliktprüfung für KI-Vorschläge muss in derselben Transaktion liegen.
+pub(crate) fn save_in(
+    tx: &Transaction,
     id: Option<i64>,
     mut f: Fields,
     confirmed: bool,
-    paths: &[String],
-    label: Option<crate::label_data::Label>,
 ) -> Result<i64> {
-    let tx = db.transaction()?;
     f.code = f.code.trim().to_owned();
     f.mineral = f.mineral.trim().to_owned();
     f.place = f.place.trim().to_owned();
@@ -332,23 +383,11 @@ pub(crate) fn save_with_label(
     };
     if changed && !confirmed {
         ensure!(
-            duplicate(&tx, &f.code, id)?.is_none(),
+            duplicate(tx, &f.code, id)?.is_none(),
             "Bitte die doppelte Nummer bestätigen."
         );
     }
-    let id = write(&tx, id, &f, false, None)?;
-    if let Some(label) = label {
-        label.save(&tx, id)?;
-    }
-    for path in paths {
-        ensure!(Path::new(path).is_file(), "Foto nicht gefunden.");
-        tx.execute(
-            "INSERT OR IGNORE INTO photo(specimen_id,path) VALUES(?,?)",
-            params![id, path],
-        )?;
-    }
-    tx.commit()?;
-    Ok(id)
+    write(tx, id, &f, false, None)
 }
 
 #[derive(Clone, Copy, Deserialize, Eq, Ord, PartialEq, PartialOrd)]
@@ -361,11 +400,25 @@ pub enum FilterField {
     Country,
     Kind,
     Place,
+    #[serde(untagged)]
+    Custom(#[serde(deserialize_with = "custom_id")] i64),
+}
+
+fn field_id(key: &str) -> Option<i64> {
+    key.strip_prefix("custom:")?
+        .parse()
+        .ok()
+        .filter(|id| *id > 0)
+}
+
+fn custom_id<'de, D: serde::Deserializer<'de>>(d: D) -> Result<i64, D::Error> {
+    field_id(&String::deserialize(d)?).ok_or_else(|| serde::de::Error::custom("Ungültige Feld-ID."))
 }
 
 // Die langen Freitexte erst beim Öffnen des jeweiligen Filters laden.
 pub fn filter_values(db: &Connection, field: FilterField, term: &str) -> Result<Vec<String>> {
     let column = match field {
+        FilterField::Custom(id) => return custom_search::suggestions(db, id, term),
         FilterField::Companions => "companions",
         FilterField::Form => "form",
         _ => bail!("Unbekanntes Textfeld."),
@@ -409,6 +462,9 @@ pub struct Filter {
     /// `q` kennt keine Ausschlüsse. Ausgeschlossener Text aus `rules` bliebe ungeprüft.
     #[serde(skip)]
     pub hide_acquisition: bool,
+    /// Für KI-Assistenten nur mit eigener Freigabe, unabhängig vom Erwerb.
+    #[serde(skip)]
+    pub hide_custom: bool,
 }
 
 /// Pro Feld und Wert entscheidet das letzte Vorzeichen. Bei „enthält“
@@ -434,7 +490,7 @@ fn groups(f: &Filter) -> BTreeMap<(FilterField, bool), Vec<String>> {
         signs.insert((Place, place.to_string()), false);
     }
     for rule in &f.rules {
-        let value = if matches!(rule.field, Text | Companions | Form) {
+        let value = if matches!(rule.field, Text | Companions | Form | Custom(_)) {
             if rule.field == Text && rule.value.trim().is_empty() {
                 continue;
             }
@@ -461,13 +517,21 @@ enum TextMatch {
     None,
 }
 
-fn text_clause(words: &[String], mode: TextMatch, args: &mut Vec<String>) -> Result<String> {
+fn text_clause(
+    words: &[String],
+    mode: TextMatch,
+    args: &mut Vec<String>,
+    custom: bool,
+) -> Result<String> {
     ensure!(
         words
             .iter()
             .all(|w| !w.contains('\0') && !w.contains(SEPARATOR)),
         "Ungültiges Steuerzeichen im Suchtext."
     );
+    if custom {
+        return Ok(custom_search::combined_clause(words, mode, args));
+    }
     let op = if mode == TextMatch::All {
         " AND "
     } else {
@@ -523,24 +587,31 @@ pub fn find(db: &Connection, f: Filter) -> Result<Vec<i64>> {
         words.len() + include.len() + exclude.len() <= 64,
         "Bitte höchstens 64 Volltextbegriffe verwenden."
     );
+    let custom = !f.hide_custom
+        && !(words.is_empty() && include.is_empty() && exclude.is_empty())
+        && db
+            .prepare_cached("SELECT 1 FROM custom_value LIMIT 1")?
+            .exists([])?;
     if !words.is_empty() {
-        clauses.push(text_clause(&words, TextMatch::All, &mut args)?);
+        clauses.push(text_clause(&words, TextMatch::All, &mut args, custom)?);
     }
     if !include.is_empty() {
-        clauses.push(text_clause(&include, TextMatch::Any, &mut args)?);
+        clauses.push(text_clause(&include, TextMatch::Any, &mut args, custom)?);
         words.extend(include);
         words.sort_unstable();
         words.dedup();
     }
     if !exclude.is_empty() {
-        clauses.push(text_clause(&exclude, TextMatch::None, &mut args)?);
+        clauses.push(text_clause(&exclude, TextMatch::None, &mut args, custom)?);
     }
     if !f.place_name.is_empty() {
         clauses.push("instr(lower_unicode(coalesce(p.name,'')), ?) > 0".into());
         args.push(f.place_name.to_lowercase());
     }
     // Die Suche steht vorn, damit SQLite den Index nur einmal befragt.
-    let from = if !words.is_empty() || exclude.iter().any(|w| w.chars().count() < 3) {
+    let from = if custom {
+        "active_specimen s"
+    } else if !words.is_empty() || exclude.iter().any(|w| w.chars().count() < 3) {
         "search CROSS JOIN active_specimen s ON s.id=search.rowid"
     } else {
         "active_specimen s"
@@ -548,15 +619,25 @@ pub fn find(db: &Connection, f: Filter) -> Result<Vec<i64>> {
     // Nach Relevanz ordnet die Liste nur, solange keine Spalte gewählt ist.
     let ranked = f.sort == "rank" && !words.is_empty();
     let hide_acquisition = f.hide_acquisition && !words.is_empty();
-    let terms = if ranked || hide_acquisition {
-        "terms"
+    let terms = if custom && (ranked || hide_acquisition) {
+        "(SELECT terms FROM search WHERE rowid=s.id),
+         (SELECT terms FROM custom_search WHERE rowid=s.id)"
+    } else if ranked || hide_acquisition {
+        "terms,NULL"
     } else {
-        "''"
+        "'',NULL"
     };
     for ((field, exclude), values) in groups {
         // Fehlende Zuordnungen bleiben bei Ausschlüssen erhalten, außer wenn
         // ausdrücklich der leere Wert ("Ohne Angabe") ausgeschlossen wird.
         let column = match field {
+            FilterField::Custom(id) => {
+                ensure!(!f.hide_custom, "Unbekanntes Textfeld.");
+                clauses.push(custom_search::field_clause(
+                    db, id, values, exclude, &mut args,
+                )?);
+                continue;
+            }
             FilterField::Text => unreachable!(),
             FilterField::Mineral => "s.mineral",
             FilterField::Companions => "s.companions",
@@ -591,16 +672,23 @@ pub fn find(db: &Connection, f: Filter) -> Result<Vec<i64>> {
     if f.photos {
         clauses.push(HAS_PHOTO.into());
     }
-    let order = match f.sort.as_str() {
-        "photo" => HAS_PHOTO,
-        "mineral" => "mineral COLLATE NOCASE",
-        "companions" => "companions COLLATE NOCASE",
-        "form" => "form COLLATE NOCASE",
-        "place" => "name COLLATE NOCASE",
-        "country" => "country COLLATE NOCASE",
-        "kind" => "kind",
-        "value" => "CASE WHEN currency='DM' THEN cents/1.95583 ELSE cents END",
-        _ => "sort_key",
+    let sort_id = field_id(&f.sort).filter(|_| !f.hide_custom);
+    let order = if let Some(id) = sort_id {
+        args.push(id.to_string());
+        "(SELECT CASE WHEN f.kind='number' THEN CAST(v.value AS REAL) ELSE lower_unicode(v.value) END
+              FROM custom_value v JOIN custom_field f ON f.id=v.field_id WHERE v.specimen_id=s.id AND v.field_id=?)"
+    } else {
+        match f.sort.as_str() {
+            "photo" => HAS_PHOTO,
+            "mineral" => "mineral COLLATE NOCASE",
+            "companions" => "companions COLLATE NOCASE",
+            "form" => "form COLLATE NOCASE",
+            "place" => "name COLLATE NOCASE",
+            "country" => "country COLLATE NOCASE",
+            "kind" => "kind",
+            "value" => "CASE WHEN currency='DM' THEN cents/1.95583 ELSE cents END",
+            _ => "sort_key",
+        }
     };
     let filter = if clauses.is_empty() {
         String::new()
@@ -608,7 +696,8 @@ pub fn find(db: &Connection, f: Filter) -> Result<Vec<i64>> {
         format!("WHERE {}", clauses.join(" AND "))
     };
     let direction = if f.desc { "DESC" } else { "ASC" };
-    let tie_breaker = if f.sort == "photo" {
+    let nulls = if sort_id.is_some() { "NULLS LAST" } else { "" };
+    let tie_breaker = if f.sort == "photo" || sort_id.is_some() {
         "s.sort_key,s.id"
     } else {
         "s.id"
@@ -623,36 +712,56 @@ pub fn find(db: &Connection, f: Filter) -> Result<Vec<i64>> {
     };
     let sql = format!(
         "SELECT s.id,{terms},{favorite} AS starred FROM {from} LEFT JOIN resolved_place p ON s.place_id=p.id
-         {filter} ORDER BY {priority}{order} {direction},{tie_breaker}"
+         {filter} ORDER BY {priority}{order} {direction} {nulls},{tie_breaker}"
     );
     let mut stmt = db.prepare(&sql)?;
     let mut hits = stmt
         .query_map(rusqlite::params_from_iter(args), |r| {
-            Ok((
-                r.get::<_, i64>(0)?,
-                r.get::<_, String>(1)?,
-                r.get::<_, bool>(2)?,
-            ))
+            let mut terms: String = r.get(1)?;
+            if hide_acquisition {
+                // Erst das sechste Feld mitsamt eventuellen weiteren Trennzeichen entfernen.
+                // Der separate Index für eigene Werte ist davon unabhängig.
+                let acquisition = terms.match_indices(SEPARATOR).nth(4);
+                terms.truncate(acquisition.map_or(0, |(at, _)| at + SEPARATOR.len()));
+            }
+            if let Some(extra) = r.get::<_, Option<String>>(2)? {
+                terms.push_str(SEPARATOR);
+                terms.push_str(&extra);
+            }
+            Ok((r.get::<_, i64>(0)?, terms, r.get::<_, bool>(3)?))
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     if hide_acquisition {
-        hits.retain_mut(|(_, terms, _)| {
-            // Der Erwerb ist das sechste Feld. Ein Trennzeichen in der Quelle verschiebt die Grenze nicht.
-            let acquisition = terms.match_indices(SEPARATOR).nth(4);
-            terms.truncate(acquisition.map_or(0, |(at, _)| at));
-            words.iter().all(|word| terms.contains(word.as_str()))
-        });
+        hits.retain(|(_, terms, _)| words.iter().all(|word| terms.contains(word.as_str())));
     }
     if ranked {
         // Stabil: Gleich gute Treffer bleiben in der Reihenfolge des Katalogs.
         hits.sort_by_cached_key(|(_, terms, starred)| {
-            std::cmp::Reverse((*starred, score(terms, &words)))
+            let extra = if custom {
+                terms
+                    .split(SEPARATOR)
+                    .skip(6)
+                    .map(|field| words.iter().map(|word| quality(field, word)).sum::<u64>())
+                    .max()
+                    .unwrap_or_default()
+            } else {
+                0
+            };
+            std::cmp::Reverse((*starred, score(terms, &words), extra))
         });
     }
     Ok(hits.into_iter().map(|(id, ..)| id).collect())
 }
 
 pub fn rows(db: &Connection, ids: Vec<i64>) -> Result<Vec<Value>> {
+    rows_with_custom(db, ids, true)
+}
+
+pub(crate) fn rows_with_custom(
+    db: &Connection,
+    ids: Vec<i64>,
+    include_custom: bool,
+) -> Result<Vec<Value>> {
     let mut stmt=db.prepare("SELECT s.id,code,mineral,name,country,kind,source,cents,currency,photo_ref,
         companions,form,place_id,year,
         cover.id,cover.favorite,cover.hidden FROM json_each(?) j JOIN active_specimen s ON s.id=j.value
@@ -661,7 +770,10 @@ pub fn rows(db: &Connection, ids: Vec<i64>) -> Result<Vec<Value>> {
         ORDER BY j.key")?;
     let rows=stmt.query_map([serde_json::to_string(&ids)?],|r|{
         let text=|i:usize|r.get::<_,Option<String>>(i).map(Option::unwrap_or_default);
-        Ok(json!({"id":r.get::<_,i64>(0)?,"code":text(1)?,"mineral":text(2)?,"place":text(3)?,"country":text(4)?,
+        let id = r.get::<_,i64>(0)?;
+        let custom = include_custom.then(|| crate::custom_fields::values(db,id)).transpose()?;
+        Ok(json!({"id":id,"customValues":custom,
+        "code":text(1)?,"mineral":text(2)?,"place":text(3)?,"country":text(4)?,
         "kind":text(5)?,"source":text(6)?,"cents":r.get::<_,Option<i64>>(7)?,"currency":text(8)?,
         "reference":r.get::<_,bool>(9)?,"companions":text(10)?,"form":text(11)?,
         "placeId":r.get::<_,Option<i64>>(12)?,"year":text(13)?,"photo":r.get::<_,Option<i64>>(14)?,"favorite":r.get::<_,Option<bool>>(15)?.unwrap_or(false),"hidden":r.get::<_,Option<bool>>(16)?.unwrap_or(false)}))
@@ -670,6 +782,13 @@ pub fn rows(db: &Connection, ids: Vec<i64>) -> Result<Vec<Value>> {
 }
 
 pub fn detail(db: &Connection, id: i64) -> Result<Value> {
+    let mut data = standard_detail(db, id)?;
+    data["customValues"] = json!(crate::custom_fields::values(db, id)?);
+    Ok(data)
+}
+
+/// Für Stufenvorschläge und Anfragen ohne separate Freigabe keine eigenen Werte laden.
+pub(crate) fn standard_detail(db: &Connection, id: i64) -> Result<Value> {
     let mut data=db.query_row("SELECT code,mineral,coalesce(name,''),form,companions,kind,source,year,price,cents,currency,
         coalesce(country,''),place_id,original,photo_ref FROM active_specimen s LEFT JOIN resolved_place p ON s.place_id=p.id WHERE s.id=?",[id],|r|{
         let t=|i:usize|r.get::<_,String>(i);
@@ -751,6 +870,6 @@ pub fn meta(db: &Connection) -> Result<Value> {
     })?;
     let trashed: i64 = db.query_row("SELECT count(*) FROM trash", [], |r| r.get(0))?;
     Ok(
-        json!({"showHidden":show_hidden,"trashed":trashed,"places":places,"undoLocations":undo_locations,"minerals":minerals,"count":count,"refs":refs,"photos":photos,"valueLimit":value_limit}),
+        json!({"customFields":crate::custom_fields::fields(db)?, "showHidden":show_hidden,"trashed":trashed,"places":places,"undoLocations":undo_locations,"minerals":minerals,"count":count,"refs":refs,"photos":photos,"valueLimit":value_limit}),
     )
 }

@@ -154,8 +154,8 @@ export default function Welcome({ language, changeLanguage, finish }: Props) {
         <Confirm
           title={t("Sammlung wiederherstellen?", "Restore collection?")}
           text={t(
-            "Die Sicherung ersetzt die leere Sammlung. Sie enthält deine Stufen und die Pfade zu deinen Fotos. Die Fotodateien bleiben an ihrem Speicherort.",
-            "The backup replaces the empty collection with your specimens and photo paths. The photo files stay in their original location.",
+            "Die Sicherung ersetzt die leere Sammlung. Sie enthält deine Stufen und die Pfade zu deinen Fotos. Die Fotodateien bleiben an ihrem Speicherort. Nach der Wiederherstellung ist der KI-Zugriff ausgeschaltet.",
+            "The backup replaces the empty collection with your specimens and photo paths. The photo files stay in their original location. AI access will be off after the restore.",
           )}
           action={t("Sicherung auswählen …", "Select backup…")}
           accept={() => begin("restore")}

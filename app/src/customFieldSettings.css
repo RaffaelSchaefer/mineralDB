@@ -1,0 +1,42 @@
+.settingRow.customTemplates {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  background: var(--colorNeutralBackground2);
+}
+.customTemplates:last-child {
+  border-radius: 0 0 8px 8px;
+}
+.customTemplates .fui-Button {
+  min-height: 32px;
+  font-size: var(--fontSizeBase300);
+  line-height: var(--lineHeightBase300);
+  padding-inline: 8px;
+}
+.customTemplates .fui-Button[aria-disabled="true"],
+.customTemplates .fui-Button[aria-disabled="true"] .fui-Button__icon,
+.customFieldDialog .fui-Select__select:disabled {
+  color: var(--muted);
+  -webkit-text-fill-color: currentColor;
+}
+.customDefinition.settingRow {
+  padding-block: 10px;
+}
+.customDefinition .tools {
+  flex-shrink: 0;
+  gap: 4px;
+}
+.customFieldDialog .tools {
+  margin-top: 6px;
+}
+.customFieldDialog [role="alert"] {
+  color: var(--colorStatusDangerForeground1);
+  overflow-wrap: anywhere;
+}
+@container settings (max-width: 430px) {
+  .customDefinition.settingRow {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+}

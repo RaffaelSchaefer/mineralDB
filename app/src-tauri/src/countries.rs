@@ -106,7 +106,7 @@ pub fn register(db: &Connection) -> Result<()> {
     )?;
     db.execute_batch(
         "CREATE TEMP VIEW resolved_place AS
-         SELECT id, name, lat, lon, coalesce(nullif(country,''),country_from_name(name)) AS country
+         SELECT id, name, lat, lon, atlas_url, coalesce(nullif(country,''),country_from_name(name)) AS country
          FROM main.place",
     )
 }

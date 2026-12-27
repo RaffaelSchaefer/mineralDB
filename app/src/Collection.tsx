@@ -3,6 +3,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type RefObject,
 } from "react";
 import {
@@ -48,13 +49,16 @@ import { t } from "./i18n.ts";
 import {
   canRank,
   conditions,
+  customKey,
+  isCustom,
   removeLast,
-  searchFieldLabel,
   type Search,
 } from "./search";
 import { SearchControls } from "./SearchControls";
 import { createHighlights } from "./Highlight";
-
+import { collectionColumns } from "./collectionColumns";
+import { ColumnPicker } from "./ColumnPicker";
+import { formatCustomValue } from "./customFields";
 import { listOrder } from "./navigation";
 
 function sortLabel(label: string) {
@@ -104,6 +108,7 @@ type Props = {
   add: () => void;
   notify: Notice;
   refresh: () => void;
+  refreshInPlace: () => void;
   collection: () => void;
   startTutorial: () => void;
   showTrash: () => void;
@@ -124,6 +129,7 @@ export default function Collection({
   add,
   notify,
   refresh,
+  refreshInPlace,
   collection,
   startTutorial,
   showTrash,
@@ -132,6 +138,8 @@ export default function Collection({
 }: Props) {
   const [exporting, setExporting] = useState(false);
   const list = useRef<HTMLDivElement>(null);
+  const left = useRef(0);
+  const focusSort = useRef(false);
   const [zoom, setZoom] = useState<Row>();
   const viewer = useQuery<Detail>("detail", zoom ? { id: zoom.id } : null);
   const [view, setView] = useState({
@@ -173,6 +181,13 @@ export default function Collection({
       top = Math.min(row, Math.max(top, row + height - visibleHeight));
     }
     el.scrollTop = top;
+    el.scrollLeft = left.current;
+    if (focusSort.current) {
+      el.querySelector<HTMLButtonElement>(".head .sorted")?.focus({
+        preventScroll: true,
+      });
+      focusSort.current = false;
+    }
     const measure = () =>
       setView({
         top: el.scrollTop,
@@ -243,14 +258,7 @@ export default function Collection({
     );
   const sortBy = (key: string) =>
     update({ sort: key, desc: f.sort === key ? !f.desc : key === "photo" });
-  const columns = [
-    ["code", t("Nummer", "Number"), t("Ohne Nummer", "No number")],
-    ["mineral", searchFieldLabel("mineral"), t("Ohne Namen", "Unnamed")],
-    ["companions", searchFieldLabel("companions")],
-    ["form", searchFieldLabel("form")],
-    ["place", searchFieldLabel("place")],
-    ["country", searchFieldLabel("country")],
-  ] as const;
+  const { columns, style } = collectionColumns(meta.customFields);
   const hidden = [
     ["kind", t("Erwerb", "Acquisition")],
     ["value", t("Wert", "Value")],
@@ -380,6 +388,24 @@ export default function Collection({
                   : t("Etiketten", "Labels")}
               </Button>
             )}
+            {meta.customFields.length > 0 && (
+              <ColumnPicker
+                fields={meta.customFields}
+                applied={(selected) => {
+                  if (
+                    isCustom(f.sort) &&
+                    !meta.customFields.some(
+                      (field) =>
+                        f.sort === customKey(field) &&
+                        selected.includes(field.id),
+                    )
+                  ) {
+                    update({ sort: ranked ? "rank" : "code", desc: false });
+                  }
+                  refreshInPlace();
+                }}
+              />
+            )}
           </div>
         )}
         {count}
@@ -444,13 +470,16 @@ export default function Collection({
           className={
             f.photos
               ? "gallery scroll"
-              : selectable
-                ? "table scroll"
-                : "table scroll noSelection"
+              : "table scroll" +
+                (selectable ? "" : " noSelection") +
+                (style ? " withCustomColumns" : "")
           }
+          style={f.photos ? undefined : (style as CSSProperties)}
           ref={list}
           onScroll={(e) => {
             const top = e.currentTarget.scrollTop;
+            left.current = e.currentTarget.scrollLeft;
+            if (top === scrollRef.current) return;
             scrollRef.current = top;
             setView((v) => ({ ...v, top }));
           }}
@@ -474,12 +503,28 @@ export default function Collection({
                 <Image16Regular />
                 {f.sort === "photo" && arrow}
               </button>
-              {columns.map(([key, label]) => (
+              {columns.map(({ key, label, field }) => (
                 <button
                   key={key}
-                  className="plain"
-                  onClick={() => sortBy(key)}
-                  title={sortLabel(label)}
+                  data-column={key}
+                  data-kind={field?.kind}
+                  className={f.sort === key ? "plain sorted" : "plain"}
+                  onFocus={(event) => {
+                    if (style && event.currentTarget.matches(":focus-visible"))
+                      event.currentTarget.scrollIntoView({
+                        block: "nearest",
+                        inline: "nearest",
+                      });
+                  }}
+                  onClick={(event) => {
+                    focusSort.current = event.detail === 0;
+                    sortBy(key);
+                  }}
+                  title={
+                    field
+                      ? t(`Nach ${label} sortieren`, `Sort by ${label}`)
+                      : sortLabel(label)
+                  }
                 >
                   <span>{label}</span>
                   {f.sort === key && arrow}
@@ -622,12 +667,25 @@ export default function Collection({
                           />
                         ) : null}
                       </span>
-                      {columns.map(([key, , fallback]) => (
-                        <span key={key} title={row[key]}>
-                          {highlights.field(key, row[key], row.placeId) ||
-                            fallback}
-                        </span>
-                      ))}
+                      {columns.map((column) => {
+                        const value = column.field
+                          ? formatCustomValue(
+                              column.field,
+                              row.customValues[column.field.id],
+                            )
+                          : row[column.key];
+                        return (
+                          <span
+                            key={column.key}
+                            data-column={column.key}
+                            data-kind={column.field?.kind}
+                            title={value}
+                          >
+                            {highlights.field(column.key, value, row.placeId) ||
+                              column.fallback}
+                          </span>
+                        );
+                      })}
                     </button>
                     <Acquisition fields={row} highlights={highlights} />
                   </div>
