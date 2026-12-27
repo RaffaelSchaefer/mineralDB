@@ -61,7 +61,7 @@ Bei leerer Sammlung erklärt der Rundgang, wie du Stufen anlegst, Fotos hinzufü
 
 ## Eigene Felder
 
-Für Version 1.3.0 geplant. Du kannst Maße, Gewicht und eine Beschreibung direkt an bereits importierten Stufen ergänzen. Ein erneuter ODS-Import ist dafür nicht nötig. **Ausprägung** und die Originaldaten bleiben erhalten. Den Verkäufer kannst du weiterhin unter **Erwerb → Kauf → Quelle** eintragen.
+Ab Version 1.3.0 kannst du Maße, Gewicht und eine Beschreibung direkt an bereits importierten Stufen ergänzen. Ein erneuter ODS-Import ist dafür nicht nötig. **Ausprägung** und die Originaldaten bleiben erhalten. Den Verkäufer kannst du weiterhin unter **Erwerb → Kauf → Quelle** eintragen.
 
 1. Öffne **Einstellungen → Eigene Felder**. Wähle die gewünschten Vorlagen einzeln aus. Zur Wahl stehen **Länge**, **Breite** und **Höhe** in mm, **Gewicht** in g, **Beschreibung** für mehrere Zeilen, **Aufbewahrungsort** und **Erwerbsdatum**. Über **Feld anlegen** kannst du einen eigenen Namen vergeben und **Zahl**, **Text**, **Mehrzeiliger Text** oder **Datum** wählen. Nur bei Zahlen kannst du eine Einheit ergänzen.
 2. Öffne in der **Sammlung** eine Stufe und wähle **Bearbeiten** oder lege eine **Neue Stufe** an. Trage unter **Eigene Felder** zum Beispiel `42,5` bei Länge ein. Gib die Zahl ohne Einheit und ohne Tausendertrennzeichen ein. Dezimalkomma und Dezimalpunkt funktionieren beide. `0` bleibt ein Messwert. Um eine Angabe zu entfernen, leere das Feld und speichere die Stufe. Die Details zeigen die ausgefüllten Felder mit ihren Einheiten.
@@ -209,7 +209,9 @@ SQLite mit FTS5, getrennten Fundorten und Fotoverweisen. Jede Stufe hat eine eig
 
 **Datenbankversion 9 (für Crystal journey 1.3.0).** Eine endgültig gelöschte Stufen-ID wird nicht erneut vergeben. Offene Änderungen an bestehenden Stufen und Fundorten aus älteren Versionen müssen deshalb neu vorgeschlagen werden. SQLite-Sicherungen enthalten alle eigenen Felder, ihre Werte und die Auswahl der sichtbaren Spalten. Ebenfalls enthalten sind Etikettenliste, Dosengrößen, Vorbesitz und eigene Designs mit Logos und Standardauswahl. Die App übernimmt bisher auf diesem Gerät gespeicherte Designs beim ersten Start. Nicht lesbare Einträge bleiben erhalten und können unter **Designs** als Originaldaten gesichert werden. Die Geräteinstellungen für Papier und Druck sind von der Datenbanksicherung ausgenommen.
 
-Die App aktualisiert ältere Datenbanken und Sicherungen der Versionen 1 bis 8 beim Öffnen. Eine Wiederherstellung ersetzt die gesamte Sammlung. Sicherungen vor Datenbankversion 8 enthalten keine eigenen Felder, Sicherungen vor Version 7 auch keine Etikettendaten. Die bisherige Sammlung wird vorher automatisch gesichert. **Ältere App-Versionen können Version 9 nicht öffnen.** Wenn du zurückwechseln möchtest, erstelle vor dem ersten Start eine Sicherung mit der alten Version.
+Die App aktualisiert ältere Datenbanken und Sicherungen der Versionen 1 bis 8 beim Öffnen. Beim Wechsel von 1.2.0 auf 1.3.0 laufen beide neuen Schritte in einer SQLite-Transaktion. Scheitert die Migration, bleibt die Datenbank auf Version 7.
+
+Eine Wiederherstellung ersetzt die gesamte Sammlung. Sicherungen vor Datenbankversion 8 enthalten keine eigenen Felder, Sicherungen vor Version 7 auch keine Etikettendaten. Die bisherige Sammlung wird vorher automatisch gesichert. **Ältere App-Versionen können Version 9 nicht öffnen.** Wenn du zurückwechseln möchtest, erstelle vor dem ersten Start eine Sicherung mit der alten Version.
 
 ## Fotoindex
 

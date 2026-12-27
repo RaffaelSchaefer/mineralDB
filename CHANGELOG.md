@@ -1,5 +1,22 @@
 # Crystal journey – Änderungen
 
+## 1.3.0 – 27. Dezember 2026
+
+**Vor dem Update** empfehlen wir eine Sicherung unter **Einstellungen → Daten & Sicherung → Jetzt sichern**. Beim ersten Start stellt Crystal journey die Sammlung auf Datenbankversion 9 um. Für einen Wechsel zurück zu 1.2.0 brauchst du eine Sicherung aus der alten Version.
+
+### Eigene Felder
+
+- Unter **Einstellungen → Eigene Felder** kannst du Vorlagen für Maße, Gewicht, Beschreibung, Aufbewahrungsort und Erwerbsdatum auswählen oder eigene Felder anlegen. Zur Wahl stehen Text, mehrzeiliger Text, Datum und Zahl. Bei Zahlen kannst du eine Einheit wie mm oder g angeben.
+- Ergänze die Angaben direkt an deinen Stufen. Auch nach einem ODS-Import kannst du sofort weiterarbeiten. Beim Umbenennen eines Feldes bleiben die Werte erhalten.
+- Über **Spalten** blendest du die Felder in der Sammlung ein und kannst danach sortieren. Die Suche findet auch Angaben in ausgeblendeten Spalten. Mit dem Filter **Gewicht → Ohne Angabe** siehst du zum Beispiel, welche Stufen du noch wiegen musst.
+- Der Excel-Export enthält alle eigenen Felder. Die SQLite-Sicherung bewahrt auch die Felder, ihre Werte und die Auswahl der sichtbaren Spalten.
+
+### KI-Assistenten (Experiment)
+
+- Ein Assistent kann Fundorte ohne Koordinaten finden und GPS-Positionen oder Mineralienatlas-Links vorschlagen. Du prüfst die Änderung einmal für alle Stufen am Fundort.
+- Eigene Felder bleiben für Assistenten gesperrt, bis du **Eigene Felder einbeziehen** einschaltest. Dann kann der Assistent die Werte lesen, danach suchen und Änderungen vorschlagen.
+- Offene Änderungen an bestehenden Stufen und Fundorten aus älteren Versionen musst du neu vorschlagen lassen. Nach einer Wiederherstellung schaltet die App den KI-Zugriff aus und legt offene Vorschläge bei der Sicherheitskopie ab.
+
 ## 1.2.0 – 26. Dezember 2026
 
 ### KI-Assistenten (Experiment)
