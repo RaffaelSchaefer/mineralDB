@@ -1,5 +1,15 @@
 # Crystal journey – Änderungen
 
+## 1.3.1 – 27. Dezember 2026
+
+### Eigene Felder auf Etiketten
+
+- Unter **Feld hinzufügen → Eigene Felder** findest du alle Felder deiner Sammlung, auch bei ausgeblendeter Spalte. Platziere und formatiere zum Beispiel Gewicht oder Erwerbsdatum und wähle, ob Feldname und Einheit erscheinen.
+- Über **Mit Feld kombinieren** fasst du Länge, Breite und Höhe zu einer Zeile wie **24 × 16 × 12 mm** zusammen. Fehlende Angaben lässt die App samt Beschriftung und überflüssigen Trennzeichen weg. Eine eingetragene Null bleibt sichtbar.
+- Vorschau, PDF und Druck übernehmen die Werte der jeweiligen Stufe. Wenn du ein Feld umbenennst, bleibt es im Design verknüpft. Beim Import eines Designs aus einer JSON-Datei ordnest du die Felder deiner Sammlung selbst zu. Die Werte deiner eigenen Felder werden dabei nicht mitgegeben.
+
+Für das Update von 1.3.0 bleibt die Datenbankversion unverändert. Wenn du noch 1.2.0 oder älter nutzt, erstelle vor dem Update unter **Einstellungen → Daten & Sicherung → Jetzt sichern** eine Sicherung.
+
 ## 1.3.0 – 27. Dezember 2026
 
 **Vor dem Update** empfehlen wir eine Sicherung unter **Einstellungen → Daten & Sicherung → Jetzt sichern**. Beim ersten Start stellt Crystal journey die Sammlung auf Datenbankversion 9 um. Für einen Wechsel zurück zu 1.2.0 brauchst du eine Sicherung aus der alten Version.
