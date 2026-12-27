@@ -34,6 +34,50 @@ fn set_values(store: &mut Store, id: i64, values: Value) -> Result<()> {
 }
 
 #[test]
+fn label_previews_and_print_proposals_cannot_request_local_fields() -> Result<()> {
+    let (home, mut store) = collection()?;
+    add_custom_fields(&mut store)?;
+    allow(&mut store, "suggest", false)?;
+    let mut client = Client::start(home.path())?;
+    let custom = json!({"ids":[2],"separator":" · ","showName":true,"showUnit":true});
+    assert!(client
+        .call(
+            "prepare_design",
+            json!({
+                "name":"Test","items":[{"field":"text","text":"","custom":custom}]
+            })
+        )
+        .is_err());
+    let draft = client.call(
+        "prepare_design",
+        json!({
+            "name":"Test","specimen_id":1,
+            "items":[{"field":"text","text":"{Schrank} {custom:2} {Number}"}]
+        }),
+    )?;
+    let show = json!({"design_id":draft["design_id"]});
+    let baseline = label_png(&mut client, show.clone())?;
+    set_values(&mut store, 1, json!({"2":"Hinterhaus Z9"}))?;
+    assert!(baseline == label_png(&mut client, show.clone())?);
+    for tool in ["show_design", "layout_print"] {
+        assert!(client
+            .content(
+                tool,
+                json!({"design_id":draft["design_id"],"field_ids":[2]})
+            )
+            .is_err());
+    }
+    client.call(
+        "layout_print",
+        json!({"design_id":draft["design_id"],"specimen_ids":[1]}),
+    )?;
+    let inbox = proposals(&mut store)?.0;
+    assert!(!inbox.to_string().contains("Hinterhaus"));
+    assert!(inbox[1]["print"]["rows"][0].get("customValues").is_none());
+    Ok(())
+}
+
+#[test]
 fn shared_custom_fields_are_independent_of_acquisition_and_trash() -> Result<()> {
     let (home, mut store) = collection()?;
     add_custom_fields(&mut store)?;

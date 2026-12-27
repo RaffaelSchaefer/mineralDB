@@ -23,6 +23,7 @@ import {
   type EditProps,
 } from "./Controls";
 import {
+  customItem,
   fieldText,
   fields,
   maxDesignItems,
@@ -31,6 +32,7 @@ import {
   type Field,
   type Specimen,
 } from "./design";
+import { customTitle } from "./customText";
 import type { Sheet } from "./sheet";
 import {
   GraphicControls,
@@ -58,6 +60,7 @@ function FieldIcon({ field }: { field: Field }) {
 
 export function FieldList({
   entry,
+  fields: definitions,
   showLabel,
   design,
   selection,
@@ -67,9 +70,56 @@ export function FieldList({
 }: EditProps & { entry?: Specimen; showLabel: () => void }) {
   const { items } = design;
   const available = items
-    .map(({ field, visible, text }, i) => ({ field, visible, text, i }))
-    .filter(({ visible }) => !visible)
-    .sort((a, b) => fieldPriority(a.field) - fieldPriority(b.field));
+    .map((_, i) => i)
+    .filter((i) => !items[i].visible)
+    .sort(
+      (a, b) => fieldPriority(items[a].field) - fieldPriority(items[b].field),
+    );
+  const hidden = available.filter((i) => items[i].custom);
+  const hiddenSingles = new Set(
+    hidden.map((i) => {
+      const ids = items[i].custom?.ids;
+      return ids?.length === 1 ? ids[0] : null;
+    }),
+  );
+  function restore(i: number) {
+    const { field, text, custom } = items[i];
+    const title = custom
+      ? customTitle(custom, definitions)
+      : field === "logo"
+        ? t("Logo oder Bild", "Logo or image")
+        : field === "text" && text
+          ? text
+          : fieldName(field);
+    return (
+      <div className="layerItem" key={i}>
+        <button
+          type="button"
+          className="plain layerAdd"
+          title={title}
+          onClick={() => {
+            update(i, { visible: true });
+            select(i);
+          }}
+        >
+          <Add20Regular />
+          <span>{title}</span>
+        </button>
+        {field === "text" && (
+          <Button
+            size="small"
+            appearance="subtle"
+            icon={<Delete20Regular />}
+            aria-label={t(`${title} entfernen`, `Remove ${title}`)}
+            onClick={() => {
+              patch({ items: items.filter((_, k) => k !== i) });
+              select(-1);
+            }}
+          />
+        )}
+      </div>
+    );
+  }
   const active = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     active.current?.scrollIntoView({ block: "nearest" });
@@ -95,7 +145,9 @@ export function FieldList({
         {items.map((item, i) => {
           if (!item.visible) return null;
           const { field } = item;
-          const title = fieldName(field);
+          const title = item.custom
+            ? customTitle(item.custom, definitions)
+            : fieldName(field);
           const value = entry && fieldText(item, design, entry);
           const subtitle =
             field === "logo"
@@ -122,7 +174,7 @@ export function FieldList({
               >
                 <FieldIcon field={field} />
                 <span>
-                  <strong>{title}</strong>
+                  <strong title={title}>{title}</strong>
                   {subtitle && <span title={subtitle}>{subtitle}</span>}
                 </span>
               </button>
@@ -142,42 +194,42 @@ export function FieldList({
         })}
         <div className="moreFields">
           <h2>{t("Feld hinzufügen", "Add field")}</h2>
-          {available.map(({ field, text, i }) => {
-            const title =
-              field === "logo"
-                ? t("Logo oder Bild", "Logo or image")
-                : field === "text" && text
-                  ? text
-                  : fieldName(field);
-            return (
-              <div className="layerItem" key={i}>
-                <button
-                  type="button"
-                  className="plain layerAdd"
-                  title={title}
-                  onClick={() => {
-                    update(i, { visible: true });
-                    select(i);
-                  }}
-                >
-                  <Add20Regular />
-                  <span>{title}</span>
-                </button>
-                {field === "text" && (
-                  <Button
-                    size="small"
-                    appearance="subtle"
-                    icon={<Delete20Regular />}
-                    aria-label={t(`${title} entfernen`, `Remove ${title}`)}
-                    onClick={() => {
-                      patch({ items: items.filter((_, k) => k !== i) });
-                      select(-1);
-                    }}
-                  />
+          <details className="customLabelGroup" open>
+            <summary>
+              <ChevronRight20Regular />
+              {t("Eigene Felder", "Custom fields")}
+            </summary>
+            {!definitions.size && (
+              <p>
+                {t(
+                  "Lege unter Einstellungen → Eigene Felder zum Beispiel Gewicht oder Länge an.",
+                  "Add fields such as weight or length in Settings → Custom fields.",
                 )}
-              </div>
-            );
-          })}
+              </p>
+            )}
+            {hidden.map(restore)}
+            {[...definitions.values()]
+              .filter((f) => !hiddenSingles.has(f.id))
+              .map((definition) => (
+                <div className="layerItem" key={"custom-" + definition.id}>
+                  <button
+                    type="button"
+                    className="plain layerAdd"
+                    title={definition.name}
+                    disabled={items.length >= maxDesignItems}
+                    onClick={() => {
+                      patch({ items: [...items, customItem(definition)] });
+                      select(items.length);
+                    }}
+                  >
+                    <Add20Regular />
+                    <span>{definition.name}</span>
+                    {definition.unit && <small>{definition.unit}</small>}
+                  </button>
+                </div>
+              ))}
+          </details>
+          {available.filter((i) => !items[i].custom).map(restore)}
         </div>
       </div>
       <button
@@ -214,7 +266,11 @@ export function Inspector({
   const { selection, design, select, update, patch } = edit;
   const item = design.items[selection];
   const image = { design, patch, loadImage, loadingImage };
-  const title = item ? fields[item.field]() : t("Etikett", "Label");
+  const title = item?.custom
+    ? customTitle(item.custom, edit.fields)
+    : item
+      ? fields[item.field]()
+      : t("Etikett", "Label");
   const dismiss = t("Feldauswahl aufheben", "Deselect field");
   return (
     <aside
@@ -222,7 +278,7 @@ export function Inspector({
       aria-label={t("Eigenschaften", "Properties")}
     >
       <div className="panelHeading">
-        <h2>{title}</h2>
+        <h2 title={title}>{title}</h2>
         {item && (
           <Button
             size="small"
@@ -308,7 +364,9 @@ export function Inspector({
                     select(-1);
                   }}
                 >
-                  {t("Freitext löschen", "Delete custom text")}
+                  {item.custom
+                    ? t("Textfeld löschen", "Delete text box")
+                    : t("Freitext löschen", "Delete custom text")}
                 </Button>
               )}
             </div>

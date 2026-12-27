@@ -91,6 +91,10 @@ pub enum Request {
     LabelRows {
         ids: Vec<i64>,
     },
+    LabelRowsWithFields {
+        ids: Vec<i64>,
+        field_ids: Vec<i64>,
+    },
     LabelQueue,
     ChangeLabelQueue {
         ids: Vec<i64>,
@@ -352,6 +356,9 @@ impl Store {
             FilterValues { field, term } => json!(catalog::filter_values(db, field, &term)?),
             Rows { ids } => json!(catalog::rows(db, ids)?),
             LabelRows { ids } => label_data::rows(db, &ids)?,
+            LabelRowsWithFields { ids, field_ids } => {
+                label_data::rows_with_fields(db, &ids, &field_ids)?
+            }
             LabelQueue => label_data::queue(db)?,
             ChangeLabelQueue { ids, remove } => json!(label_data::change_queue(db, &ids, remove)?),
             AssignLabelSize { ids, size } => {

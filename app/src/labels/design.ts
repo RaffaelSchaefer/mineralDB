@@ -1,6 +1,7 @@
 import { t } from "../i18n.ts";
 import { encode } from "uqr";
-import type { LabelRow } from "../api";
+import type { CustomField, LabelRow } from "../api";
+import { customText, type CustomText, type LabelValues } from "./customText.ts";
 import type { Sheet } from "./sheet";
 
 export const fields = {
@@ -24,6 +25,7 @@ export const fields = {
 };
 export type Field = keyof typeof fields;
 export type Specimen = Omit<LabelRow, "id"> & {
+  custom?: LabelValues;
   formula: string;
   system: string;
   lapis: string;
@@ -80,6 +82,7 @@ export type Item = {
   // Frei gesetzte Positionen und Größen in Prozent des Etiketts.
   box?: Box;
   withCompanions?: boolean;
+  custom?: CustomText;
 };
 export const presets = [
   "Sammlungsdose",
@@ -218,6 +221,19 @@ export function textItem(): Item {
     align: "center",
     color: "#1d2328",
     visible: true,
+  };
+}
+
+export function customItem(field: CustomField): Item {
+  return {
+    ...textItem(),
+    text: "",
+    custom: {
+      ids: [field.id],
+      separator: field.kind === "number" ? " × " : " · ",
+      showName: false,
+      showUnit: true,
+    },
   };
 }
 
@@ -675,7 +691,10 @@ export function fieldText(item: Item, design: Design, row: Specimen) {
   if (field === "logo" || field === "rule") return "";
   if (field === "qr") return qrContent(row.code, design.qrLink).value;
   let value: string;
-  if (field === "text") value = expandText(item.text, row);
+  if (field === "text")
+    value = item.custom
+      ? customText(item.custom, row.custom)
+      : expandText(item.text, row);
   else if (field === "caption") value = item.text;
   else if (field === "provenance")
     value = item.text.trim() || row.provenance || "";

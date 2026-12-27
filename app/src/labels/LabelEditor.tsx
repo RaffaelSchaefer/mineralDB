@@ -9,7 +9,8 @@ import {
   Edit20Regular,
   Dismiss16Regular,
 } from "@fluentui/react-icons";
-import { useQuery, type LabelRow } from "../api";
+import { useLabelRows } from "./output";
+import { missingFields, usedFields, type LabelFields } from "./customText";
 import { EditorToolbar } from "./EditorToolbar";
 import { Canvas, Artwork, LabelProof } from "./Artwork";
 import { boxSizes } from "./sheet";
@@ -26,7 +27,8 @@ import {
 } from "./design";
 import { readLogo, type imageLimits } from "./logo";
 import { type Metrics } from "./fonts";
-import { specimen } from "./specimen";
+import { localSpecimen } from "./specimen";
+import { localSample } from "./sample";
 import {
   designName,
   nameError,
@@ -34,10 +36,11 @@ import {
   type Draft,
   type Saved,
 } from "./templates";
-import { Modal, Pager, TinyText, sample } from "./UI";
+import { Modal, Pager, TinyText } from "./UI";
 import type { Guides } from "./alignment";
 
 export default function LabelEditor({
+  fields,
   initial,
   initialRow,
   templates,
@@ -47,6 +50,7 @@ export default function LabelEditor({
   back,
   mark,
 }: {
+  fields: LabelFields;
   initial: Draft;
   initialRow: number;
   templates: Saved[];
@@ -100,11 +104,15 @@ export default function LabelEditor({
     mark(changed);
     return () => mark(false);
   }, [changed, mark]);
-  const { data, error: loadError } = useQuery<LabelRow[]>(
-    "labelRows",
-    ids?.length ? { ids: [ids[row]] } : null,
+  const selectedFields = usedFields([design], fields);
+  const missing = missingFields(design, fields);
+  const { data, error: loadError } = useLabelRows(
+    ids?.length ? [ids[row]] : null,
+    selectedFields,
   );
-  const entry = ids?.length ? data?.[0] && specimen(data[0]) : sample();
+  const entry = ids?.length
+    ? data?.[0] && localSpecimen(data[0], selectedFields)
+    : localSample(selectedFields);
   const valid =
     sheet.width > 0 &&
     sheet.height > 0 &&
@@ -235,7 +243,7 @@ export default function LabelEditor({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  const edit = { design, selection: focused, select, patch, update };
+  const edit = { design, selection: focused, select, patch, update, fields };
   const box = boxes[focused];
   const resize = (width: number, height: number) =>
     change({ ...current, sheet: { ...sheet, width, height } });
@@ -389,6 +397,17 @@ export default function LabelEditor({
           </Button>
         </div>
       )}
+      {missing >= 0 && (
+        <output className="labelNote">
+          {t(
+            "Nicht zugeordnete Felder bleiben beim Drucken leer.",
+            "Unlinked fields will be blank when printed.",
+          )}
+          <Button size="small" onClick={() => select(missing)}>
+            {t("Feld zuordnen", "Link field")}
+          </Button>
+        </output>
+      )}
       {notice && (
         <div role="alert" className="labelNote">
           {notice}
@@ -474,6 +493,7 @@ export default function LabelEditor({
               </div>
             ) : (
               <Canvas
+                fields={fields}
                 template={current}
                 boxes={boxes}
                 rows={[entry]}

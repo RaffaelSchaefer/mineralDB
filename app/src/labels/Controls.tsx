@@ -31,6 +31,8 @@ import {
 } from "./design";
 import { paperFormats, type Sheet } from "./sheet";
 import { formats, sameSize, type PaperSettings, type Size } from "./order";
+import type { LabelFields } from "./customText";
+import { CustomTextControls } from "./CustomTextControls";
 
 export const mm = (n: number) =>
   Number.isFinite(n)
@@ -282,6 +284,7 @@ function Color({
 }
 
 export type EditProps = {
+  fields: LabelFields;
   design: Design;
   patch: (patch: Partial<Design>, gesture?: symbol) => void;
   update: (index: number, patch: Partial<Item>) => void;
@@ -464,6 +467,7 @@ function VariableText({
 
 export function FieldTools({
   design,
+  fields,
   patch,
   selection,
   update,
@@ -505,9 +509,16 @@ export function FieldTools({
           }}
         />
       )}
-      {field === "text" && (
-        <VariableText value={item.text} change={(text) => edit({ text })} />
-      )}
+      {field === "text" &&
+        (item.custom ? (
+          <CustomTextControls
+            fields={fields}
+            value={item.custom}
+            change={(custom) => edit({ custom })}
+          />
+        ) : (
+          <VariableText value={item.text} change={(text) => edit({ text })} />
+        ))}
       {(field === "caption" || field === "provenance") && (
         <input
           className="labelText"

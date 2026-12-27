@@ -150,6 +150,14 @@ fn v7_imported_specimens_and_old_and_new_backups_keep_their_ids_and_data() -> Re
     assert_eq!(before["reference"], true);
     let labels = store.execute(Request::LabelRows { ids: vec![first] })?;
     assert!(labels[0].get("customValues").is_none());
+    let library = json!({"version":1,"favorite":"saved:Maße","templates":[{
+        "name":"Maße","design":{"items":[{"field":"text","text":"",
+            "custom":{"ids":[1],"separator":" × ","showName":true,"showUnit":true}}]}
+    }]});
+    store.execute(Request::StoreLabelLibrary {
+        document: library.clone(),
+        migrate: false,
+    })?;
     drop(store);
 
     let mut db = catalog::open(&path)?;
@@ -159,10 +167,12 @@ fn v7_imported_specimens_and_old_and_new_backups_keep_their_ids_and_data() -> Re
     );
     files::backup(&db, &backup)?;
     files::restore(&mut db, &old, dir.path())?;
+    assert!(crystal_journey::label_data::library(&db)?.is_null());
     assert_eq!(catalog::meta(&db)?["customFields"], json!([]));
     assert_eq!(catalog::detail(&db, first)?["original"], original);
     assert_eq!(catalog::detail(&db, first)?["customValues"], json!({}));
     files::restore(&mut db, &backup, dir.path())?;
+    assert_eq!(crystal_journey::label_data::library(&db)?, library);
     assert_eq!(catalog::meta(&db)?["customFields"], meta);
     assert_eq!(catalog::detail(&db, first)?, before);
     assert_eq!(
@@ -182,6 +192,53 @@ fn v7_imported_specimens_and_old_and_new_backups_keep_their_ids_and_data() -> Re
     )?;
     assert!(files::restore(&mut db, &backup, dir.path()).is_err());
     assert_eq!(catalog::detail(&db, first)?, before);
+    Ok(())
+}
+
+#[test]
+fn local_labels_only_receive_requested_values_for_active_specimens() -> Result<()> {
+    let dir = tempdir()?;
+    let mut store = Store::new(dir.path().into())?;
+    examples(&mut store)?;
+    run(
+        &mut store,
+        save(None, "A", json!({"1":"0","2":"Privat","4":"2024-02-29"})),
+    )?;
+    run(&mut store, save(None, "B", json!({"1":"12,5","3":"Notiz"})))?;
+    run(&mut store, save(None, "C", json!({"1":"88"})))?;
+    store.execute(Request::MoveToTrash { id: 3 })?;
+    let ids = json!([2, 3, 99, 1, 2]);
+    let local = |fields: Value| json!({"action":"labelRowsWithFields","ids":ids,"fieldIds":fields});
+    let standard = run(
+        &mut store,
+        json!({"action":"labelRows","ids":ids,"fieldIds":[2]}),
+    )?;
+    assert_eq!(standard, run(&mut store, local(json!([])))?);
+    assert!(!standard.to_string().contains("customValues"));
+    let mut rows = run(&mut store, local(json!([4, 1, 1, 99])))?;
+    assert_eq!(rows[0]["customValues"], json!({"1":"12.5"}));
+    assert_eq!(rows[1]["customValues"], json!({"1":"0","4":"2024-02-29"}));
+    assert_eq!(rows[2], rows[0]);
+    for row in rows.as_array_mut().unwrap() {
+        row.as_object_mut().unwrap().remove("customValues");
+    }
+    assert_eq!(rows, standard);
+    assert!(!rows.to_string().contains("Börse München"));
+    run(&mut store, field(Some(1), "Länge außen", "number", "mm"))?;
+    assert_eq!(
+        run(&mut store, local(json!([1])))?[1]["customValues"],
+        json!({"1":"0"})
+    );
+    run(
+        &mut store,
+        json!({"action":"deleteCustomField","id":1,"count":3}),
+    )?;
+    assert_eq!(run(&mut store, field(None, "Länge", "number", "mm"))?, 5);
+    run(&mut store, save(Some(1), "A", json!({"5":"25"})))?;
+    assert_eq!(
+        run(&mut store, local(json!([1])))?[1]["customValues"],
+        json!({})
+    );
     Ok(())
 }
 

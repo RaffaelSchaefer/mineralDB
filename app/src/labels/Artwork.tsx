@@ -18,6 +18,7 @@ import {
   type Guides,
 } from "./alignment";
 import { DraftGuides, FieldGuides } from "./Guides";
+import { customTitle, type LabelFields } from "./customText";
 import {
   drawLabel,
   fields,
@@ -236,6 +237,7 @@ function Ruler({
 }
 
 export function Canvas({
+  fields: definitions,
   template,
   boxes,
   rows,
@@ -246,6 +248,7 @@ export function Canvas({
   select,
   move,
 }: PreviewProps & {
+  fields: LabelFields;
   guides: Guides;
   selection: number;
   select: (index: number) => void;
@@ -317,29 +320,31 @@ export function Canvas({
         {empty && (
           <span className="labelEmpty">
             {qrProblem ||
-              t(
-                "Wähle ein Feld oder füge ein Bild hinzu.",
-                "Select a field or add an image.",
-              )}
+              (design.items.some((i) => i.visible && i.custom)
+                ? t(
+                    "Für diese Stufe fehlen die gewählten Angaben.",
+                    "This specimen has no values for the selected fields.",
+                  )
+                : t(
+                    "Wähle ein Feld oder füge ein Bild hinzu.",
+                    "Select a field or add an image.",
+                  ))}
           </span>
         )}
-        {design.items.map(({ field, visible }, i) => {
+        {design.items.map(({ field, visible, custom }, i) => {
           if (!visible) return null;
+          const title = custom
+            ? customTitle(custom, definitions)
+            : fields[field]();
           const { x, y, w, h } = positions[i];
           return (
             <button
               key={i}
               type="button"
               className="labelHit"
-              aria-label={t(
-                `${fields[field]()} bearbeiten`,
-                `Edit ${fields[field]()}`,
-              )}
+              aria-label={t(`${title} bearbeiten`, `Edit ${title}`)}
               aria-pressed={i === selection}
-              title={t(
-                `${fields[field]()} verschieben`,
-                `Move ${fields[field]()}`,
-              )}
+              title={t(`${title} verschieben`, `Move ${title}`)}
               style={{
                 left: x + "%",
                 top: y + "%",

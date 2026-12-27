@@ -633,3 +633,57 @@ fieldset.studioSwitch {
 .dark .imageOpacity input {
   color-scheme: dark;
 }
+
+.customLabelGroup {
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.customLabelGroup summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  list-style: none;
+  padding: 6px 8px;
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+}
+.customLabelGroup summary::-webkit-details-marker {
+  display: none;
+}
+.customLabelGroup[open] summary svg {
+  transform: rotate(90deg);
+}
+.customLabelGroup p,
+.customLabelGroup small {
+  color: var(--muted);
+  font-size: 0.92em;
+}
+.customLabelGroup p {
+  margin: 4px 8px 8px;
+  line-height: 1.45;
+}
+.customLabelGroup small {
+  margin-left: auto;
+  max-width: 35%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.labelFieldChoice {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.labelFieldChoice .fui-Select {
+  min-width: 0;
+  flex: 1;
+}
+.labelFieldChoice select,
+.combineFields select {
+  text-overflow: ellipsis;
+}
+.combineFields select {
+  color: var(--accent);
+}

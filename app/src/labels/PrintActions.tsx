@@ -12,6 +12,7 @@ import {
 import { number } from "../api";
 import { t } from "../i18n";
 import type { Template } from "./design";
+import type { LabelFields } from "./customText";
 import type { Metrics } from "./fonts";
 import type { SheetLayout } from "./sheet";
 import type { Prepared } from "./preflight";
@@ -25,6 +26,7 @@ type Props = {
   ids: number[];
   metrics: Metrics;
   template: Template;
+  fields?: LabelFields;
   disabled: boolean;
   jump: (index: number) => void;
   report: (message: string, error?: boolean) => void;
@@ -165,6 +167,7 @@ export function PrintActions({
   ids,
   metrics,
   template,
+  fields,
   disabled,
   jump,
   report,
@@ -191,6 +194,7 @@ export function PrintActions({
           metrics,
           controller.signal,
           setProgress,
+          fields,
         ));
       controller.signal.throwIfAborted();
       if (

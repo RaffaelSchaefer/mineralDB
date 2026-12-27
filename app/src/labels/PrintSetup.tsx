@@ -12,14 +12,16 @@ import {
   ErrorCircle20Regular,
   ChevronRight20Regular,
 } from "@fluentui/react-icons";
-import { number, request, useQuery, type LabelRow } from "../api";
+import { number, request } from "../api";
+import { missingFields, usedFields, type LabelFields } from "./customText";
+import { useLabelRows } from "./output";
 import { Confirm } from "../shared";
 import { LabelProof, PrintPreview, SheetLocator } from "./Artwork";
 import { mm } from "./Controls";
 import { drawLabel } from "./design";
 import type { Metrics } from "./fonts";
 import { inspectLabel, labelLayouts } from "./preflight";
-import { specimen } from "./specimen";
+import { localSpecimen } from "./specimen";
 import { PrintActions } from "./PrintActions";
 import { PrintOptions } from "./PrintOptions";
 import { SpecimenPicker } from "./SpecimenPicker";
@@ -40,6 +42,7 @@ import {
 } from "./order";
 
 type Props = {
+  fields: LabelFields;
   navigation: ReactNode;
   collection: () => void;
   openSpecimen: (id: number) => void;
@@ -57,6 +60,7 @@ type Props = {
 };
 
 export default function PrintSetup({
+  fields,
   navigation,
   collection,
   openSpecimen,
@@ -179,9 +183,13 @@ export default function PrintSetup({
   const first = zoom ? active : (slots[0]?.index ?? 0);
   const last = zoom ? active : (slots.at(-1)?.index ?? 0);
   const visible = ids.slice(first, last + 1);
-  const { data, error } = useQuery<LabelRow[]>(
-    "labelRows",
-    layout.error ? null : { ids: visible },
+  const selectedFields = useMemo(
+    () => usedFields([draft.design], fields),
+    [draft.design, fields],
+  );
+  const { data, error } = useLabelRows(
+    layout.error ? null : visible,
+    selectedFields,
   );
   const previewError =
     layout.error ||
@@ -201,9 +209,23 @@ export default function PrintSetup({
       const { template: sized, boxes } = layoutFor(
         sizes.get(first + i) ?? sheet,
       );
-      return drawLabel(sized, boxes, specimen(entry), metrics.measure);
+      return drawLabel(
+        sized,
+        boxes,
+        localSpecimen(entry, selectedFields),
+        metrics.measure,
+      );
     });
-  }, [data, template, metrics, sizes, sheet, first, previewError]);
+  }, [
+    data,
+    template,
+    metrics,
+    sizes,
+    sheet,
+    first,
+    previewError,
+    selectedFields,
+  ]);
   const issues = useMemo(() => {
     return labels
       .map((label, i) =>
@@ -272,6 +294,17 @@ export default function PrintSetup({
   const total = ids.length * sheet.copies;
   return (
     <>
+      {missingFields(draft.design, fields) >= 0 && (
+        <output className="labelNote">
+          {t(
+            "Nicht zugeordnete Felder bleiben beim Drucken leer.",
+            "Unlinked fields will be blank when printed.",
+          )}
+          <Button size="small" onClick={() => edit(active, currentSize)}>
+            {t("Design bearbeiten", "Edit design")}
+          </Button>
+        </output>
+      )}
       {notice && (
         <div role={notice.error ? "alert" : "status"} className="labelNote">
           {notice.message}
@@ -288,6 +321,7 @@ export default function PrintSetup({
         {navigation}
         <div className="printBar">
           <PrintActions
+            fields={selectedFields}
             layout={layout}
             ids={ids}
             template={template}

@@ -654,6 +654,7 @@ function App() {
           }
         >
           <LabelStudio
+            customFields={m.customFields}
             order={order}
             keep={keepOrder}
             print={!!history.current.print}

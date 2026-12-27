@@ -1,4 +1,5 @@
-import type { LabelRow } from "../api";
+import type { CustomValues, LabelRow } from "../api";
+import { labelValues, type LabelFields } from "./customText.ts";
 import { mineralLookup } from "../minerals.ts";
 import { catalogue } from "../catalogue.ts";
 import { propertyText } from "../propertyText.ts";
@@ -31,4 +32,27 @@ export function specimen(row: LabelRow): Specimen {
     lapisGroup: !!classification?.lapisGroup,
     strunz: classification?.strunz ?? "",
   };
+}
+
+// Dieser Pfad ist nur für lokale Designs. Vorschläge und MCP verwenden
+// weiterhin specimen(), auch wenn die Eingabe zusätzliche Schlüssel enthält.
+export type LocalLabelRow = LabelRow & { customValues?: CustomValues };
+
+export function labelQuery(ids: number[], fields?: LabelFields) {
+  return fields?.size
+    ? {
+        action: "labelRowsWithFields",
+        params: { ids, fieldIds: [...fields.keys()] },
+      }
+    : { action: "labelRows", params: { ids } };
+}
+
+export function localSpecimen(
+  row: LocalLabelRow,
+  fields?: LabelFields,
+): Specimen {
+  const entry = specimen(row);
+  if (fields?.size && row.customValues)
+    entry.custom = labelValues(fields, row.customValues);
+  return entry;
 }

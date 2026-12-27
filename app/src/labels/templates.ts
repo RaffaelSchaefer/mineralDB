@@ -1,4 +1,5 @@
 import { t } from "../i18n.ts";
+import { validCustomText } from "./customText.ts";
 import {
   createDesign,
   fields,
@@ -90,6 +91,10 @@ function valid(value: unknown): value is Draft {
         Object.hasOwn(fonts, i.font) &&
         typeof i.text === "string" &&
         i.text.length <= 500 &&
+        (i.custom === undefined ||
+          (i.field === "text" &&
+            i.text === "" &&
+            validCustomText(i.custom, maxDesignItems))) &&
         typeof i.visible === "boolean" &&
         typeof i.bold === "boolean" &&
         (i.withCompanions === undefined ||
@@ -125,6 +130,20 @@ function upgrade(draft: Saved): Saved {
     .map((item) => ({ ...item, visible: false }));
   if (!added.length) return draft;
   return { ...draft, design: { ...draft.design, items: [...items, ...added] } };
+}
+
+// Erst die Bibliothek in der SQLite-Sicherung gehört sicher zur Sammlung.
+// Bei Dateien und alten Geräteentwürfen sind selbst identische IDs fremd.
+function detachFields(draft: Saved): Saved {
+  const items = draft.design.items.map((item) =>
+    item.custom
+      ? {
+          ...item,
+          custom: { ...item.custom, ids: item.custom.ids.map(() => null) },
+        }
+      : item,
+  );
+  return { ...draft, design: { ...draft.design, items } };
 }
 
 export function readLibrary(value: unknown): Library {
@@ -201,6 +220,7 @@ export function legacyLibrary([list, draft, favorite]: (string | null)[]):
         data.templates.unshift(entry);
     } else if (last !== null) data.unreadable.push(last);
   }
+  data.templates = data.templates.map(detachFields);
   return data;
 }
 
@@ -214,10 +234,12 @@ export function importDesign(value: unknown, list: Saved[]) {
       ),
     );
   const entry = file.template;
-  return upgrade({
-    ...entry,
-    name: unusedName(file.template.name.trim(), list),
-  });
+  return detachFields(
+    upgrade({
+      ...entry,
+      name: unusedName(file.template.name.trim(), list),
+    }),
+  );
 }
 
 export function builtin(

@@ -160,6 +160,22 @@ pub fn assign(db: &mut Connection, ids: &[i64], value: Option<Size>) -> Result<(
 
 // Keine Preise, Erwerbsart, Bezugsquelle, Originaldaten oder Fotopfade an die Druckansicht geben.
 pub fn rows(db: &Connection, ids: &[i64]) -> Result<Value> {
+    // Auch MCP-Vorschauen und Druckvorschläge verwenden diesen eingeschränkten Weg.
+    rows_with_fields(db, ids, &[])
+}
+
+// Nur der lokale Editor und seine Ausgabe fordern eigene Felder explizit an.
+// Die Spaltenauswahl in der Sammlung hat keinen Einfluss auf das Etikett.
+pub(crate) fn rows_with_fields(db: &Connection, ids: &[i64], field_ids: &[i64]) -> Result<Value> {
+    let fields = serde_json::to_string(field_ids)?;
+    let mut custom = if field_ids.is_empty() {
+        None
+    } else {
+        Some(db.prepare_cached(
+            "SELECT field_id, value FROM custom_value
+             WHERE specimen_id=? AND field_id IN (SELECT value FROM json_each(?))",
+        )?)
+    };
     let mut stmt = db.prepare(
         "SELECT s.id,code,mineral,coalesce(name,''),coalesce(country,''),form,companions,year,
             coalesce(l.provenance,'')
@@ -170,8 +186,9 @@ pub fn rows(db: &Connection, ids: &[i64]) -> Result<Value> {
     let rows = stmt
         .query_map([serde_json::to_string(ids)?], |r| {
             let text = |i| r.get::<_, String>(i);
-            Ok(json!({
-                "id": r.get::<_,i64>(0)?,
+            let id = r.get::<_, i64>(0)?;
+            let mut row = json!({
+                "id": id,
                 "code": text(1)?,
                 "mineral": text(2)?,
                 "place": text(3)?,
@@ -180,7 +197,14 @@ pub fn rows(db: &Connection, ids: &[i64]) -> Result<Value> {
                 "companions": text(6)?,
                 "year": text(7)?,
                 "provenance": text(8)?,
-            }))
+            });
+            if let Some(stmt) = &mut custom {
+                let values = stmt.query_map(params![id, fields], |r| {
+                    Ok((r.get::<_, i64>(0)?.to_string(), Value::String(r.get(1)?)))
+                })?;
+                row["customValues"] = Value::Object(values.collect::<rusqlite::Result<_>>()?);
+            }
+            Ok(row)
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     Ok(Value::Array(rows))

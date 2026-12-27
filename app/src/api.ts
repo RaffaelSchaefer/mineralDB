@@ -1,4 +1,4 @@
-import { language, locale, localizeError, type Language } from "./i18n";
+import { language, locale, localizeError, type Language } from "./i18n.ts";
 import { invoke } from "@tauri-apps/api/core";
 import { useState, useEffect } from "react";
 import type { Rule } from "./search";

@@ -26,16 +26,25 @@ import {
 } from "@fluentui/react-icons";
 import { queued, type Job, type QueueEntry, type Order } from "./order";
 import { migrateDesigns } from "./migrate";
-import { number, request, useQuery, type LabelRow } from "../api";
-import { specimen } from "./specimen";
+import { number, request, type CustomField } from "../api";
+import { localSpecimen } from "./specimen";
+import { usedFields } from "./customText";
+import { useLabelRows } from "./output";
+import { localSample, sample } from "./sample";
 import { Confirm } from "../shared";
 import { LabelProof } from "./Artwork";
 import { SpecimenPicker } from "./SpecimenPicker";
-import { arrange, defaultCaption, drawLabel, presets } from "./design";
+import {
+  arrange,
+  defaultCaption,
+  drawLabel,
+  presets,
+  type Specimen,
+} from "./design";
 import { loadFonts, type Metrics } from "./fonts";
 import LabelEditor from "./LabelEditor";
 import PrintSetup from "./PrintSetup";
-import { Modal, sample } from "./UI";
+import { Modal } from "./UI";
 import {
   type Draft,
   type Saved,
@@ -54,11 +63,11 @@ import "./studio.css";
 function Thumbnail({
   draft,
   metrics,
-  entry = sample(),
+  entry,
 }: {
   draft: Draft;
   metrics: Metrics;
-  entry?: ReturnType<typeof sample>;
+  entry: Specimen;
 }) {
   const { design, sheet } = draft;
   const drawing = drawLabel(
@@ -79,6 +88,7 @@ type Manage = {
   draft: Saved;
 };
 type Props = {
+  customFields: CustomField[];
   keep: (order: Order | undefined) => void;
   order?: Order;
   print: boolean;
@@ -149,6 +159,7 @@ export default function LabelStudio(props: Props) {
 
 function Studio({
   initial,
+  customFields,
   order,
   keep,
   print,
@@ -202,11 +213,25 @@ function Studio({
     0,
     job.ids.indexOf(order?.activeId ?? initialId ?? -1),
   );
-  const { data: preview } = useQuery<LabelRow[]>(
-    "labelRows",
-    !printing && !edited && jobReady ? { ids: [job.ids[activeIndex]] } : null,
+  const fields = useMemo(
+    () => new Map(customFields.map((f) => [f.id, f])),
+    [customFields],
   );
-  const previewEntry = preview?.[0] && specimen(preview[0]);
+  const galleryFields = useMemo(
+    () =>
+      usedFields(
+        library.map((d) => d.design),
+        fields,
+      ),
+    [library, fields],
+  );
+  const { data: preview } = useLabelRows(
+    !printing && !edited && jobReady ? [job.ids[activeIndex]] : null,
+    galleryFields,
+  );
+  const previewEntry = preview?.[0] && localSpecimen(preview[0], galleryFields);
+  const thumbnailEntry =
+    previewEntry ?? (jobReady ? sample() : localSample(galleryFields));
   const nameIssue =
     manage &&
     nameError(
@@ -288,7 +313,16 @@ function Studio({
           );
         });
       }
-      await update(imported);
+      if (
+        (await update(imported)) &&
+        imported.design.items.some((i) => i.custom)
+      )
+        tell(
+          t(
+            "Design importiert. Öffne „Bearbeiten“ und ordne die eigenen Felder dieser Sammlung zu.",
+            "Design imported. Choose Edit to link custom fields from this collection.",
+          ),
+        );
     } catch (reason) {
       warn(
         reason instanceof SyntaxError
@@ -315,6 +349,7 @@ function Studio({
     edit(undefined);
     mark(false);
     tell(t(`„${value.name}“ gespeichert.`, `Saved “${value.name}”.`));
+    return true;
   }
   async function remove(d: Saved) {
     const key = designKey(d);
@@ -395,7 +430,7 @@ function Studio({
           aria-label={t(`${title} bearbeiten`, `Edit ${title}`)}
           onClick={() => open(draft)}
         >
-          <Thumbnail draft={draft} metrics={metrics} entry={previewEntry} />
+          <Thumbnail draft={draft} metrics={metrics} entry={thumbnailEntry} />
           <span className="designTitle">
             <strong title={title}>{title}</strong>
             {jobReady && draft === selected ? (
@@ -518,6 +553,7 @@ function Studio({
       )}
       {edited ? (
         <LabelEditor
+          fields={fields}
           initial={edited}
           initialRow={previewRow}
           ids={jobReady ? job.ids : undefined}
@@ -634,7 +670,11 @@ function Studio({
                   onClick={() => switchTab(false)}
                   aria-label={t("Design auswählen", "Choose design")}
                 >
-                  <Thumbnail draft={selected} metrics={metrics} />
+                  <Thumbnail
+                    draft={selected}
+                    metrics={metrics}
+                    entry={thumbnailEntry}
+                  />
                   <span>
                     {designName(selected)} <Edit20Regular />
                   </span>
@@ -685,6 +725,7 @@ function Studio({
       {jobReady && (
         <Activity mode={printing && !edited ? "visible" : "hidden"}>
           <PrintSetup
+            fields={fields}
             navigation={navigation}
             collection={collection}
             openSpecimen={openSpecimen}
