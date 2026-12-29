@@ -244,7 +244,7 @@ npm start
 
 ### Mineralische Kenndaten aktualisieren
 
-Der mitgelieferte [Datenbestand](app/src/minerals.json) stammt aus [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing) (CC0). Das Skript [minerals.mjs](app/scripts/minerals.mjs) fragt deutsche Namen und Synonyme, [englische Namen](app/src/mineralNames.en.json), Formeln (P274), Kristallsysteme (P556) und Härtewerte einschließlich der Bereichsgrenzen (P1088) ab. Für Calcit und Apatit verwendet es die [Referenzwerte der Mohs-Skala](https://www.nps.gov/articles/mohs-hardness-scale.htm). Die widersprüchliche Angabe „hexagonal“ bei [Talk](https://handbookofmineralogy.org/pdfs/talc.pdf) wird ausgelassen.
+Der mitgelieferte [Datenbestand](app/src/minerals.json) stammt aus [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing) (CC0). Das Skript [minerals.mjs](app/scripts/minerals.mjs) fragt deutsche Namen und Synonyme, [englische Namen](app/src/mineralNames.en.json), Formeln (P274), Kristallsysteme (P556) und Härtewerte einschließlich der Bereichsgrenzen (P1088) ab. Für Calcit und Apatit verwendet es die [Referenzwerte der Mohs-Skala](https://www.nps.gov/articles/mohs-hardness-scale.htm). Die widersprüchliche Angabe „hexagonal“ bei [Talk](https://handbookofmineralogy.org/pdfs/talc.pdf) wird ausgelassen. Führt Wikidata einen Namen ohne Suffix wie „Fluorapophyllit“ nur bei einer von mehreren Arten als Synonym, übernimmt das Skript ihn für alle Arten mit diesem Stamm. So bleibt er mehrdeutig und zeigt keine Kenndaten.
 
 Die [Systematik](app/scripts/classifications.md) und die [weiteren Eigenschaften und Referenzdaten](app/scripts/properties.md) ergänzen den Katalog über die Wikidata-Kennung. Die [chemische Zusammensetzung](app/scripts/composition.md) wird lokal berechnet.
 
