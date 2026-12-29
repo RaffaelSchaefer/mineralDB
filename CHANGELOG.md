@@ -1,6 +1,6 @@
 # Crystal journey – Änderungen
 
-## Noch nicht veröffentlicht
+## 1.4.0 – 29. Dezember 2026
 
 **Datenbankversion 10** speichert eigene Kenndaten in der Sammlung. Beim ersten Öffnen einer älteren Sammlung erstellt die App im Datenordner eine Sicherung im bisherigen Format. Bewahre sie für einen möglichen Wechsel zurück auf.
 

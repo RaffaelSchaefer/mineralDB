@@ -16,12 +16,12 @@
   <meta property="og:type" content="website">
   <meta property="og:title" content="Crystal journey – Mineral collection software for Windows, macOS and Linux">
   <meta property="og:description" content="Catalogue minerals, link photos, map localities and print labels for your collection. A free desktop app for Windows, macOS and Linux in English and German.">
-  <meta property="og:image" content="https://raffaelschaefer.github.io/mineralDB/screenshots/en/details.webp?v=1.3">
+  <meta property="og:image" content="https://raffaelschaefer.github.io/mineralDB/screenshots/en/details.webp?v=1.4.0">
   <meta property="og:image:alt" content="Crystal journey showing a specimen record with a titanite photo by Klaus Schäfer">
   <link rel="icon" href="../assets/crystal-journey.svg" type="image/svg+xml">
   <link rel="preload" as="font" type="font/woff2" href="../assets/manrope.woff2" crossorigin>
   <link rel="stylesheet" href="../site.css?v=11">
-  <script defer src="../site.js?v=9"></script>
+  <script defer src="../site.js?v=10"></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -154,9 +154,9 @@
             <input id="details" aria-describedby="details-text" type="radio" name="ansicht" checked>
             <label for="details"><svg aria-hidden="true"><use href="#gem"/></svg>Details</label>
             <div class="window">
-              <a class="screen" href="../screenshots/en/details.webp?v=1.3" aria-label="Enlarge screenshot – Look up mineral properties">
-                <img src="../screenshots/en/details.webp?v=1.3" width="2560" height="1600" fetchpriority="high" alt="Titanite from Bellerberg with a photomicrograph, custom weight and length fields and mineral properties">
-                <span class="tour-copy" hidden>In this sample collection, titanite M-2043 weighs 8.6 g and is stored in drawer 3, slot A1. Starting with version 1.3.0, you can see your custom fields alongside the photo and mineral properties.</span>
+              <a class="screen" href="../screenshots/en/details.webp?v=1.4.0" aria-label="Enlarge screenshot – Look up and edit mineral properties">
+                <img src="../screenshots/en/details.webp?v=1.4.0" width="2560" height="1600" fetchpriority="high" alt="Titanite from Bellerberg with a photomicrograph, weight, length and the “Edit values” button under mineral properties">
+                <span class="tour-copy" hidden>In this sample collection, titanite M-2043 weighs 8.6 g and is stored in drawer 3, slot A1. From version 1.4.0, choose “Edit values” to change the properties of all titanite specimens in your collection.</span>
                 <svg aria-hidden="true"><use href="#expand"/></svg>
               </a>
               <a class="paper" href="#etikett" aria-label="Try the label for M-2043">
@@ -239,9 +239,9 @@
       <div class="catalogue">
         <div class="feature-copy">
           <h2 id="catalogue-title">Start with a name.</h2>
-          <p id="details-text">Enter the mineral name to start a record. Crystal journey looks up its properties in a directory of 6,787 entries, even offline. Add the locality, associated minerals, purchase details and value at any time.</p>
-          <span id="details-name" class="sr-only">Look up mineral properties</span>
-          <a class="excerpt link" data-screen="details" href="../screenshots/en/details.webp?v=1.3"><svg aria-hidden="true"><use href="#expand"/></svg>View specimen record</a>
+          <p id="details-text">Enter the mineral name to start a record. Crystal journey looks up its properties in a directory of 6,787 entries, even offline. From version 1.4.0, you can <a href="#mineral-properties">add or correct values</a>.</p>
+          <span id="details-name" class="sr-only">Look up and edit mineral properties</span>
+          <a class="excerpt link" data-screen="details" href="../screenshots/en/details.webp?v=1.4.0"><svg aria-hidden="true"><use href="#expand"/></svg>View specimen record</a>
         </div>
         <div class="lookup" data-catalogue="../assets/minerals.json">
           <div class="search-input" hidden>
@@ -423,7 +423,11 @@
       <div>
         <details>
           <summary>Are updates automatic?</summary>
-          <p>Crystal journey checks for a new version on startup. You choose when to install it. See the <a href="https://github.com/RaffaelSchaefer/mineralDB/blob/main/CHANGELOG.md">release notes (German)</a> for recent changes.</p>
+          <p>Crystal journey checks for a new version on startup. You choose when to install it. Starting with version 1.4.0, you can preview the next update. Hover over “Update” in the sidebar or press Tab to focus it.</p>
+          <p>This example uses the <a href="https://github.com/RaffaelSchaefer/mineralDB/blob/main/CHANGELOG.md">release notes (German)</a> for 1.4.0.</p>
+          <a class="field-preview" href="../screenshots/en/update.webp" aria-label="Enlarge the example update preview">
+            <img src="../screenshots/en/update.webp" width="2560" height="1600" loading="lazy" alt="Blue update banner and sidebar preview listing two new features and one bug fix">
+          </a>
         </details>
         <details>
           <summary>How do I add my first specimen?</summary>
@@ -440,6 +444,14 @@
         <details>
           <summary>Can I import a spreadsheet?</summary>
           <p>An empty collection can import an ODS file with a specific set of 13 columns. Choose “Skip” on the welcome screen, then “Settings → Data &amp; backup → Import ODS” to see the required format. Matching photos by file name is optional.</p>
+        </details>
+        <details id="mineral-properties">
+          <summary>How do I edit mineral properties?</summary>
+          <p>Open a specimen and choose “Mineral properties → Edit values”. You can adjust the density, for example, and cite a source. The editor shows how many specimens the change affects before you save. Your values survive updates and appear on labels that use those properties.</p>
+          <p>For ambiguous names such as “Fluorapophyllite”, your values apply only to that name. The properties of “Fluorapophyllite-(K)” stay unchanged.</p>
+          <a class="field-preview" href="../screenshots/en/properties.webp" aria-label="Enlarge the mineral properties editor">
+            <img src="../screenshots/en/properties.webp" width="2560" height="1600" loading="lazy" alt="Titanite properties with the density rounded to 3.42 g/cm³, the catalogue value and a note">
+          </a>
         </details>
         <details id="custom-fields">
           <summary>How can I add measurements and weight to specimens I’ve already imported?</summary>
@@ -499,7 +511,7 @@
       </button>
     </div>
     <p class="viewer-copy" id="viewer-copy"></p>
-    <div class="photo-frame" tabindex="0"><img src="../screenshots/en/details.webp?v=1.3" loading="lazy" alt=""></div>
+    <div class="photo-frame" tabindex="0"><img src="../screenshots/en/details.webp?v=1.4.0" loading="lazy" alt=""></div>
   </dialog>
 </body>
 </html>

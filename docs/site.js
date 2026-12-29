@@ -284,8 +284,14 @@ async function loadCatalogue() {
     if (named) return displayMineral(named);
     const exact = directory.filter(entry => entry.aliases.includes(value));
     if (exact.length === 1) return displayMineral(exact[0]);
-    if (exact.length > 1) {
-      const options = exact.map(entry => entry.name).join(", ");
+    // Auch ohne hinterlegtes Synonym (z. B. „Fluorapophyllite“) darf die
+    // Präfixsuche keine einzelne Art für einen gemeinsamen Namen anzeigen.
+    const stem = value + "-(";
+    const candidates = exact.length ? exact : directory.filter(entry =>
+      entry.key.startsWith(stem) || entry.aliases.some(term => term.startsWith(stem))
+    );
+    if (candidates.length > 1) {
+      const options = candidates.map(entry => entry.name).join(", ");
       return displayMineral(null, t("Mehrere Treffer für diesen Namen. Versuche ", "Several matches. Try ") + options + ".");
     }
     const matches = directory.filter(entry =>

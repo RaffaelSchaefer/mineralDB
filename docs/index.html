@@ -16,12 +16,12 @@
   <meta property="og:type" content="website">
   <meta property="og:title" content="Crystal journey – Deine Mineraliensammlung für Windows, macOS und Linux">
   <meta property="og:description" content="Erfasse Mineralien, verknüpfe Fotos und drucke Etiketten für deine Sammlung. Kostenlose Desktop-App für Windows, macOS und Linux auf Deutsch und Englisch.">
-  <meta property="og:image" content="https://raffaelschaefer.github.io/mineralDB/screenshots/de/details.webp?v=1.3">
+  <meta property="og:image" content="https://raffaelschaefer.github.io/mineralDB/screenshots/de/details.webp?v=1.4.0">
   <meta property="og:image:alt" content="Stufenansicht von Crystal journey mit einem Titanitfoto von Klaus Schäfer">
   <link rel="icon" href="assets/crystal-journey.svg" type="image/svg+xml">
   <link rel="preload" as="font" type="font/woff2" href="assets/manrope.woff2" crossorigin>
   <link rel="stylesheet" href="site.css?v=11">
-  <script defer src="site.js?v=9"></script>
+  <script defer src="site.js?v=10"></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -154,9 +154,9 @@
             <input id="details" aria-describedby="details-text" type="radio" name="ansicht" checked>
             <label for="details"><svg aria-hidden="true"><use href="#gem"/></svg>Details</label>
             <div class="window">
-              <a class="screen" href="screenshots/de/details.webp?v=1.3" aria-label="Kenndaten nachschlagen – Ansicht vergrößern">
-                <img src="screenshots/de/details.webp?v=1.3" width="2560" height="1600" fetchpriority="high" alt="Titanit vom Bellerberg mit Mikrofoto, eigenen Feldern für Gewicht und Länge sowie mineralogischen Kenndaten">
-                <span class="tour-copy" hidden>In der Beispielsammlung wiegt der Titanit M-2043 8,6 g und liegt in Schublade 3, Fach A1. Ab Version 1.3.0 siehst du deine eigenen Angaben neben dem Foto und den Kenndaten.</span>
+              <a class="screen" href="screenshots/de/details.webp?v=1.4.0" aria-label="Kenndaten nachschlagen und bearbeiten – Ansicht vergrößern">
+                <img src="screenshots/de/details.webp?v=1.4.0" width="2560" height="1600" fetchpriority="high" alt="Titanit vom Bellerberg mit Mikrofoto, Gewicht, Länge und der Schaltfläche „Werte ändern“ bei den Kenndaten">
+                <span class="tour-copy" hidden>In der Beispielsammlung wiegt der Titanit M-2043 8,6 g und liegt in Schublade 3, Fach A1. Mit „Werte ändern“ kannst du ab Version 1.4.0 die Kenndaten für alle Titanite deiner Sammlung bearbeiten.</span>
                 <svg aria-hidden="true"><use href="#expand"/></svg>
               </a>
               <a class="paper" href="#etikett" aria-label="Etikett von M-2043 ausprobieren">
@@ -239,9 +239,9 @@
       <div class="catalogue">
         <div class="feature-copy">
           <h2 id="catalogue-title">Ein Name genügt.</h2>
-          <p id="details-text">Für die erste Stufe reicht der Mineralname. Crystal journey zeigt dir passende Kenndaten aus dem Offline-Verzeichnis mit 6.787 Einträgen. Fundort, Begleitminerale und Erwerb ergänzt du, wann du möchtest.</p>
-          <span id="details-name" class="sr-only">Kenndaten nachschlagen</span>
-          <a class="excerpt link" data-screen="details" href="screenshots/de/details.webp?v=1.3"><svg aria-hidden="true"><use href="#expand"/></svg>Stufenansicht öffnen</a>
+          <p id="details-text">Für die erste Stufe reicht der Mineralname. Crystal journey zeigt dir passende Kenndaten aus dem Offline-Verzeichnis mit 6.787 Einträgen. Ab Version 1.4.0 kannst du die Werte <a href="#mineral-properties">ergänzen oder korrigieren</a>.</p>
+          <span id="details-name" class="sr-only">Kenndaten nachschlagen und bearbeiten</span>
+          <a class="excerpt link" data-screen="details" href="screenshots/de/details.webp?v=1.4.0"><svg aria-hidden="true"><use href="#expand"/></svg>Stufenansicht öffnen</a>
         </div>
         <div class="lookup" data-catalogue="assets/minerals.json">
           <div class="search-input" hidden>
@@ -423,7 +423,11 @@
       <div>
         <details>
           <summary>Gibt es automatische Updates?</summary>
-          <p>Crystal journey sucht beim Start nach einer neuen Version. Du entscheidest, wann du sie installierst. Im <a href="https://github.com/RaffaelSchaefer/mineralDB/blob/main/CHANGELOG.md">Änderungsprotokoll</a> siehst du, was neu ist.</p>
+          <p>Crystal journey sucht beim Start nach einer neuen Version. Du entscheidest, wann du sie installierst. Ab Version 1.4.0 zeigt dir die App vor dem nächsten Update eine Vorschau. Bewege dazu den Mauszeiger auf „Update“ in der Seitenleiste oder wähle den Eintrag mit der Tabulatortaste aus.</p>
+          <p>Das Beispiel zeigt die Neuerungen aus dem <a href="https://github.com/RaffaelSchaefer/mineralDB/blob/main/CHANGELOG.md">Änderungsprotokoll</a> für 1.4.0.</p>
+          <a class="field-preview" href="screenshots/de/update.webp" aria-label="Beispiel für die Update-Vorschau vergrößern">
+            <img src="screenshots/de/update.webp" width="2560" height="1600" loading="lazy" alt="Blauer Update-Hinweis und Vorschau in der Seitenleiste mit zwei Neuerungen und einem behobenen Fehler">
+          </a>
         </details>
         <details>
           <summary>Wie lege ich meine erste Stufe an?</summary>
@@ -440,6 +444,14 @@
         <details>
           <summary>Kann ich meine Tabelle importieren?</summary>
           <p>Eine leere Sammlung kann eine ODS-Datei mit 13 festgelegten Spalten einlesen. Wähle beim ersten Start „Überspringen“ und dann „Einstellungen → Daten &amp; Sicherung → ODS importieren“. Dort siehst du die benötigten Spalten. Die automatische Fotozuordnung nach Dateinamen ist optional.</p>
+        </details>
+        <details id="mineral-properties">
+          <summary>Wie ändere ich die Kenndaten eines Minerals?</summary>
+          <p>Öffne eine Stufe und wähle „Kenndaten → Werte ändern“. Dort kannst du zum Beispiel die Dichte anpassen und eine Quelle angeben. Vor dem Speichern siehst du, wie viele Stufen betroffen sind. Deine Angaben bleiben bei Updates erhalten und erscheinen auch auf passenden Etiketten.</p>
+          <p>Bei einem mehrdeutigen Namen wie „Fluorapophyllit“ gelten deine Werte nur für diesen Namen. Die Kenndaten von „Fluorapophyllit-(K)“ bleiben unverändert.</p>
+          <a class="field-preview" href="screenshots/de/properties.webp" aria-label="Kenndaten-Editor vergrößern">
+            <img src="screenshots/de/properties.webp" width="2560" height="1600" loading="lazy" alt="Kenndaten für Titanit mit gerundeter Dichte von 3,42 g/cm³, Katalogwert und eigener Anmerkung">
+          </a>
         </details>
         <details id="custom-fields">
           <summary>Wie ergänze ich Maße und Gewicht bei bereits importierten Stufen?</summary>
@@ -499,7 +511,7 @@
       </button>
     </div>
     <p class="viewer-copy" id="viewer-copy"></p>
-    <div class="photo-frame" tabindex="0"><img src="screenshots/de/details.webp?v=1.3" loading="lazy" alt=""></div>
+    <div class="photo-frame" tabindex="0"><img src="screenshots/de/details.webp?v=1.4.0" loading="lazy" alt=""></div>
   </dialog>
 </body>
 </html>
