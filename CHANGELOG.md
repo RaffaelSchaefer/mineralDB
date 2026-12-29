@@ -2,9 +2,19 @@
 
 ## Noch nicht veröffentlicht
 
+**Datenbankversion 10** speichert eigene Kenndaten in der Sammlung. Beim ersten Öffnen einer älteren Sammlung erstellt die App im Datenordner eine Sicherung im bisherigen Format. Bewahre sie für einen möglichen Wechsel zurück auf.
+
+### Kenndaten von Mineralien bearbeiten <!-- en: Edit mineral properties -->
+
 - Über **Kenndaten → Werte ändern** kannst du Referenzwerte korrigieren oder fehlende Angaben ergänzen. Ein Stift am Feld öffnet deinen Wert zum Bearbeiten oder Zurücksetzen. Deine Angaben gelten auch für lokale Etiketten.
+
+### Neuerungen vor dem Update ansehen <!-- en: Preview changes before updating -->
+
+- Ein blauer Hinweis zeigt dir verfügbare Updates an. Bewege den Mauszeiger auf **Update** in der Seitenleiste oder gehe mit der Tabulatortaste dorthin. Die Vorschau zeigt neue Funktionen und die Zahl der behobenen Fehler. Wenn du den Hinweis schließt, kannst du ihn über **Update** wieder einblenden.
+
+### Fehlerbehebungen
+
 - Bei mehrdeutigen Namen wie „Fluorapophyllit“ bleiben die möglichen Arten getrennt. Die App übernimmt eigene Angaben erst nach deiner Bestätigung für eine später erkannte Art.
-- **Datenbankversion 10** speichert eigene Kenndaten in der Sammlung. Beim ersten Öffnen einer älteren Sammlung erstellt die App im Datenordner eine Sicherung im bisherigen Format. Bewahre sie für einen möglichen Wechsel zurück auf.
 
 ## 1.3.1 – 27. Dezember 2026
 
