@@ -81,6 +81,34 @@ test("exact names win over aliases, ambiguous or incomplete entries never produc
   assert.equal(partial("C"), undefined);
 });
 
+test("a name without its suffix never picks one of several species", () => {
+  for (const name of [
+    "Fluorapophyllit",
+    "Samarskit",
+    "Lepersonnit",
+    "Gismondin",
+    "Rinkit",
+    "Shuiskit",
+    "Svornostit",
+  ])
+    assert.equal(lookup(name), undefined, name);
+  assert.equal(lookup("Fluorapophyllit-(K)").system, "tetragonal");
+  assert.equal(lookup("Fluorapophyllit-(Na)").name, "Fluorapophyllit-(Na)");
+  assert.equal(lookup("Apophyllit-(KF)").name, "Fluorapophyllit-(K)");
+  assert.equal(lookup("Pezzottait").name, "Pezzottait-(Cs)");
+
+  // Unabhängig vom Suffixmuster in minerals.mjs, damit ein neuer Datenabzug
+  // auch bisher unbekannte Formen aufdeckt.
+  const resolve = mineralLookup(data.entries, () => true);
+  const names = data.entries.map(({ name }) => name.toLowerCase());
+  for (const alias of data.entries.flatMap(({ aliases }) => aliases)) {
+    const prefix = alias.toLowerCase() + "-";
+    if (!resolve(alias)?.name.toLowerCase().startsWith(prefix)) continue;
+    const species = names.filter((name) => name.startsWith(prefix));
+    assert.equal(species.length, 1, `${alias}: ${species.join(", ")}`);
+  }
+});
+
 test("mineral links carry one encoded mineral name and no other data", () => {
   const base =
     "https://www.mineralienatlas.de/lexikon/index.php/MineralData?mineral=";

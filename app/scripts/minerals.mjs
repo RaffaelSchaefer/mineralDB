@@ -98,6 +98,20 @@ for (const { item, alias } of synonyms) {
     minerals.get(idOf(item))?.aliases.add(name);
 }
 
+// Den Namen ohne chemisches Suffix führt Wikidata teils nur bei einer von
+// mehreren Arten („Fluorapophyllit“ bei Fluorapophyllit-(K), nicht bei -(Na)).
+// Alle Arten mit diesem Stamm erhalten ihn, damit er mehrdeutig bleibt.
+// Gruppen und Reihen wie „Gismondin-Serie“ haben kein solches Suffix.
+const suffix = /-(?:\([^()]+\)|(?:[A-Z][a-z]?[\d₀-₉]*)+)$/;
+const stems = Map.groupBy(
+  [...minerals.values()].filter(({ name }) => suffix.test(name)),
+  ({ name }) => name.replace(suffix, ""),
+);
+for (const [stem, species] of stems) {
+  if (species.some(({ aliases }) => aliases.has(stem)))
+    for (const { aliases } of species) aliases.add(stem);
+}
+
 // Widersprüchliche Angaben nicht nach der zufälligen Abfragereihenfolge auswählen.
 const unique = (values) => (values.size === 1 ? [...values][0] : undefined);
 const compareText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
