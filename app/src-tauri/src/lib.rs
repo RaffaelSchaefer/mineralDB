@@ -13,6 +13,7 @@ pub mod mcp;
 mod mcp_custom;
 mod mcp_labels;
 mod mcp_localities;
+mod mineral_edits;
 mod proposals;
 pub mod suggestions;
 pub mod trash;
@@ -141,6 +142,12 @@ pub enum Request {
         custom_values: BTreeMap<String, String>,
         confirmed: bool,
         paths: Vec<String>,
+    },
+    SaveMineralEdit {
+        key: String,
+        from_key: Option<String>,
+        #[serde(flatten)]
+        edit: mineral_edits::Edit,
     },
     SaveCustomField(custom_fields::Definition),
     DeleteCustomField {
@@ -340,6 +347,7 @@ impl Store {
         Ok(match req {
             Meta => {
                 let mut meta = catalog::meta(db)?;
+                meta["mineralEdits"] = json!(mineral_edits::list(db, lang)?);
                 meta["onboarding"] =
                     json!(meta["count"] == 0 && meta["trashed"] == 0 && pending.is_file());
                 meta["folder"] = json!(fs::read_to_string(&setting).ok());
@@ -417,6 +425,14 @@ impl Store {
                 })?;
                 self.picked.clear();
                 json!(id)
+            }
+            SaveMineralEdit {
+                key,
+                from_key,
+                edit,
+            } => {
+                mineral_edits::save(db, &key, from_key.as_deref(), edit, lang)?;
+                Value::Null
             }
             SaveCustomField(field) => json!(custom_fields::save(db, field, lang)?),
             DeleteCustomField { id, count } => {

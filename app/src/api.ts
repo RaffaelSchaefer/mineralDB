@@ -2,6 +2,7 @@ import { language, locale, localizeError, type Language } from "./i18n.ts";
 import { invoke } from "@tauri-apps/api/core";
 import { useState, useEffect } from "react";
 import type { Rule } from "./search";
+import type { MineralEdits } from "./mineralEdits";
 import type { FactField } from "./factFields";
 
 export interface Place {
@@ -24,6 +25,7 @@ export interface CustomField {
 }
 export type CustomValues = Record<string, string>;
 export interface Meta {
+  mineralEdits: MineralEdits;
   customFields: CustomField[];
   undoLocations: number;
   showHidden: boolean;

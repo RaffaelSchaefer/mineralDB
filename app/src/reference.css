@@ -70,7 +70,7 @@
 .mineralFacts {
   container-type: inline-size;
 }
-.mineralFacts .detailHeading {
+.factValuesHeading {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 4px 6px;
@@ -163,14 +163,93 @@
 .mohsScale > span > span:first-child {
   opacity: 0.45;
 }
-.mineralSource {
-  max-width: min(380px, 85vw);
+.fui-PopoverSurface.mineralSource {
+  width: min(380px, 85vw);
   max-height: 75vh;
   overflow-y: auto;
   overflow-wrap: anywhere;
+  padding: 16px;
 }
-.mineralSource p {
-  margin-top: 10px;
+.sourceTitle,
+.personalFacts dl > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.sourceTitle {
+  flex-wrap: wrap;
+}
+.sourceTitle span,
+.mineralSource .sourceList dd,
+.personalFacts p,
+.sourceNotes {
+  color: var(--colorNeutralForeground2);
+  font-size: max(13px, 0.93em);
+  line-height: 1.4;
+}
+.mineralSource section {
+  margin-top: 14px;
+}
+.mineralSource h3 {
+  margin: 0 0 8px;
+  font: inherit;
+  font-weight: 600;
+}
+.personalFacts {
+  background: var(--chosen);
+  border-radius: var(--borderRadiusMedium);
+  padding: 10px 12px;
+}
+.personalFacts h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--colorBrandForeground2);
+  margin-bottom: 4px;
+}
+.personalFacts dl {
+  gap: 4px;
+}
+.personalFacts dt {
+  flex-shrink: 0;
+  max-width: 46%;
+}
+.personalFacts dd {
+  font-weight: 600;
+  text-align: right;
+}
+.personalFacts p,
+.sourceNotes p + p {
+  margin-top: 6px;
+}
+.sourceList {
+  gap: 8px;
+}
+.sourceList > div {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 12px;
+  align-items: baseline;
+}
+.sourceList dt {
+  color: inherit;
+  font-weight: 500;
+}
+.sourceList dd {
+  grid-column: 1 / -1;
+}
+.mineralSource .sourceList dd:not(.sourceDetail) {
+  color: var(--colorNeutralForeground3);
+}
+.sourceList .sourceDetail {
+  grid-area: 1 / 2;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.sourceNotes {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
 }
 @container (max-width: 26em) {
   .mineralAlias {
@@ -179,13 +258,6 @@
   .mineralAlias::before {
     content: none;
   }
-}
-.mineralSource ul {
-  padding-left: 18px;
-  margin-block: 8px;
-}
-.mineralSource li + li {
-  margin-top: 5px;
 }
 .mineralFacts dl + dl,
 .factDiagram {
@@ -225,4 +297,83 @@
 }
 .factGraphic {
   padding: 4px 0 14px;
+}
+
+.factActions > .fui-Button.editFactsButton,
+.mineralFacts .fui-Button.addFacts,
+.mineralFacts .fui-Button.ownFact {
+  color: var(--accent);
+}
+.factActions > .fui-Button.editFactsButton {
+  font-weight: 600;
+}
+.mineralFacts .fui-Button.ownFact {
+  vertical-align: middle;
+  margin: -4px 0 -3px 4px;
+  min-width: 24px;
+  width: 24px;
+  height: 24px;
+  padding: 2px;
+}
+.mineralFacts .fui-Button.addFacts {
+  margin: 4px 0 -4px -6px;
+  padding-inline: 6px;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.mineralFacts > p {
+  overflow-wrap: anywhere;
+}
+.possibleSpecies {
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+}
+.possibleSpecies summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+  margin-inline: -4px;
+  padding-inline: 4px;
+  border-radius: var(--borderRadiusMedium);
+  list-style: none;
+}
+.possibleSpecies summary:hover {
+  background: var(--colorNeutralBackground1Hover);
+}
+.possibleSpecies:not([open]) {
+  margin-bottom: -8px;
+}
+.possibleSpecies summary::-webkit-details-marker {
+  display: none;
+}
+.possibleSpecies[open] svg {
+  transform: rotate(90deg);
+}
+.possibleSpecies ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(12em, 100%), 1fr));
+  gap: 6px 16px;
+  list-style: none;
+  padding: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  margin: 2px 0 0;
+}
+.possibleSpecies strong {
+  color: var(--colorNeutralForeground1);
+  white-space: nowrap;
+}
+@container (max-width: 22em) {
+  .factValuesHeading {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mineralAlias,
+  .factActions {
+    grid-area: auto;
+  }
+  .factValuesHeading .factActions {
+    flex-wrap: wrap;
+    margin-left: -6px;
+  }
 }

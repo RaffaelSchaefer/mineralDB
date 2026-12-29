@@ -101,7 +101,24 @@ fn main() {
         }))
         .setup(|app| {
             let folder = app.path().app_local_data_dir()?;
-            app.manage(Arc::new(Mutex::new(Store::new(folder)?)));
+            // Bei einem fehlgeschlagenen Upgrade ist die Oberfläche noch nicht verfügbar.
+            match Store::new(folder.clone()) {
+                Ok(store) => {
+                    app.manage(Arc::new(Mutex::new(store)));
+                }
+                Err(error) => {
+                    rfd::MessageDialog::new()
+                        .set_title("Crystal journey")
+                        .set_level(rfd::MessageLevel::Error)
+                        .set_description(format!(
+                            "Die Sammlung konnte nicht geöffnet werden. Bitte prüfe den freien Speicherplatz und die Schreibrechte im Datenordner.\n\n\
+                             Could not open the collection. Check free disk space and write permissions in the data folder.\n\n{}\n\n{error:#}",
+                            folder.display()
+                        ))
+                        .show();
+                    app.handle().exit(1);
+                }
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

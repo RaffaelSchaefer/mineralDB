@@ -2,6 +2,8 @@ import { t } from "./i18n";
 import LanguagePicker from "./LanguagePicker";
 import { migrateDesigns } from "./labels/migrate";
 import {
+  lazy,
+  Suspense,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -59,6 +61,8 @@ import {
 } from "./settingsSearch";
 import licenses from "../THIRD-PARTY-NOTICES.txt?raw";
 import "./settings.css";
+
+const MineralChanges = lazy(() => import("./MineralEditor"));
 
 const tabIcons = {
   Allgemein: Settings20Regular,
@@ -204,6 +208,8 @@ export default function Settings({
 }: Props) {
   const modifier = /Mac/.test(navigator.platform) ? "⌘" : t("Strg", "Ctrl");
   const [confirm, set] = useState(false);
+  const [showEdits, setShowEdits] = useState(false);
+  const editCount = Object.keys(meta.mineralEdits).length;
   const [pending, setPending] = useState<string>();
   const busy = !!pending;
   // Diese Einstellungen liest auch das Programm selbst. Sie stehen nicht in den Prefs.
@@ -601,6 +607,15 @@ export default function Settings({
               )}
             </p>
 
+            {id === "mineralFacts" && editCount > 0 && (
+              <Button
+                size="small"
+                appearance="transparent"
+                onClick={() => setShowEdits(true)}
+              >
+                {t("Eigene Änderungen", "My changes")} ({number(editCount)})
+              </Button>
+            )}
             {id === "showHidden" && (
               <p>
                 {number(meta.photos)}{" "}
@@ -760,12 +775,26 @@ export default function Settings({
           </div>
         )}
       </div>
+      {showEdits && editCount > 0 && (
+        <Suspense fallback={<Spinner />}>
+          <MineralChanges
+            fields={prefs.factFields}
+            meta={meta}
+            refresh={() => {
+              setShowEdits(false);
+              refresh(false);
+            }}
+            notify={notify}
+            close={() => setShowEdits(false)}
+          />
+        </Suspense>
+      )}
       {confirm && (
         <Confirm
           title={t("Sammlung wiederherstellen?", "Restore collection?")}
           text={t(
-            "Die Sicherung ersetzt die gesamte Sammlung einschließlich der Fotopfade. In älteren Sicherungen können eigene Felder oder Etikettendaten fehlen. Die App sichert vorher die aktuelle Sammlung, archiviert offene KI-Vorschläge und schaltet alle KI-Freigaben aus.",
-            "The backup replaces the entire collection, including photo paths. Older backups may lack custom fields or label data. The app first backs up the current collection, archives pending AI suggestions and turns off all AI permissions.",
+            "Die Sicherung ersetzt die gesamte Sammlung einschließlich der Fotopfade. In älteren Sicherungen können eigene Kenndaten, eigene Felder oder Etikettendaten fehlen. Die App sichert vorher die aktuelle Sammlung, archiviert offene KI-Vorschläge und schaltet alle KI-Freigaben aus.",
+            "The backup replaces the entire collection, including photo paths. Older backups may lack custom mineral properties, custom fields or label data. The app first backs up the current collection, archives pending AI suggestions and turns off all AI permissions.",
           )}
           action={t("Sicherung auswählen …", "Select backup…")}
           accept={() => run("restore")}

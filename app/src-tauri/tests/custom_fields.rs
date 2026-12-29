@@ -104,7 +104,7 @@ fn v7_imported_specimens_and_old_and_new_backups_keep_their_ids_and_data() -> Re
     let dir = tempdir()?;
     let path = dir.path().join("Mineralien.sqlite");
     let old = dir.path().join("v7.sqlite");
-    let backup = dir.path().join("v9.sqlite");
+    let backup = dir.path().join("v10.sqlite");
     let mut db = open_v7(&path)?;
     let tx = db.transaction()?;
     let original = json!({"A_Code":"F-3", "Ausbildung":"Würfel auf Baryt"});
@@ -163,7 +163,7 @@ fn v7_imported_specimens_and_old_and_new_backups_keep_their_ids_and_data() -> Re
     let mut db = catalog::open(&path)?;
     assert_eq!(
         db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))?,
-        9
+        10
     );
     files::backup(&db, &backup)?;
     files::restore(&mut db, &old, dir.path())?;

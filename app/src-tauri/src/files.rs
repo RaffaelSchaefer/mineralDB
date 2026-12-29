@@ -47,7 +47,7 @@ pub fn backup(db: &Connection, path: &Path) -> Result<()> {
     Ok(())
 }
 
-pub fn restore(db: &mut Connection, path: &Path, folder: &Path) -> Result<PathBuf> {
+fn prepare_restore(path: &Path, staging: &Path) -> Result<Connection> {
     let source = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     source.execute_batch("PRAGMA trusted_schema=OFF;BEGIN")?;
     let version: i64 = source.query_row("PRAGMA user_version", [], |row| row.get(0))?;
@@ -56,46 +56,28 @@ pub fn restore(db: &mut Connection, path: &Path, folder: &Path) -> Result<PathBu
             && source.query_row("PRAGMA integrity_check", [], |r| r.get::<_, String>(0))? == "ok",
         "Keine gültige Sicherung für Crystal journey."
     );
-    let mut schema =
-        source.prepare("SELECT name,sql FROM sqlite_schema WHERE sql IS NOT NULL ORDER BY name")?;
-    // Vergleiche mit dem unveränderten Schema der jeweiligen Sicherungsversion.
-    let expected = Connection::open_in_memory()?;
-    expected.execute_batch(include_str!("schema.sql"))?;
-    if version >= 3 {
-        expected.execute_batch(include_str!("trash.sql"))?;
-    }
-    if version >= 4 {
-        expected.execute_batch(include_str!("photo_settings.sql"))?;
-    }
-    if version >= 5 {
-        expected.execute_batch(include_str!("atlas.sql"))?;
-    }
-    if version >= 6 {
-        expected.execute_batch(include_str!("locations.sql"))?;
-    }
-    if version >= 7 {
-        expected.execute_batch(include_str!("label_data.sql"))?;
-    }
-    if version >= 8 {
-        expected.execute_batch(include_str!("custom_fields.sql"))?;
-    }
-    if version >= 9 {
-        expected.execute_batch(include_str!("specimen_ids.sql"))?;
-    }
-    let mut current = expected
-        .prepare("SELECT name,sql FROM sqlite_schema WHERE sql IS NOT NULL ORDER BY name")?;
-    let read = |s: &mut rusqlite::Statement| -> rusqlite::Result<Vec<(String, String)>> {
-        s.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect()
-    };
     ensure!(
-        read(&mut schema)? == read(&mut current)?,
+        crate::catalog::schema_matches(&source, version)?,
         "Die Tabellen der Sicherung passen nicht zu Crystal journey."
     );
-    drop(current);
     ensure!(
         !source.prepare("PRAGMA foreign_key_check")?.exists([])?,
         "Die Sicherung enthält ungültige Verweise."
     );
+    // Auch eine alte Sicherung kann etwa einen nicht lesbaren Suchtext enthalten.
+    // Erst die Kopie vollständig migrieren, dann die laufende Sammlung ersetzen.
+    let mut prepared = Connection::open(staging)?;
+    prepared.execute_batch("PRAGMA foreign_keys=ON; PRAGMA trusted_schema=OFF;")?;
+    copy_database(&source, &mut prepared)?;
+    crate::catalog::migrate(&prepared, None)?;
+    crate::mineral_edits::list(&prepared, Language::De)?;
+    Ok(prepared)
+}
+
+pub fn restore(db: &mut Connection, path: &Path, folder: &Path) -> Result<PathBuf> {
+    // Die Quelldatei vor dem Schreiben schließen, auch bei Auswahl der laufenden Datei.
+    let staging = NamedTempFile::new_in(folder)?.into_temp_path();
+    let prepared = prepare_restore(path, &staging)?;
     let safety = folder.join(format!("Vor-Wiederherstellung-{}.sqlite", stamp()));
     backup(db, &safety)?;
 
@@ -115,11 +97,21 @@ pub fn restore(db: &mut Connection, path: &Path, folder: &Path) -> Result<PathBu
         std::fs::rename(inbox, safety.with_extension(proposals::INBOX))?;
     }
 
-    let restore = rusqlite::backup::Backup::new(&source, db)?;
-    restore.run_to_completion(512, std::time::Duration::from_millis(1), None)?;
-    drop(restore);
-    crate::catalog::migrate(db)?;
+    // Bei einem Schreibfehler bleiben die Freigaben vorsichtshalber aus.
+    // Die Vorschläge liegen dann neben der Sicherheitskopie.
+    copy_database(&prepared, db).with_context(|| {
+        format!(
+            "Wiederherstellung fehlgeschlagen. KI-Freigaben sind deaktiviert und vorhandene Vorschläge archiviert. Sicherheitskopie: {}",
+            safety.display()
+        )
+    })?;
     Ok(safety)
+}
+
+fn copy_database(source: &Connection, destination: &mut Connection) -> Result<()> {
+    let copy = rusqlite::backup::Backup::new(source, destination)?;
+    copy.run_to_completion(512, std::time::Duration::from_millis(1), None)?;
+    Ok(())
 }
 
 pub fn stamp() -> u128 {

@@ -107,7 +107,7 @@ function originalFields(original: Record<string, string>) {
 
 type DetailProps = {
   data: Detail;
-  customFields: CustomField[];
+  meta: Meta;
   search: Search;
   parent: string;
   place?: Place;
@@ -128,7 +128,7 @@ type DetailProps = {
 };
 export function Specimen({
   data,
-  customFields,
+  meta,
   search,
   parent,
   back,
@@ -149,7 +149,7 @@ export function Specimen({
 }: DetailProps) {
   const [deleting, setDeleting] = useState(false);
   const { fields: f, original } = data;
-  const filled = customFields.filter(({ id }) => data.customValues[id]);
+  const filled = meta.customFields.filter(({ id }) => data.customValues[id]);
   const title = f.mineral || t("Ohne Namen", "Unnamed");
   const identifier = title + (f.code ? ` (${f.code})` : "");
   const highlights = useMemo(
@@ -311,6 +311,9 @@ export function Specimen({
             <Suspense fallback={null}>
               <MineralFacts
                 name={f.mineral}
+                meta={meta}
+                refresh={refresh}
+                notify={notify}
                 fields={prefs.factFields}
                 setFields={setFactFields}
               />

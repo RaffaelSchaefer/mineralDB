@@ -1,4 +1,5 @@
 import { t } from "../i18n.ts";
+import type { MineralEdits } from "../mineralEdits";
 import { useEffect, useEffectEvent, useState } from "react";
 import { Button, Spinner } from "@fluentui/react-components";
 import {
@@ -41,6 +42,7 @@ import type { Guides } from "./alignment";
 
 export default function LabelEditor({
   fields,
+  mineralEdits,
   initial,
   initialRow,
   templates,
@@ -51,6 +53,7 @@ export default function LabelEditor({
   mark,
 }: {
   fields: LabelFields;
+  mineralEdits: MineralEdits;
   initial: Draft;
   initialRow: number;
   templates: Saved[];
@@ -111,7 +114,7 @@ export default function LabelEditor({
     selectedFields,
   );
   const entry = ids?.length
-    ? data?.[0] && localSpecimen(data[0], selectedFields)
+    ? data?.[0] && localSpecimen(data[0], selectedFields, mineralEdits)
     : localSample(selectedFields);
   const valid =
     sheet.width > 0 &&

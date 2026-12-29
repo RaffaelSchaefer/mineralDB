@@ -52,13 +52,25 @@ fn label_previews_and_print_proposals_cannot_request_local_fields() -> Result<()
         "prepare_design",
         json!({
             "name":"Test","specimen_id":1,
-            "items":[{"field":"text","text":"{Schrank} {custom:2} {Number}"}]
+            "items":[{"field":"formula"},{"field":"text","text":"{Schrank} {custom:2} {Number}"}]
         }),
     )?;
     let show = json!({"design_id":draft["design_id"]});
     let baseline = label_png(&mut client, show.clone())?;
     set_values(&mut store, 1, json!({"2":"Hinterhaus Z9"}))?;
+    ask(
+        &mut store,
+        json!({
+            "action":"saveMineralEdit","key":"Q102151","name":"Fluorit",
+            "values":{"formula":"SiO₂"},"note":"Private Quelle"
+        }),
+    )?;
     assert!(baseline == label_png(&mut client, show.clone())?);
+    share_custom(&mut store, true)?;
+    assert!(baseline == label_png(&mut client, show.clone())?);
+    let response = client.call("get_specimen", json!({"id":1}))?.to_string();
+    assert!(!response.contains("SiO₂") && !response.contains("Private Quelle"));
+    share_custom(&mut store, false)?;
     for tool in ["show_design", "layout_print"] {
         assert!(client
             .content(
@@ -72,7 +84,9 @@ fn label_previews_and_print_proposals_cannot_request_local_fields() -> Result<()
         json!({"design_id":draft["design_id"],"specimen_ids":[1]}),
     )?;
     let inbox = proposals(&mut store)?.0;
-    assert!(!inbox.to_string().contains("Hinterhaus"));
+    for secret in ["Hinterhaus", "SiO₂", "Private Quelle"] {
+        assert!(!inbox.to_string().contains(secret));
+    }
     assert!(inbox[1]["print"]["rows"][0].get("customValues").is_none());
     Ok(())
 }

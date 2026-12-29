@@ -435,7 +435,7 @@ fn custom_values_match_across_indexes_and_filters_keep_distinct_types() -> Resul
     reindex(&db)?;
     assert_eq!(
         db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))?,
-        9
+        10
     );
     assert_eq!(search(&db, &["Fluor", "12,5 mg"], &[], &[])?, [1]);
     Ok(())

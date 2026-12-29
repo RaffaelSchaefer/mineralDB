@@ -1,5 +1,11 @@
 # Crystal journey – Änderungen
 
+## Noch nicht veröffentlicht
+
+- Über **Kenndaten → Werte ändern** kannst du Referenzwerte korrigieren oder fehlende Angaben ergänzen. Ein Stift am Feld öffnet deinen Wert zum Bearbeiten oder Zurücksetzen. Deine Angaben gelten auch für lokale Etiketten.
+- Bei mehrdeutigen Namen wie „Fluorapophyllit“ bleiben die möglichen Arten getrennt. Die App übernimmt eigene Angaben erst nach deiner Bestätigung für eine später erkannte Art.
+- **Datenbankversion 10** speichert eigene Kenndaten in der Sammlung. Beim ersten Öffnen einer älteren Sammlung erstellt die App im Datenordner eine Sicherung im bisherigen Format. Bewahre sie für einen möglichen Wechsel zurück auf.
+
 ## 1.3.1 – 27. Dezember 2026
 
 ### Eigene Felder auf Etiketten

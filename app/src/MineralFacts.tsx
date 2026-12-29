@@ -9,20 +9,26 @@ import {
 } from "@fluentui/react-components";
 import {
   Info16Regular,
+  Edit16Regular,
+  Add16Regular,
   DataBarHorizontal20Regular,
   ChevronRight16Regular,
 } from "@fluentui/react-icons";
 import CompositionChart from "./CompositionChart";
 import FactFieldPicker from "./FactFieldPicker";
 import { fieldLabel, type FactField } from "./factFields";
-import { dates as referenceDates, mineralInfo } from "./mineralInfo";
+import { propertyText } from "./propertyText";
+import {
+  dates as referenceDates,
+  mineralInfo,
+  mineralReference,
+} from "./mineralInfo";
+import { catalogueName, type EditableFact } from "./mineralEdits";
+import { editableFields } from "./mineralDraft";
+import { MineralEditor } from "./MineralEditor";
+import type { Meta, Notice } from "./api";
 
 type Info = NonNullable<ReturnType<typeof mineralInfo>>;
-
-function referenceName(entry: Info["entry"]) {
-  if (language() === "de" || !entry.english) return entry.name;
-  return entry.english.replace(/^[a-z]/, (c) => c.toUpperCase());
-}
 
 function Hardness({ value }: { value: string }) {
   const [min, max = min] = value.replaceAll(",", ".").split("–").map(Number);
@@ -42,8 +48,26 @@ function Hardness({ value }: { value: string }) {
   );
 }
 
+function SourceRow({
+  subject,
+  source,
+  detail,
+}: {
+  subject: string;
+  source: string;
+  detail?: string;
+}) {
+  return (
+    <div>
+      <dt>{subject}</dt>
+      <dd>{source}</dd>
+      {detail && <dd className="sourceDetail">{detail}</dd>}
+    </div>
+  );
+}
+
 function Source({ info }: { info: Info }) {
-  const { entry, book, code, extra, chemistry } = info;
+  const { entry, book, code, extra, chemistry, edit } = info;
   const dates = referenceDates();
   return (
     <Popover
@@ -67,76 +91,174 @@ function Source({ info }: { info: Info }) {
         aria-label={t("Quellen der Kenndaten", "Mineral property sources")}
         tabIndex={0}
       >
-        <strong>
-          {referenceName(entry)} · {entry.id}
-        </strong>
-        <p>
-          {t(
-            "Referenzdaten zur Mineralart. Deine Stufe kann davon abweichen. Die Angaben werden offline geladen.",
-            "Offline reference data for the mineral species. Your specimen may differ.",
-          )}
-        </p>
-        <ul>
-          <li>
-            Wikidata · {t("Grunddaten vom", "Basic properties as of")}{" "}
-            {dates.catalogue}
-            {extra &&
-              t(
-                ", IMA und Kristallographie vom ",
-                ", IMA and crystallography as of ",
-              ) + dates.properties}
-          </li>
-          {language() === "en" && entry.english && (
-            <li>Wikidata · English name as of {dates.english}</li>
-          )}
-          {code && (
-            <li>
-              {t(
-                "Systematik · Wikidata und Wikipedia (de), Stand",
-                "Classification · Wikidata and German Wikipedia as of",
-              )}{" "}
-              {dates.classifications}.{" "}
-              {t(
-                "Eine Lapis-Gruppe kann mehrere Minerale enthalten.",
-                "A Lapis group may include several minerals.",
+        <div className="sourceTitle">
+          <h2>
+            {entry ? catalogueName(entry, language() === "en") : info.name}
+          </h2>
+          {entry && <span>Wikidata {entry.id}</span>}
+        </div>
+        {edit && (
+          <section className="personalFacts">
+            <h3>
+              <Edit16Regular aria-hidden="true" />
+              {t("Eigene Angaben", "Custom values")}
+            </h3>
+            <dl>
+              {editableFields.map((field) => {
+                const value = edit.values[field];
+                if (!value) return null;
+                return (
+                  <div key={field}>
+                    <dt>{fieldLabel(field)}</dt>
+                    <dd>
+                      {propertyText(field, value)}
+                      {field === "density" && "\u00a0g/cm³"}
+                    </dd>
+                  </div>
+                );
+              })}
+            </dl>
+            {edit.note && <p>{edit.note}</p>}
+          </section>
+        )}
+        {(entry || chemistry) && (
+          <section>
+            <h3>{t("Quellen und Datenstand", "Sources and dates")}</h3>
+            <dl className="sourceList">
+              {entry && (
+                <SourceRow
+                  subject={t("Grunddaten", "Basic properties")}
+                  source="Wikidata"
+                  detail={dates.catalogue}
+                />
               )}
-            </li>
-          )}
-          {extra?.revision && (
-            <li>
-              Wikipedia (de) ·{" "}
-              {t("Infobox Mineral, Version", "Mineral infobox, revision")}{" "}
-              {extra.revision} · CC BY-SA 4.0
+              {language() === "en" && entry?.english && (
+                <SourceRow
+                  subject="English name"
+                  source="Wikidata"
+                  detail={dates.english}
+                />
+              )}
+              {extra && (
+                <SourceRow
+                  subject={t(
+                    "IMA und Kristallographie",
+                    "IMA and crystallography",
+                  )}
+                  source="Wikidata"
+                  detail={dates.properties}
+                />
+              )}
+              {code && (
+                <SourceRow
+                  subject={t("Systematik", "Classification")}
+                  source={t(
+                    "Wikidata und Wikipedia (de)",
+                    "Wikidata and German Wikipedia",
+                  )}
+                  detail={dates.classifications}
+                />
+              )}
+              {extra?.revision && (
+                <SourceRow
+                  subject={t("Infobox Mineral", "Mineral infobox")}
+                  source={t(
+                    "Wikipedia (de), CC BY-SA 4.0",
+                    "German Wikipedia, CC BY-SA 4.0",
+                  )}
+                  detail={t("Version ", "Revision ") + extra.revision}
+                />
+              )}
+              {book && (
+                <SourceRow
+                  subject={
+                    t(
+                      "Dichte, Gitterparameter und Z",
+                      "Density, unit cell parameters and Z",
+                    ) +
+                    (book.optics
+                      ? t(", optische Eigenschaften", ", optical properties")
+                      : "")
+                  }
+                  source={"Handbook of Mineralogy, " + book.source + ".pdf"}
+                />
+              )}
+              {(entry?.id === "Q171917" || entry?.id === "Q178397") && (
+                <SourceRow
+                  subject={t("Mohs-Skala", "Mohs scale")}
+                  source="US National Park Service"
+                />
+              )}
+              {chemistry && (
+                <SourceRow
+                  subject={t("Elementmassen", "Atomic weights")}
+                  source="CIAAW"
+                  detail="2024"
+                />
+              )}
+            </dl>
+          </section>
+        )}
+        {entry && (
+          <div className="sourceNotes">
+            <p>
+              {t(
+                "Die Offline-Daten gelten für die Mineralart. Deine Stufe kann davon abweichen.",
+                "Offline data refers to the mineral species. Your specimen may differ.",
+              )}
+              {code?.lapisGroup &&
+                t(
+                  " Eine Lapis-Gruppe kann mehrere Minerale enthalten.",
+                  " A Lapis group may include several minerals.",
+                )}
               {language() === "en" &&
-                " · Some descriptions are shown in the original German."}
-            </li>
-          )}
-          {chemistry && (
-            <li>{t("Elementmassen", "Atomic weights")} · CIAAW 2024</li>
-          )}
-          {book && (
-            <li>
-              Handbook of Mineralogy · {book.source}.pdf ·{" "}
+                extra?.revision &&
+                " Some descriptions are shown in the original German."}
+            </p>
+            <p>
               {t(
-                "Dichte, Gitterparameter und Z",
-                "Density, unit cell parameters and Z",
+                "Einstellungen → Allgemein → Lizenzhinweise",
+                "Settings → General → License notices",
               )}
-              {book.optics &&
-                t(", optische Eigenschaften", ", optical properties")}
-            </li>
-          )}
-          {(entry.id === "Q171917" || entry.id === "Q178397") && (
-            <li>{t("Mohs-Skala", "Mohs scale")} · US National Park Service</li>
-          )}
-        </ul>
-        <p>
-          {t(
-            "Weitere Nachweise unter „Einstellungen → Allgemein → Lizenzhinweise“.",
-            "For more sources, see Settings → General → License notices.",
-          )}
-        </p>
+            </p>
+          </div>
+        )}
       </PopoverSurface>
     </Popover>
+  );
+}
+
+function PossibleSpecies({
+  matches,
+  expanded,
+}: {
+  matches: Info["matches"];
+  expanded: boolean;
+}) {
+  const names = matches.map((m) => catalogueName(m, language() === "en"));
+  const stem = names[0].slice(0, names[0].lastIndexOf("-") + 1);
+  const sameStem = stem && names.every((name) => name.startsWith(stem));
+  return (
+    <details className="possibleSpecies" open={expanded}>
+      <summary>
+        {names.length} {t("mögliche Zuordnungen", "possible matches")}
+        <ChevronRight16Regular aria-hidden="true" />
+      </summary>
+      <ul>
+        {names.map((name, index) => (
+          <li key={matches[index].id}>
+            {sameStem ? (
+              <>
+                {stem}
+                <strong>{name.slice(stem.length)}</strong>
+              </>
+            ) : (
+              name
+            )}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
@@ -199,48 +321,137 @@ export default function MineralFacts({
   name,
   fields,
   setFields,
+  meta,
+  refresh,
+  notify,
 }: {
   name: string;
   fields: FactField[];
   setFields: (fields: FactField[]) => void;
+  meta: Meta;
+  refresh: () => void;
+  notify: Notice;
 }) {
-  const info = mineralInfo(name, fields);
-  if (!info) return null;
-  const { entry, groups } = info;
-  const data = fields.includes("composition") && info.chemistry;
+  const [editing, open] = useState<EditableFact | "all">();
+  if (!name.trim()) return null;
+  const info = mineralInfo(name, fields, meta.mineralEdits);
+  const mineral = info ?? mineralReference(name, meta.mineralEdits);
+  const { entry, matches, edit } = mineral;
+  const display = entry
+    ? catalogueName(entry, language() === "en")
+    : mineral.name;
+  const groups = info?.groups ?? [];
+  const data = fields.includes("composition") && info?.chemistry;
+  const ambiguous = matches.length > 1;
+  const pencil = t("Eigener Wert", "Custom value");
   return (
-    <article className="mineralFacts" key={entry.id}>
-      <div className="detailHeading">
+    <article className="mineralFacts">
+      <div
+        className={info ? "detailHeading factValuesHeading" : "detailHeading"}
+      >
         <h2>{t("Kenndaten", "Mineral properties")}</h2>
-        {referenceName(entry).toLowerCase() !== name.trim().toLowerCase() && (
-          <span className="mineralAlias">{referenceName(entry)}</span>
+        {entry && display.toLowerCase() !== name.trim().toLowerCase() && (
+          <span className="mineralAlias">{display}</span>
         )}
-        <div className="factActions">
-          <FactFieldPicker compact fields={fields} save={setFields} />
-          <Source info={info} />
-        </div>
+        {(info || ambiguous) && (
+          <div className="factActions">
+            <Button
+              size="small"
+              appearance="subtle"
+              className="editFactsButton"
+              icon={info ? <Edit16Regular /> : <Add16Regular />}
+              onClick={() => open("all")}
+            >
+              {info
+                ? t("Werte ändern", "Edit values")
+                : t("Werte ergänzen", "Add values")}
+            </Button>
+            {info && (
+              <>
+                <FactFieldPicker compact fields={fields} save={setFields} />
+                <Source info={info} />
+              </>
+            )}
+          </div>
+        )}
       </div>
+      {!info && (
+        <p>
+          {ambiguous
+            ? t(
+                "„" +
+                  name +
+                  "“ ist mehrdeutig. Eigene Werte gelten nur für diesen Namen.",
+                "“" +
+                  name +
+                  "” has several matches. Custom values apply only to this name.",
+              )
+            : t(
+                "Für „" + name + "“ gibt es im Verzeichnis keinen Eintrag.",
+                "There is no catalogue entry for “" + name + "”.",
+              )}
+        </p>
+      )}
+      {edit && !entry && (
+        <p>
+          {t(
+            "Eigene Angaben nur für „" + display + "“.",
+            "Custom values for “" + display + "” only.",
+          )}{" "}
+          {matches.length === 1 &&
+            t(
+              "Neuer Katalogtreffer. Prüfe die Zuordnung unter „Werte ändern“.",
+              "New catalogue match. Review it under “Edit values”.",
+            )}
+        </p>
+      )}
       {groups.map((group) => (
         <dl key={group[0].field}>
-          {group.map(({ field, label, value }) => (
-            <div
-              key={field}
-              className={
-                field === "cell" ||
-                (field === "formula" && value.length > 10) ||
-                value.length > 34
-                  ? "longFact"
-                  : undefined
-              }
-            >
-              <dt>{label}</dt>
-              <FactValue field={field} value={value} system={entry.system} />
-            </div>
-          ))}
+          {group.map(({ field, label, value }) => {
+            const own = editableFields.find(
+              (k) => k === field && edit?.values[k],
+            );
+            return (
+              <div
+                key={field}
+                className={
+                  field === "cell" ||
+                  (field === "formula" && value.length > 10) ||
+                  value.length > 34
+                    ? "longFact"
+                    : undefined
+                }
+              >
+                <dt>
+                  {label}
+                  {own && (
+                    <Button
+                      size="small"
+                      appearance="subtle"
+                      className="ownFact"
+                      title={pencil}
+                      aria-label={
+                        label +
+                        " · " +
+                        t("Eigenen Wert bearbeiten", "Edit custom value")
+                      }
+                      icon={<Edit16Regular />}
+                      onClick={() => open(own)}
+                    />
+                  )}
+                </dt>
+                <FactValue
+                  field={field}
+                  value={value}
+                  system={mineral.values.system}
+                />
+              </div>
+            );
+          })}
         </dl>
       ))}
       {data && <CompositionPanel data={data} />}
-      {!groups.length && !data && (
+      {info && !groups.length && !data && (
         <p>
           {fields.length
             ? t(
@@ -253,6 +464,28 @@ export default function MineralFacts({
             "Use “Fields” to change the display for all specimens.",
           )}
         </p>
+      )}
+      {ambiguous && <PossibleSpecies matches={matches} expanded={!edit} />}
+      {!info && !ambiguous && (
+        <Button
+          appearance="subtle"
+          className="addFacts"
+          icon={<Add16Regular />}
+          onClick={() => open("all")}
+        >
+          {t("Kenndaten ergänzen", "Add properties")}
+        </Button>
+      )}
+      {editing && (
+        <MineralEditor
+          initialField={editing === "all" ? undefined : editing}
+          mineral={mineral}
+          fields={fields}
+          meta={meta}
+          refresh={refresh}
+          notify={notify}
+          close={() => open(undefined)}
+        />
       )}
     </article>
   );
