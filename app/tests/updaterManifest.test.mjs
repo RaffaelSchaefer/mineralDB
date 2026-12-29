@@ -55,3 +55,66 @@ test("updater manifest rejects an empty AppImage signature", () => {
   const unsigned = { ...appImage, signature: " \n" };
   assert.throws(() => updaterManifest([exe, app, unsigned], "v0.2.0", "o/r"));
 });
+
+const changelog = `# Crystal journey
+
+## Noch nicht veröffentlicht
+### In Arbeit <!-- en: In progress -->
+
+## 1.3.10 – 30. Dezember 2026
+### Neuere Funktion <!-- en: Newer feature -->
+
+## 1.3.1 – 27. Dezember 2026
+### Eigene Felder auf Etiketten <!-- en: Custom fields on labels -->
+- Eine Funktion, kein Fehler.
+### Fehlerbehebungen
+- Erster Fehler
+  - Detail
+  - Zweites Detail
+- Zweiter Fehler
+#### Hinweise
+- Keine weitere Korrektur.
+### Spalten auswählen <!-- en: Choose columns -->
+
+## 1.3.0 – 26. Dezember 2026
+### Fehlerbehebungen
+- Ein Fehler
+
+## 1.2.0 – 25. Dezember 2026
+### Alte Überschrift
+### Unvollständig <!-- en: -->
+- Eine Fehlerbehebung im Fließtext.
+`;
+
+function manifestFor(tag) {
+  return updaterManifest(
+    [exe, app, appImage],
+    tag,
+    "o/r",
+    new Date(0),
+    changelog,
+  );
+}
+
+test("preview uses the exact release and counts only top-level fixes", () => {
+  assert.deepEqual(manifestFor("v1.3.1").preview, {
+    features: [
+      { de: "Eigene Felder auf Etiketten", en: "Custom fields on labels" },
+      { de: "Spalten auswählen", en: "Choose columns" },
+    ],
+    fixes: 2,
+  });
+});
+
+test("preview supports releases with only features or only fixes", () => {
+  assert.deepEqual(manifestFor("v1.3.10").preview, {
+    features: [{ de: "Neuere Funktion", en: "Newer feature" }],
+    fixes: 0,
+  });
+  assert.deepEqual(manifestFor("v1.3.0").preview, { features: [], fixes: 1 });
+});
+
+test("manifest omits the preview for missing or unannotated releases", () => {
+  for (const tag of ["v1.3.1-beta.1", "v1.2.0", "v1.1.0"])
+    assert.equal("preview" in manifestFor(tag), false);
+});

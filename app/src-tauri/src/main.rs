@@ -3,6 +3,7 @@ mod labels;
 
 use anyhow::Context;
 use crystal_journey::{files, Language, Request, Store};
+use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
 use tauri::{Manager, State};
 use tauri_plugin_updater::UpdaterExt;
@@ -47,12 +48,40 @@ async fn photo(
     .map_err(|e| e.to_string())?
 }
 
+#[derive(Serialize)]
+struct AvailableUpdate {
+    version: String,
+    preview: Option<UpdatePreview>,
+}
+
+#[derive(Deserialize, Serialize)]
+struct UpdatePreview {
+    features: Vec<UpdateFeature>,
+    fixes: u32,
+}
+
+#[derive(Deserialize, Serialize)]
+struct UpdateFeature {
+    de: String,
+    en: String,
+}
+
+fn available_update(version: String, manifest: &serde_json::Value) -> AvailableUpdate {
+    AvailableUpdate {
+        version,
+        // Auch ältere Manifeste und solche mit ungültiger Vorschau bleiben installierbar.
+        preview: UpdatePreview::deserialize(&manifest["preview"]).ok(),
+    }
+}
+
 // Die Liste der Versionen (latest.json) liegt am neuesten Release auf GitHub. Das Plugin prüft
 // jedes Paket gegen plugins.updater.pubkey, Vorabversionen überspringt releases/latest.
 #[tauri::command]
-async fn check_update(app: tauri::AppHandle) -> Result<Option<String>, String> {
+async fn check_update(app: tauri::AppHandle) -> Result<Option<AvailableUpdate>, String> {
     let update = app.updater().map_err(update_error)?.check().await;
-    Ok(update.map_err(update_error)?.map(|update| update.version))
+    Ok(update
+        .map_err(update_error)?
+        .map(|update| available_update(update.version, &update.raw_json)))
 }
 
 #[tauri::command]
@@ -130,4 +159,37 @@ fn main() {
         ])
         .run(context)
         .expect("Crystal journey konnte nicht gestartet werden");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{json, to_value};
+    use tauri_plugin_updater::RemoteRelease;
+
+    #[test]
+    fn update_preview_is_optional_and_independent_of_the_installer() {
+        let mut manifest = json!({
+            "version": "2.0.0",
+            "platforms": {
+                "darwin-aarch64": {"url": "https://example.org/app.tar.gz", "signature": "test"}
+            }
+        });
+        let read = |raw: &serde_json::Value| {
+            let release = RemoteRelease::deserialize(raw).unwrap();
+            to_value(available_update(release.version.to_string(), raw)).unwrap()
+        };
+        let without_preview = json!({"version": "2.0.0", "preview": null});
+        assert_eq!(read(&manifest), without_preview);
+        manifest["preview"] = json!({"features": [], "fixes": -1});
+        assert_eq!(read(&manifest), without_preview);
+        manifest["preview"] = json!({
+            "features": [{"de": "Eigene Felder", "en": "Custom fields"}],
+            "fixes": 3
+        });
+        assert_eq!(
+            read(&manifest),
+            json!({"version": "2.0.0", "preview": manifest["preview"]})
+        );
+    }
 }

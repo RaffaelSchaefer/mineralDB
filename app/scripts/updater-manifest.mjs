@@ -12,8 +12,37 @@ const PLATFORMS = [
   { suffix: ".AppImage", keys: ["linux-x86_64-appimage", "linux-x86_64"] },
 ];
 
+function updatePreview(changelog, version) {
+  const lines = changelog.split(/\r?\n/);
+  const start = lines.findIndex((line) => line.startsWith(`## ${version} – `));
+  if (start < 0) return;
+
+  const features = [];
+  let fixes = 0;
+  let countingFixes = false;
+  for (const line of lines.slice(start + 1)) {
+    if (/^#{1,2}\s/.test(line)) break;
+    if (/^#{3,6}\s/.test(line)) {
+      countingFixes = line.trimEnd() === "### Fehlerbehebungen";
+      const feature = line.match(
+        /^###\s+(\S.*?)\s+<!--\s*en:\s*(\S.*?)\s*-->\s*$/,
+      );
+      if (feature) features.push({ de: feature[1], en: feature[2] });
+    } else if (countingFixes && /^-\s+\S/.test(line)) {
+      fixes++;
+    }
+  }
+  if (features.length || fixes) return { features, fixes };
+}
+
 /** @param {{ name: string; signature: string }[]} bundles Dateiname und Inhalt der .sig. */
-export function updaterManifest(bundles, tag, repo, date = new Date()) {
+export function updaterManifest(
+  bundles,
+  tag,
+  repo,
+  date = new Date(),
+  changelog = "",
+) {
   const platforms = {};
   for (const { name, signature: rawSignature } of bundles) {
     const platform = PLATFORMS.find(({ suffix }) => name.endsWith(suffix));
@@ -24,8 +53,11 @@ export function updaterManifest(bundles, tag, repo, date = new Date()) {
   }
   if (Object.keys(platforms).length !== PLATFORMS.length * 2)
     throw new Error("Nicht jede Plattform hat ein signiertes Bundle.");
+  const version = tag.replace(/^v/, "");
+  const preview = updatePreview(changelog, version);
   return {
-    version: tag.replace(/^v/, ""),
+    version,
+    ...(preview && { preview }),
     pub_date: date.toISOString(),
     platforms,
   };
@@ -42,5 +74,10 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
         signature: await readFile(join(directory, `${file}.sig`), "utf8"),
       })),
   );
-  console.log(JSON.stringify(updaterManifest(bundles, tag, repo), null, 2));
+  const changelog = await readFile(
+    new URL("../../CHANGELOG.md", import.meta.url),
+    "utf8",
+  );
+  const manifest = updaterManifest(bundles, tag, repo, new Date(), changelog);
+  console.log(JSON.stringify(manifest, null, 2));
 }
