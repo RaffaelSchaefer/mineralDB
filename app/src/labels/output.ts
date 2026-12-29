@@ -1,6 +1,7 @@
 import { language, localizeError, t } from "../i18n.ts";
 import { invoke } from "@tauri-apps/api/core";
 import { number, request, useQuery } from "../api.ts";
+import type { MineralEdits } from "../mineralEdits";
 import { labelQuery, localSpecimen, type LocalLabelRow } from "./specimen.ts";
 import { usedFields, type LabelFields } from "./customText.ts";
 import { inspectJob, type Prepared } from "./preflight.ts";
@@ -21,6 +22,7 @@ export async function prepare(
   signal: AbortSignal,
   status: (text: string) => void,
   fields?: LabelFields,
+  mineralEdits?: MineralEdits,
 ) {
   const rows: Specimen[] = [];
   const selected = fields && usedFields([template.design], fields);
@@ -41,7 +43,9 @@ export async function prepare(
           "The collection has changed. Reopen the editor.",
         ),
       );
-    rows.push(...entries.map((row) => localSpecimen(row, selected)));
+    rows.push(
+      ...entries.map((row) => localSpecimen(row, selected, mineralEdits)),
+    );
     status(
       t(
         `${number(rows.length)} von ${number(ids.length)} ${ids.length === 1 ? "Stufe" : "Stufen"} geladen`,

@@ -29,7 +29,9 @@ import {
   inspectLabel,
   smallMarks,
 } from "../src/labels/preflight.ts";
-import { specimen } from "../src/labels/specimen.ts";
+import { localSpecimen, specimen } from "../src/labels/specimen.ts";
+import { preview as assistantPreview } from "../src/labels/mcp.ts";
+import { prepare } from "../src/labels/output.ts";
 import { builtin } from "../src/labels/templates.ts";
 
 const metrics = {
@@ -84,6 +86,100 @@ test("print fields come from the offline reference, never from a previous specim
     assert.equal(unknown[key], "");
   setLanguage("en");
   assert.equal(specimen(row).system, "cubic");
+});
+
+test("local labels resolve corrections by species or exact name without exposing notes to printing or MCP", (t) => {
+  t.after(() => setLanguage("de"));
+  const mineralEdits = {
+    Q13089: {
+      name: "Arsenoklasit",
+      values: { lapis: "VII/B.11-010", system: "monoklin" },
+      note: "Privat",
+    },
+    "name:fluorapophyllit": {
+      name: "Fluorapophyllit",
+      values: { formula: "Eigene Angabe" },
+      note: "",
+    },
+  };
+  const label = (mineral) =>
+    localSpecimen({ ...row, mineral }, undefined, mineralEdits);
+  const local = label("Arsenoklasit");
+  assert.equal(local.lapisGroup, false);
+  assert.match(printText(builtin("Systematik"), local), /Lapis VII\/B\.11-010/);
+  assert.doesNotMatch(JSON.stringify(local), /Privat/);
+  setLanguage("en");
+  assert.equal(label("Arsenoklasit").system, "monoclinic");
+  assert.equal(label("Fluorapophyllit").formula, "Eigene Angabe");
+  assert.notEqual(label("Fluorapophyllit-(K)").formula, "Eigene Angabe");
+  const input = { ...row, mineral: "Fluorapophyllit", mineralEdits };
+  assert.equal(specimen(input).formula, "");
+  const layout = {
+    design: {
+      name: "Test",
+      preset: "Leere Fläche",
+      box_size_mm: { width: 60, height: 30 },
+    },
+    items: [{ field: "text", text: "Test {Formula}" }],
+  };
+  const drawing = JSON.parse(
+    assistantPreview(
+      JSON.stringify({ layout, row: input, mineralEdits }),
+      metrics.measure,
+    ),
+  );
+  assert.deepEqual(
+    drawing.marks.map((m) => m.text),
+    ["Test"],
+  );
+});
+
+test("the local preview and the checked drawing used for PDF and print share edited values for aliases", async (t) => {
+  const input = { ...row, id: 42, mineral: "Flussspat" };
+  const edits = {
+    Q102151: {
+      name: "Fluorit",
+      values: { formula: "CaF2", strunz: "3.AB.26" },
+      note: "Privat",
+    },
+  };
+  globalThis.window = {
+    __TAURI_INTERNALS__: {
+      invoke: async (_, { req }) => {
+        assert.deepEqual(req, { action: "labelRows", ids: [42] });
+        return [input];
+      },
+    },
+  };
+  t.after(() => {
+    delete globalThis.window;
+  });
+  const template = builtin("Systematik");
+  const { design, sheet } = template;
+  const layout = planSheet(sheet, 1, "cut");
+  const checked = await prepare(
+    [42],
+    template,
+    layout,
+    metrics,
+    new AbortController().signal,
+    () => {},
+    undefined,
+    edits,
+  );
+  const local = localSpecimen(input, undefined, edits);
+  assert.equal(
+    expandText("{Mineral} {Formel} {Strunz}", local),
+    "Flussspat CaF2 3.AB.26",
+  );
+  const view = drawLabel(
+    template,
+    arrange(design, sheet),
+    local,
+    metrics.measure,
+  );
+  assert.deepEqual(checked.draw(0, layout.page(0)[0]), view.marks);
+  assert.equal(specimen(input).formula, "CaF₂");
 });
 
 test("custom text substitutes allowed names once in both languages and keeps unknown tokens literal", () => {

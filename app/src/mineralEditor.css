@@ -1,0 +1,158 @@
+.confirm.mineralEditor,
+.confirm.mineralChanges {
+  width: min(580px, 94vw);
+  padding: 20px 24px;
+  overflow-wrap: anywhere;
+}
+.mineralEditor form,
+.mineralChanges[open] {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(90vh - 40px);
+}
+.mineralEditor .factPickerHeading h2,
+.mineralChanges .factPickerHeading h2 {
+  margin: 0;
+  font-size: 1.35em;
+  line-height: 1.35;
+}
+.mineralEditor #editFactScope,
+.mineralEditor .editorContents p {
+  margin: 8px 0 14px;
+  color: var(--muted);
+}
+.mineralEditor #editFactScope strong {
+  color: var(--colorNeutralForeground1);
+}
+.mineralEditor .editorContents,
+.mineralChanges .scroll {
+  border-top: 1px solid var(--line);
+  padding: 16px 3px 4px;
+  margin-inline: -3px;
+  min-height: 0;
+  overflow-y: auto;
+}
+.mineralEditor .tools {
+  margin-top: 16px;
+}
+.editorContents h3,
+.editorContents summary {
+  margin: 0;
+  font-size: 1.07em;
+  line-height: 1.4;
+  font-weight: 600;
+}
+.editFacts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 18px;
+  margin: 12px 0 16px;
+  align-items: start;
+}
+.editFacts.codes {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.mineralEditor .fui-Field {
+  grid-template-columns: minmax(0, 1fr);
+}
+.mineralEditor .fui-Input,
+.mineralEditor input,
+.mineralEditor .fui-Select,
+.mineralEditor select {
+  min-width: 0;
+  max-width: 100%;
+}
+.mineralEditor .ownFact {
+  display: inline-flex;
+  color: var(--accent);
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.mineralEditor .fui-Select__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  gap: 6px;
+}
+.mineralEditor .fui-Select:has(.crystal) select {
+  padding-right: 55px;
+}
+.mineralEditor .crystal {
+  color: var(--accent);
+  width: 19px;
+  height: 19px;
+}
+.mineralEditor output {
+  display: block;
+  margin-top: 8px;
+}
+.mineralEditor .fui-Input__contentAfter {
+  white-space: nowrap;
+  font-size: 0.93em;
+  color: var(--muted);
+}
+.mineralEditor .factReset,
+.mineralEditor .editHint {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.93em;
+}
+.factReset > span {
+  display: block;
+}
+.mineralEditor .factReset .fui-Button {
+  padding-inline: 5px;
+  margin-left: -5px;
+  color: var(--accent);
+}
+.mineralEditor details {
+  border-block: 1px solid var(--line);
+  margin-bottom: 14px;
+}
+.mineralEditor summary {
+  padding: 11px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  list-style: none;
+}
+.mineralEditor summary::-webkit-details-marker {
+  display: none;
+}
+.mineralEditor details[open] summary svg {
+  transform: rotate(90deg);
+}
+.mineralEditor .assignment {
+  padding-bottom: 12px;
+}
+.mineralEditor [role="alert"] {
+  margin-top: 8px;
+  color: var(--colorStatusDangerForeground1);
+}
+.confirm.mineralChanges {
+  width: min(470px, 94vw);
+}
+.mineralChanges .scroll {
+  padding-block: 4px;
+  margin-top: 12px;
+}
+.mineralChanges .plain {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+  width: 100%;
+  padding: 10px 6px;
+  border-radius: 4px;
+}
+.mineralChanges .plain:hover {
+  background: var(--colorNeutralBackground1Hover);
+}
+@media (max-width: 540px) {
+  .editFacts,
+  .editFacts.codes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

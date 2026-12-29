@@ -13,6 +13,7 @@ import {
   ChevronRight20Regular,
 } from "@fluentui/react-icons";
 import { number, request } from "../api";
+import type { MineralEdits } from "../mineralEdits";
 import { missingFields, usedFields, type LabelFields } from "./customText";
 import { useLabelRows } from "./output";
 import { Confirm } from "../shared";
@@ -43,6 +44,7 @@ import {
 
 type Props = {
   fields: LabelFields;
+  mineralEdits: MineralEdits;
   navigation: ReactNode;
   collection: () => void;
   openSpecimen: (id: number) => void;
@@ -61,6 +63,7 @@ type Props = {
 
 export default function PrintSetup({
   fields,
+  mineralEdits,
   navigation,
   collection,
   openSpecimen,
@@ -212,7 +215,7 @@ export default function PrintSetup({
       return drawLabel(
         sized,
         boxes,
-        localSpecimen(entry, selectedFields),
+        localSpecimen(entry, selectedFields, mineralEdits),
         metrics.measure,
       );
     });
@@ -225,6 +228,7 @@ export default function PrintSetup({
     first,
     previewError,
     selectedFields,
+    mineralEdits,
   ]);
   const issues = useMemo(() => {
     return labels
@@ -322,6 +326,7 @@ export default function PrintSetup({
         <div className="printBar">
           <PrintActions
             fields={selectedFields}
+            mineralEdits={mineralEdits}
             layout={layout}
             ids={ids}
             template={template}

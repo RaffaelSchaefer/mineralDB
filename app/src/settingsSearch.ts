@@ -244,7 +244,7 @@ const groups: Section[] = [
           "Choose which properties appear for all specimens. The reference data is available offline.",
         ],
         keywords:
-          "Mineral Eigenschaften Felder Wikidata Massenanteil Atomanteil mass fraction atomic fraction fields properties " +
+          "Mineral Eigenschaften Felder eigene Änderungen Werte bearbeiten ergänzen my changes edit values Wikidata Massenanteil Atomanteil mass fraction atomic fraction fields properties " +
           Object.values(fieldLabels).flat().join(" "),
       },
       {
@@ -356,8 +356,8 @@ const groups: Section[] = [
         id: "backup",
         title: ["Sammlung sichern", "Back up collection"],
         hint: [
-          "Enthält Stufen, Papierkorb, Fundorte, Fotopfade, Etikettenliste und Designs. Sichere die Fotodateien separat.",
-          "Includes specimens, trash, localities, photo paths, the label list and designs. Back up photo files separately.",
+          "Enthält Stufen, eigene Kenndaten und Felder, Papierkorb, Fundorte, Fotopfade, Etikettenliste und Designs. Sichere die Fotodateien separat.",
+          "Saves specimens, custom mineral properties and fields, trash, localities, photo paths, the label list and designs. Back up photo files separately.",
         ],
         keywords: "Jetzt sichern Backup Sicherheitskopie SQLite Datenbank",
       },

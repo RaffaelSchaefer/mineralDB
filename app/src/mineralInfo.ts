@@ -1,9 +1,12 @@
 import { propertyText } from "./propertyText.ts";
 import { t, locale } from "./i18n.ts";
-import { catalogue, catalogueDate, englishNamesDate } from "./catalogue.ts";
-import classifications from "./classifications.json" with { type: "json" };
+import { catalogueDate, englishNamesDate } from "./catalogue.ts";
 import properties from "./properties.json" with { type: "json" };
-import { mineralLookup } from "./minerals.ts";
+import {
+  resolveMineral,
+  classificationsDate,
+  type MineralEdits,
+} from "./mineralEdits.ts";
 import { handbook } from "./handbook.ts";
 import { composition } from "./composition.ts";
 import { fieldLabel, type FactField } from "./factFields.ts";
@@ -25,18 +28,28 @@ type Properties = Partial<
     string
   >
 > & { revision?: number };
-type Classification = {
-  lapis?: string;
-  lapisGroup?: string;
-  strunz?: string;
-  dana?: string;
-};
-const codes: Record<string, Classification> = classifications.entries;
 const reference: Record<string, Properties> = properties.entries;
-const lookup = mineralLookup(
-  catalogue,
-  (id) => !!(codes[id] || reference[id] || handbook[id]),
-);
+
+export function mineralReference(
+  name: string,
+  edits: MineralEdits,
+  savedKey?: string,
+) {
+  const resolved = resolveMineral(name, edits, savedKey);
+  const { entry, edit } = resolved;
+  const book = entry && handbook[entry.id];
+  const extra = entry && reference[entry.id];
+  const base = { ...resolved.base, density: book?.density ?? extra?.density };
+  return {
+    ...resolved,
+    book,
+    extra,
+    base,
+    values: { ...base, ...edit?.values },
+  };
+}
+
+export type MineralReference = ReturnType<typeof mineralReference>;
 
 function date(value: string) {
   return new Date(value).toLocaleDateString(locale(), {
@@ -50,20 +63,24 @@ export function dates() {
   return {
     catalogue: date(catalogueDate),
     english: date(englishNamesDate),
-    classifications: date(classifications.date),
+    classifications: date(classificationsDate),
     properties: date(properties.date),
   };
 }
 
-export function mineralInfo(name: string, fields: readonly FactField[]) {
+export function mineralInfo(
+  name: string,
+  fields: readonly FactField[],
+  edits: MineralEdits = {},
+) {
+  const mineral = mineralReference(name, edits);
+  if (!mineral.entry && !mineral.edit) return;
   const decimal = new Intl.NumberFormat(locale(), { maximumFractionDigits: 4 });
-  const entry = lookup(name);
-  if (!entry) return;
-  const { id, formula, system, mohs } = entry;
-  const code = codes[id];
-  const book = handbook[id];
-  const extra = reference[id];
-  const density = book?.density ?? extra?.density;
+  const {
+    book,
+    extra,
+    values: { formula, density },
+  } = mineral;
   const chemistry = fields.some(
     (f) => f === "composition" || f === "mass" || f === "atoms",
   )
@@ -72,15 +89,10 @@ export function mineralInfo(name: string, fields: readonly FactField[]) {
   const values: Partial<Record<FactField, string>> = {
     ...extra,
     ...book?.optics,
-    formula,
-    system,
-    mohs,
+    ...mineral.values,
     density: density && density + " g/cm³",
     cell: book?.cell ?? extra?.cell,
     z: book?.z ?? extra?.z,
-    lapis: code?.lapis ?? code?.lapisGroup,
-    strunz: code?.strunz,
-    dana: code?.dana,
     mass: chemistry && decimal.format(chemistry.mass) + " u",
     atoms: chemistry && decimal.format(chemistry.atoms),
   };
@@ -89,7 +101,7 @@ export function mineralInfo(name: string, fields: readonly FactField[]) {
       const value = values[field];
       if (!value || !fields.includes(field)) return [];
       const label =
-        field === "lapis" && code?.lapisGroup
+        field === "lapis" && mineral.lapisGroup
           ? t("Lapis-Gruppe", "Lapis group")
           : fieldLabel(field);
       return [{ field, label, value: propertyText(field, value) }];
@@ -103,5 +115,5 @@ export function mineralInfo(name: string, fields: readonly FactField[]) {
     rows(["color", "streak", "lustre", "transparency"]),
     rows(["mass", "atoms"]),
   ].filter((group) => group.length);
-  return { entry, groups, chemistry, book, code, extra };
+  return { ...mineral, groups, chemistry };
 }

@@ -11,6 +11,7 @@ import {
 } from "@fluentui/react-icons";
 import { number } from "../api";
 import { t } from "../i18n";
+import type { MineralEdits } from "../mineralEdits";
 import type { Template } from "./design";
 import type { LabelFields } from "./customText";
 import type { Metrics } from "./fonts";
@@ -27,6 +28,7 @@ type Props = {
   metrics: Metrics;
   template: Template;
   fields?: LabelFields;
+  mineralEdits?: MineralEdits;
   disabled: boolean;
   jump: (index: number) => void;
   report: (message: string, error?: boolean) => void;
@@ -168,6 +170,7 @@ export function PrintActions({
   metrics,
   template,
   fields,
+  mineralEdits,
   disabled,
   jump,
   report,
@@ -195,6 +198,7 @@ export function PrintActions({
           controller.signal,
           setProgress,
           fields,
+          mineralEdits,
         ));
       controller.signal.throwIfAborted();
       if (

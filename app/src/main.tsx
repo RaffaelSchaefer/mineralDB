@@ -619,7 +619,7 @@ function App() {
         <Specimen
           key={d.id}
           data={d}
-          customFields={m.customFields}
+          meta={m}
           search={filter}
           parent={pageTitle(page)}
           place={place}
@@ -654,6 +654,7 @@ function App() {
           }
         >
           <LabelStudio
+            mineralEdits={m.mineralEdits}
             customFields={m.customFields}
             order={order}
             keep={keepOrder}

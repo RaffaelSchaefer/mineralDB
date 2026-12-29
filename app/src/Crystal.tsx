@@ -37,6 +37,8 @@ const crystals: Record<string, string[]> = {
   ],
 };
 
+export const crystalSystems = [...Object.keys(crystals), "amorph"];
+
 export function Crystal({ system }: { system: string }) {
   const shape = crystals[system];
   if (!shape) return null;

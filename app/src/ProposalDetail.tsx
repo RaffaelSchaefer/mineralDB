@@ -12,10 +12,9 @@ import {
 } from "@fluentui/react-icons";
 import { amount, type Fields, type Meta, type Place } from "./api";
 import { PlaceResults, specimens } from "./PlaceResults";
-import { catalogue } from "./catalogue";
+import { resolveMineral } from "./mineralEdits";
 import { Crystal } from "./Crystal";
 import { localizeError, t } from "./i18n";
-import { mineralLookup } from "./minerals";
 import { propertyText } from "./propertyText";
 import {
   customDifferences,
@@ -32,7 +31,6 @@ import { acquisitionKind, searchFieldLabel } from "./search";
 const DesignPreview = lazy(() => import("./labels/DesignPreview"));
 const PrintProposal = lazy(() => import("./labels/PrintProposal"));
 
-const lookup = mineralLookup(catalogue);
 type Field = (typeof publicFields)[number] | (typeof privateFields)[number];
 
 function fieldName(field: Field) {
@@ -261,7 +259,8 @@ export function ProposalDetail({
     );
   const { id, before, after, duplicate, stale } = entry;
   const { mineral, code, place } = specimen(entry);
-  const system = showSystem && lookup(mineral)?.system;
+  const system =
+    showSystem && resolveMineral(mineral, meta.mineralEdits).values.system;
   const changed = (field: Field) => before[field] !== after[field];
   const fields = publicFields.filter(
     (field) =>

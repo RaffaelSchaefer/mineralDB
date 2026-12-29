@@ -27,6 +27,7 @@ import {
 import { queued, type Job, type QueueEntry, type Order } from "./order";
 import { migrateDesigns } from "./migrate";
 import { number, request, type CustomField } from "../api";
+import type { MineralEdits } from "../mineralEdits";
 import { localSpecimen } from "./specimen";
 import { usedFields } from "./customText";
 import { useLabelRows } from "./output";
@@ -89,6 +90,7 @@ type Manage = {
 };
 type Props = {
   customFields: CustomField[];
+  mineralEdits: MineralEdits;
   keep: (order: Order | undefined) => void;
   order?: Order;
   print: boolean;
@@ -160,6 +162,7 @@ export default function LabelStudio(props: Props) {
 function Studio({
   initial,
   customFields,
+  mineralEdits,
   order,
   keep,
   print,
@@ -229,7 +232,8 @@ function Studio({
     !printing && !edited && jobReady ? [job.ids[activeIndex]] : null,
     galleryFields,
   );
-  const previewEntry = preview?.[0] && localSpecimen(preview[0], galleryFields);
+  const previewEntry =
+    preview?.[0] && localSpecimen(preview[0], galleryFields, mineralEdits);
   const thumbnailEntry =
     previewEntry ?? (jobReady ? sample() : localSample(galleryFields));
   const nameIssue =
@@ -554,6 +558,7 @@ function Studio({
       {edited ? (
         <LabelEditor
           fields={fields}
+          mineralEdits={mineralEdits}
           initial={edited}
           initialRow={previewRow}
           ids={jobReady ? job.ids : undefined}
@@ -726,6 +731,7 @@ function Studio({
         <Activity mode={printing && !edited ? "visible" : "hidden"}>
           <PrintSetup
             fields={fields}
+            mineralEdits={mineralEdits}
             navigation={navigation}
             collection={collection}
             openSpecimen={openSpecimen}

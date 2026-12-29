@@ -44,6 +44,27 @@ export function localizeError(message: string) {
 }
 
 const nativeErrors = new Map([
+  [
+    "Die Sammlung konnte vor der Aktualisierung nicht gesichert werden.",
+    "Could not back up the collection before updating.",
+  ],
+  [
+    "Die Sammlung konnte nicht aktualisiert werden.",
+    "Could not update the collection.",
+  ],
+  [
+    "Die gespeicherten Kenndaten sind ungültig.",
+    "The saved mineral properties are invalid.",
+  ],
+  [
+    "Bitte die eingegebenen Kenndaten prüfen.",
+    "Check the mineral properties you entered.",
+  ],
+  ["Ungültige Mineralbezeichnung.", "Invalid mineral name."],
+  [
+    "Quelle oder Anmerkung darf höchstens 1.000 Zeichen enthalten.",
+    "The source or note can contain up to 1,000 characters.",
+  ],
   ["Ungültige Etikettengröße.", "Invalid label dimensions."],
   ["Ungültiger Vorbesitz.", "Invalid previous owner."],
   ["Ungültige Designbibliothek.", "Invalid design library."],
@@ -69,6 +90,14 @@ const nativeErrors = new Map([
   [
     "Die Sicherung enthält ungültige Verweise.",
     "The backup contains invalid references.",
+  ],
+  [
+    "Die Sammlung enthält ungültige Verweise.",
+    "The collection contains invalid references.",
+  ],
+  [
+    "Wiederherstellung fehlgeschlagen. KI-Freigaben sind deaktiviert und vorhandene Vorschläge archiviert. Sicherheitskopie",
+    "Restore failed. AI permissions are off and any pending suggestions have been archived. Safety backup",
   ],
   [
     "Ein Feld ist zu lang für Excel. Eine Zelle darf höchstens 32.767 Zeichen enthalten.",

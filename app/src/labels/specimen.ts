@@ -1,22 +1,13 @@
 import type { CustomValues, LabelRow } from "../api";
 import { labelValues, type LabelFields } from "./customText.ts";
-import { mineralLookup } from "../minerals.ts";
-import { catalogue } from "../catalogue.ts";
+import { resolveMineral, type MineralEdits } from "../mineralEdits.ts";
 import { propertyText } from "../propertyText.ts";
-import classifications from "../classifications.json" with { type: "json" };
 import type { Specimen } from "./design";
 
-const codes: Record<
-  string,
-  { lapis?: string; lapisGroup?: string; strunz?: string; dana?: string }
-> = classifications.entries;
-const lookup = mineralLookup(catalogue, (id) => !!codes[id]);
-
-export function specimen(row: LabelRow): Specimen {
+function labelSpecimen(row: LabelRow, mineralEdits?: MineralEdits): Specimen {
   const { code, mineral, place, country, form, companions, year, provenance } =
     row;
-  const entry = lookup(mineral);
-  const classification = entry && codes[entry.id];
+  const { values, lapisGroup } = resolveMineral(mineral, mineralEdits);
   return {
     code,
     mineral,
@@ -26,16 +17,20 @@ export function specimen(row: LabelRow): Specimen {
     companions,
     year,
     provenance,
-    formula: entry?.formula?.replace(/\s*\*\s*(?=[^*]*H₂O)/gu, "·") ?? "",
-    system: propertyText("system", entry?.system ?? ""),
-    lapis: classification?.lapis ?? classification?.lapisGroup ?? "",
-    lapisGroup: !!classification?.lapisGroup,
-    strunz: classification?.strunz ?? "",
+    formula: values.formula?.replace(/\s*\*\s*(?=[^*]*H₂O)/gu, "·") ?? "",
+    system: propertyText("system", values.system ?? ""),
+    lapis: values.lapis ?? "",
+    lapisGroup,
+    strunz: values.strunz ?? "",
   };
 }
 
-// Dieser Pfad ist nur für lokale Designs. Vorschläge und MCP verwenden
-// weiterhin specimen(), auch wenn die Eingabe zusätzliche Schlüssel enthält.
+// Vorschläge und MCP erhalten ausschließlich mitgelieferte Kenndaten,
+// selbst wenn in der Eingabe weitere Schlüssel vorhanden sind.
+export function specimen(row: LabelRow): Specimen {
+  return labelSpecimen(row);
+}
+
 export type LocalLabelRow = LabelRow & { customValues?: CustomValues };
 
 export function labelQuery(ids: number[], fields?: LabelFields) {
@@ -50,8 +45,9 @@ export function labelQuery(ids: number[], fields?: LabelFields) {
 export function localSpecimen(
   row: LocalLabelRow,
   fields?: LabelFields,
+  mineralEdits?: MineralEdits,
 ): Specimen {
-  const entry = specimen(row);
+  const entry = labelSpecimen(row, mineralEdits);
   if (fields?.size && row.customValues)
     entry.custom = labelValues(fields, row.customValues);
   return entry;

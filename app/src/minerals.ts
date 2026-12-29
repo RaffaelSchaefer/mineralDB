@@ -57,14 +57,16 @@ const variants = new Map([
   ["zinckenit", "Zinkenit"],
 ]);
 
-export function mineralLookup(
-  entries: Mineral[],
-  hasDetails?: (id: string) => boolean,
-) {
+export function mineralNameKey(name: string) {
+  return clean(name).toLowerCase();
+}
+
+// Auch eine Art ohne hinterlegte Eigenschaften hat eine eindeutige Identität.
+export function mineralCandidates(entries: Mineral[]) {
   const names = new Map<string, Mineral>();
-  const aliases = new Map<string, Mineral | null>();
+  const aliases = new Map<string, Mineral[]>();
   for (const entry of entries) {
-    const key = clean(entry.name).toLowerCase();
+    const key = mineralNameKey(entry.name);
     names.set(key, entry);
     if (key.endsWith(", gediegen")) {
       const element = key.split(",")[0];
@@ -77,19 +79,31 @@ export function mineralLookup(
         labels.push(entry.english.replace(/^native | \(native\)$/iu, ""));
     }
     for (const alias of labels) {
-      const alt = clean(alias).toLowerCase();
-      const other = aliases.get(alt);
-      aliases.set(alt, other === undefined || other === entry ? entry : null);
+      const alt = mineralNameKey(alias);
+      const matches = aliases.get(alt);
+      if (!matches) aliases.set(alt, [entry]);
+      else if (!matches.includes(entry)) matches.push(entry);
     }
   }
   for (const [variant, name] of variants) {
     const entry = names.get(name.toLowerCase());
     if (entry && !names.has(variant)) names.set(variant, entry);
   }
+  return (key: string): readonly Mineral[] => {
+    const exact = names.get(key);
+    return exact ? [exact] : (aliases.get(key) ?? []);
+  };
+}
+
+export function mineralLookup(
+  entries: Mineral[],
+  hasDetails?: (id: string) => boolean,
+) {
+  const candidates = mineralCandidates(entries);
   return (name: string): Mineral | undefined => {
-    const key = clean(name).toLowerCase();
-    // Ambiguous aliases, including names shared across languages, stay unresolved.
-    const entry = names.get(key) ?? aliases.get(key);
+    const matches = candidates(mineralNameKey(name));
+    if (matches.length !== 1) return;
+    const entry = matches[0];
     if (
       entry &&
       (entry.formula || entry.system || entry.mohs || hasDetails?.(entry.id))
