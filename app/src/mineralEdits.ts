@@ -1,9 +1,9 @@
 import { catalogue } from "./catalogue.ts";
 import classifications from "./classifications.json" with { type: "json" };
 import { mineralCandidates, mineralNameKey, type Mineral } from "./minerals.ts";
-import type { fieldGroups } from "./factFields.ts";
+import type { editableFields } from "./factFields.ts";
 
-export type EditableFact = (typeof fieldGroups)[0 | 1][1][number];
+export type EditableFact = (typeof editableFields)[number];
 export type MineralValues = Partial<Record<EditableFact, string>>;
 export type MineralEdit = {
   name: string;

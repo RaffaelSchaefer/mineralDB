@@ -39,6 +39,8 @@ https://creativecommons.org/licenses/by-sa/4.0/
 https://de.wikipedia.org/w/index.php?oldid=272649538 (Lapis)
 https://de.wikipedia.org/w/index.php?oldid=273002277 (Strunz)
 https://de.wikipedia.org/w/index.php?oldid=273000427 (Dana)
+The optional Dana class names follow the divisions in Dana's New Mineralogy,
+8th edition (1997), as listed by WebMineral at https://webmineral.com/danaclass.shtml
 Article revisions for each mineral are recorded in properties.json
 and scripts/classifications.revisions.json in the source distribution.
 For the article and contributor history, replace N with its revision number
