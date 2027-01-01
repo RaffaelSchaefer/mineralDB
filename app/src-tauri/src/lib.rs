@@ -4,6 +4,7 @@ mod countries;
 mod custom_fields;
 mod feedback;
 pub mod files;
+mod html_export;
 pub mod import;
 pub mod index;
 pub mod label_data;
@@ -69,6 +70,7 @@ pub struct Store {
     import_folder: Option<PathBuf>,
     /// Fotos, die der letzte Lauf des Fotoindex keiner Stufe zuordnen konnte.
     unassigned: Vec<index::Unassigned>,
+    html: Option<html_export::Export>,
 }
 
 #[derive(Deserialize)]
@@ -232,6 +234,7 @@ pub enum Request {
     Export {
         ids: Vec<i64>,
     },
+    HtmlExport(html_export::Action),
 }
 
 const DATABASE: &str = "Mineralien.sqlite";
@@ -282,6 +285,7 @@ impl Store {
             table: None,
             import_folder: None,
             unassigned: Vec::new(),
+            html: None,
         })
     }
     pub fn photo_path(&self, id: i64) -> Result<PathBuf> {
@@ -311,6 +315,7 @@ impl Store {
         };
         let safety = files::restore(&mut self.db, &path, &self.folder)?;
         self.unassigned.clear();
+        self.html = None;
         self.picked.clear();
         self.import_folder = None;
         self.table = None;
@@ -363,6 +368,7 @@ impl Store {
             Find { filter } => json!(catalog::find(db, filter)?),
             FilterValues { field, term } => json!(catalog::filter_values(db, field, &term)?),
             Rows { ids } => json!(catalog::rows(db, ids)?),
+            HtmlExport(action) => action.execute(db, &mut self.html, lang)?,
             LabelRows { ids } => label_data::rows(db, &ids)?,
             LabelRowsWithFields { ids, field_ids } => {
                 label_data::rows_with_fields(db, &ids, &field_ids)?

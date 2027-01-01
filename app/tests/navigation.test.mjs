@@ -172,6 +172,7 @@ test("optional features default to enabled and older device preferences are pres
     "mapEnabled",
     "labelsEnabled",
     "excelEnabled",
+    "htmlEnabled",
   ])
     assert.equal(fresh[key], true);
   assert.equal(fresh.language, "de");
@@ -198,6 +199,8 @@ test("optional features default to enabled and older device preferences are pres
     labelsEnabled: false,
     excelEnabled: false,
   });
+  saved = JSON.stringify({ htmlEnabled: false });
+  assert.deepEqual(getPrefs(), { ...fresh, htmlEnabled: false });
 });
 
 test("disabled pages disappear from both directions of navigation", () => {

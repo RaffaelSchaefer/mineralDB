@@ -78,6 +78,7 @@ const featureIcons: Partial<Record<Setting["id"], typeof Map20Regular>> = {
   mapEnabled: Map20Regular,
   labelsEnabled: Tag20Regular,
   excelEnabled: ArrowExportLtr20Regular,
+  htmlEnabled: Code20Regular,
 };
 
 // Der Assistent startet das Programm selbst und spricht über stdin und stdout mit ihm.

@@ -230,6 +230,16 @@ const groups: Section[] = [
         ],
         keywords: "Auswahl xlsx Tabelle exportieren selection spreadsheet",
       },
+      {
+        id: "htmlEnabled",
+        title: ["Liste als HTML", "HTML export in the list"],
+        hint: [
+          "Speichere Treffer oder markierte Stufen als Webgalerie mit Fotos.",
+          "Save results or selected specimens as a web gallery with photos.",
+        ],
+        keywords:
+          "Mineralienkabinett Webseite Auswahl exportieren Base64 offline website export selection",
+      },
     ],
   },
   {

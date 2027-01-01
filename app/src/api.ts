@@ -126,6 +126,7 @@ export type Features = {
   mapEnabled: boolean;
   labelsEnabled: boolean;
   excelEnabled: boolean;
+  htmlEnabled: boolean;
 };
 export type Prefs = Features & {
   language: Language;

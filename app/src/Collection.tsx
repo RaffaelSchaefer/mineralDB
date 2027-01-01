@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -24,6 +26,7 @@ import {
   ArrowUp16Regular,
   ArrowDown16Regular,
   ChevronRight20Regular,
+  Code20Regular,
   Image16Regular,
   Link16Regular,
   ImageMultipleRegular,
@@ -60,6 +63,8 @@ import { collectionColumns } from "./collectionColumns";
 import { ColumnPicker } from "./ColumnPicker";
 import { formatCustomValue } from "./customFields";
 import { listOrder } from "./navigation";
+
+const HtmlExport = lazy(() => import("./HtmlExport"));
 
 function sortLabel(label: string) {
   return t(`Nach ${label} sortieren`, `Sort by ${label.toLowerCase()}`);
@@ -137,6 +142,7 @@ export default function Collection({
   scrollRef,
 }: Props) {
   const [exporting, setExporting] = useState(false);
+  const [htmlIds, setHtmlIds] = useState<number[]>();
   const list = useRef<HTMLDivElement>(null);
   const left = useRef(0);
   const focusSort = useRef(false);
@@ -278,7 +284,8 @@ export default function Collection({
           "Show specimens with photos first",
         );
   const arrow = f.desc ? <ArrowDown16Regular /> : <ArrowUp16Regular />;
-  const selectable = features.excelEnabled || features.labelsEnabled;
+  const selectable =
+    features.excelEnabled || features.htmlEnabled || features.labelsEnabled;
   const full = ids?.length && ids.length === selection.size;
   const exportCount = selection.size || ids?.length || 0;
   const exportLabel =
@@ -312,6 +319,16 @@ export default function Collection({
   };
   return (
     <section className="collection">
+      {htmlIds && (
+        <Suspense fallback={null}>
+          <HtmlExport
+            ids={htmlIds}
+            meta={meta}
+            notify={notify}
+            close={() => setHtmlIds(undefined)}
+          />
+        </Suspense>
+      )}
       {zoom && viewer.data?.photos.length ? (
         <PhotoViewer
           photos={viewer.data.photos}
@@ -357,6 +374,22 @@ export default function Collection({
                   : selection.size
                     ? t("Auswahl als Excel", "Selection to Excel")
                     : t("Treffer als Excel", "Results to Excel")}
+              </Button>
+            )}
+            {features.htmlEnabled && (
+              <Button
+                appearance="subtle"
+                disabled={!ids?.length || exporting}
+                icon={<Code20Regular />}
+                title={t(
+                  `${exportLabel} als Webgalerie exportieren`,
+                  `Export ${exportLabel} as a web gallery`,
+                )}
+                onClick={() => ids && setHtmlIds(listOrder(ids, selection))}
+              >
+                {selection.size
+                  ? t("Auswahl als HTML", "Selection to HTML")
+                  : t("Treffer als HTML", "Results to HTML")}
               </Button>
             )}
             {features.labelsEnabled && (

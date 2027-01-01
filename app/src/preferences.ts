@@ -7,6 +7,7 @@ export const defaultPrefs: Prefs = {
   mapEnabled: true,
   labelsEnabled: true,
   excelEnabled: true,
+  htmlEnabled: true,
   language: "de",
   theme: "light",
   size: 1,

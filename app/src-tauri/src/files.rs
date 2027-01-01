@@ -9,7 +9,7 @@ use std::io::{Cursor, Write};
 use std::path::{Path, PathBuf};
 use tempfile::NamedTempFile;
 
-fn new_file(path: &Path) -> Result<NamedTempFile> {
+pub(crate) fn new_file(path: &Path) -> Result<NamedTempFile> {
     ensure!(
         !path.exists(),
         "Der Dateiname ist schon vergeben. Bitte einen neuen Namen wählen."
