@@ -125,6 +125,21 @@ export function Artwork({
               {mark.text}
             </text>
           );
+        if (mark.kind === "photo")
+          return (
+            <image
+              key={i}
+              href={mark.source}
+              x={mark.box.x}
+              y={mark.box.y}
+              width={mark.box.w}
+              height={mark.box.h}
+              preserveAspectRatio={
+                mark.fit === "cover" ? "xMidYMid slice" : "xMidYMid meet"
+              }
+              overflow="hidden"
+            />
+          );
         if (mark.kind === "logo") {
           const props = {
             x: mark.box.x,
@@ -264,7 +279,7 @@ export function Canvas({
   const positions = preview
     ? boxes.map((box, i) => (i === preview.index ? preview.box : box))
     : boxes;
-  const { marks, empty, qrProblem } = preview
+  const { marks, empty, qrProblem, photoProblem } = preview
     ? drawLabel(template, positions, rows[0], measure)
     : labels[0];
   function offset(e: PointerEvent<HTMLButtonElement>, current: Drag) {
@@ -320,7 +335,10 @@ export function Canvas({
         {empty && (
           <span className="labelEmpty">
             {qrProblem ||
-              (design.items.some((i) => i.visible && i.custom)
+              photoProblem ||
+              (design.items.some(
+                (i) => i.visible && (i.custom || i.field === "photo"),
+              )
                 ? t(
                     "Für diese Stufe fehlen die gewählten Angaben.",
                     "This specimen has no values for the selected fields.",

@@ -19,7 +19,7 @@ import { useLabelRows } from "./output";
 import { Confirm } from "../shared";
 import { LabelProof, PrintPreview, SheetLocator } from "./Artwork";
 import { mm } from "./Controls";
-import { drawLabel } from "./design";
+import { drawLabel, usesPhoto } from "./design";
 import type { Metrics } from "./fonts";
 import { inspectLabel, labelLayouts } from "./preflight";
 import { localSpecimen } from "./specimen";
@@ -190,9 +190,10 @@ export default function PrintSetup({
     () => usedFields([draft.design], fields),
     [draft.design, fields],
   );
-  const { data, error } = useLabelRows(
+  const { data, error, photos } = useLabelRows(
     layout.error ? null : visible,
     selectedFields,
+    usesPhoto(draft.design),
   );
   const previewError =
     layout.error ||
@@ -215,12 +216,13 @@ export default function PrintSetup({
       return drawLabel(
         sized,
         boxes,
-        localSpecimen(entry, selectedFields, mineralEdits),
+        localSpecimen(entry, selectedFields, mineralEdits, photos?.[i]),
         metrics.measure,
       );
     });
   }, [
     data,
+    photos,
     template,
     metrics,
     sizes,

@@ -48,6 +48,30 @@ async fn photo(
     .map_err(|e| e.to_string())?
 }
 
+// Nur für lokale Etiketten. None bedeutet kein sichtbares Foto, ein
+// Lesefehler führt zu einem Hinweis im Druckauftrag.
+#[tauri::command]
+async fn label_photo(state: State<'_, Database>, id: i64) -> Result<Option<String>, &'static str> {
+    use base64::{prelude::BASE64_STANDARD, Engine};
+    let db = state.inner().clone();
+    const ERROR: &str = "Stufenfoto nicht verfügbar.";
+    tauri::async_runtime::spawn_blocking(move || {
+        let path = db
+            .lock()
+            .map_err(|_| ERROR)?
+            .label_photo_path(id)
+            .map_err(|_| ERROR)?;
+        let Some(path) = path else { return Ok(None) };
+        let bytes = files::label_image(&path).map_err(|_| ERROR)?;
+        Ok(Some(format!(
+            "data:image/jpeg;base64,{}",
+            BASE64_STANDARD.encode(bytes)
+        )))
+    })
+    .await
+    .map_err(|_| ERROR)?
+}
+
 #[derive(Serialize)]
 struct AvailableUpdate {
     version: String,
@@ -153,6 +177,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             request,
             photo,
+            label_photo,
             labels::label_pdf,
             check_update,
             install_update

@@ -4,6 +4,7 @@ import {
   Add20Regular,
   AlignCenterHorizontal20Regular,
   AlignCenterVertical20Regular,
+  Camera20Regular,
   Dismiss20Regular,
   Delete20Regular,
   EyeOff20Regular,
@@ -30,12 +31,14 @@ import {
   textItem,
   type Box,
   type Field,
+  type Item,
   type Specimen,
 } from "./design";
 import { customTitle } from "./customText";
 import type { Sheet } from "./sheet";
 import {
   GraphicControls,
+  ImageFit,
   QrControls,
   type ImageInput,
 } from "./GraphicControls";
@@ -47,10 +50,11 @@ function fieldName(field: Field) {
 }
 
 function fieldPriority(field: Field) {
-  return field === "logo" || field === "qr" ? 0 : 1;
+  return ["photo", "logo", "qr"].includes(field) ? 0 : 1;
 }
 
 function FieldIcon({ field }: { field: Field }) {
+  if (field === "photo") return <Camera20Regular />;
   if (field === "logo") return <Image20Regular />;
   if (field === "qr") return <QrCode20Regular />;
   if (field === "rule") return <LineHorizontal120Regular />;
@@ -82,6 +86,25 @@ export function FieldList({
       return ids?.length === 1 ? ids[0] : null;
     }),
   );
+  function fieldSubtitle(item: Item) {
+    if (item.field === "rule") return;
+    if (item.field === "logo")
+      return design.logo
+        ? t("Eigenes Bild", "Custom image")
+        : t("Kristall", "Crystal");
+    if (item.field === "photo") {
+      if (!entry) return;
+      if (entry.photo === null)
+        return t("Foto nicht verfügbar", "Photo unavailable");
+      if (!entry.photo) return t("Kein sichtbares Foto", "No visible photo");
+      return item.fit === "cover"
+        ? t("Ausfüllen", "Fill")
+        : t("Einpassen", "Fit");
+    }
+    return (
+      (entry && fieldText(item, design, entry)) || t("Keine Angabe", "No value")
+    );
+  }
   function restore(i: number) {
     const { field, text, custom } = items[i];
     const title = custom
@@ -148,15 +171,7 @@ export function FieldList({
           const title = item.custom
             ? customTitle(item.custom, definitions)
             : fieldName(field);
-          const value = entry && fieldText(item, design, entry);
-          const subtitle =
-            field === "logo"
-              ? design.logo
-                ? t("Eigenes Bild", "Custom image")
-                : t("Kristall", "Crystal")
-              : field === "rule"
-                ? undefined
-                : value || t("Keine Angabe", "No value");
+          const subtitle = fieldSubtitle(item);
           const hide = t(`${title} ausblenden`, `Hide ${title}`);
           return (
             <div
@@ -254,18 +269,30 @@ export function Inspector({
   box,
   sheet,
   entry,
+  properties,
   loadImage,
   loadingImage,
   ...edit
 }: EditProps &
   ImageInput & {
     sheet: Sheet;
+    properties: boolean;
     box?: Box;
     entry?: Specimen;
   }) {
   const { selection, design, select, update, patch } = edit;
   const item = design.items[selection];
   const image = { design, patch, loadImage, loadingImage };
+  const photoControls = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    // Beim Hinzufügen oder im schmalen Fenster verschwindet der fokussierte Knopf.
+    if (!properties || !photoControls.current) return;
+    const active = document.activeElement;
+    if (active === document.body || !active?.getClientRects().length)
+      photoControls.current
+        .querySelector<HTMLButtonElement>('button[aria-pressed="true"]')
+        ?.focus();
+  }, [selection, properties]);
   const title = item?.custom
     ? customTitle(item.custom, edit.fields)
     : item
@@ -297,7 +324,20 @@ export function Inspector({
               {item.field === "logo" && (
                 <GraphicControls {...image} kind="logo" />
               )}
-              {item.field === "qr" ? (
+              {item.field === "photo" ? (
+                <div className="graphicControl" ref={photoControls}>
+                  <ImageFit
+                    value={item.fit ?? "contain"}
+                    change={(fit) => update(selection, { fit })}
+                  />
+                  <small>
+                    {t(
+                      "Pro Stufe erscheint der erste sichtbare Favorit, sonst das erste sichtbare Foto. Ohne sichtbares Foto bleibt das Feld leer.",
+                      "Each label shows the first visible favorite or, if none, the first visible photo. If no photos are visible, the field stays blank.",
+                    )}
+                  </small>
+                </div>
+              ) : item.field === "qr" ? (
                 <QrControls {...edit} code={entry?.code} />
               ) : (
                 <FieldTools {...edit} sheet={sheet} />

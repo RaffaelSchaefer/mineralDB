@@ -79,6 +79,7 @@ export function inspectLabel(
   page: number,
 ): Issue | undefined {
   const reasons = smallMarks([label]);
+  if (label.photoProblem) reasons.unshift(label.photoProblem);
   if (label.empty)
     reasons.unshift(
       t(

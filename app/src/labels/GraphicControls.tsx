@@ -17,6 +17,42 @@ export type ImageInput = {
   loadingImage?: ImageKind;
 };
 
+type Fit = "cover" | "contain";
+
+export function ImageFit({
+  value,
+  change,
+}: {
+  value: Fit;
+  change: (fit: Fit) => void;
+}) {
+  return (
+    <fieldset
+      className="studioSwitch"
+      aria-label={t("Bildanpassung", "Image fit")}
+    >
+      <button
+        type="button"
+        className="plain"
+        aria-pressed={value === "cover"}
+        title={t("Ränder bei Bedarf beschneiden", "Crop the edges if needed")}
+        onClick={() => change("cover")}
+      >
+        {t("Ausfüllen", "Fill")}
+      </button>
+      <button
+        type="button"
+        className="plain"
+        aria-pressed={value === "contain"}
+        title={t("Ganzes Bild anzeigen", "Show the entire image")}
+        onClick={() => change("contain")}
+      >
+        {t("Einpassen", "Fit")}
+      </button>
+    </fieldset>
+  );
+}
+
 function Opacity({
   value,
   change,
@@ -117,32 +153,10 @@ export function GraphicControls({
         />
       </label>
       {!logo && bg && (
-        <fieldset
-          className="studioSwitch"
-          aria-label={t("Bildanpassung", "Image fit")}
-        >
-          <button
-            type="button"
-            className="plain"
-            aria-pressed={bg.fit === "cover"}
-            title={t(
-              "Etikett ausfüllen und Ränder beschneiden",
-              "Fill the label and crop the edges",
-            )}
-            onClick={() => patch({ background: { ...bg, fit: "cover" } })}
-          >
-            {t("Ausfüllen", "Fill")}
-          </button>
-          <button
-            type="button"
-            className="plain"
-            aria-pressed={bg.fit === "contain"}
-            title={t("Ganzes Bild anzeigen", "Show the entire image")}
-            onClick={() => patch({ background: { ...bg, fit: "contain" } })}
-          >
-            {t("Einpassen", "Fit")}
-          </button>
-        </fieldset>
+        <ImageFit
+          value={bg.fit}
+          change={(fit) => patch({ background: { ...bg, fit } })}
+        />
       )}
       {logo && source && (
         <Opacity

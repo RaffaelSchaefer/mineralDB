@@ -19,6 +19,7 @@ export const fields = {
   provenance: () => t("Vorbesitz", "Previous owner"),
   caption: () => t("Sammlungsname", "Collection name"),
   logo: () => "Logo",
+  photo: () => t("Stufenfoto", "Specimen photo"),
   qr: () => t("QR-Code", "QR code"),
   rule: () => t("Trennlinie", "Divider"),
   text: () => t("Freitext", "Custom text"),
@@ -26,6 +27,8 @@ export const fields = {
 export type Field = keyof typeof fields;
 export type Specimen = Omit<LabelRow, "id"> & {
   custom?: LabelValues;
+  // Nur im lokalen Druckauftrag. Ohne sichtbares Foto undefined, bei Lesefehler null.
+  photo?: string | null;
   formula: string;
   system: string;
   lapis: string;
@@ -81,6 +84,7 @@ export type Item = {
   color: string;
   // Frei gesetzte Positionen und Größen in Prozent des Etiketts.
   box?: Box;
+  fit?: "contain" | "cover";
   withCompanions?: boolean;
   custom?: CustomText;
 };
@@ -109,7 +113,8 @@ export function isPresetName(key: string) {
     (p) => p.toLowerCase() === key || presetNames[p].toLowerCase() === key,
   );
 }
-export const maxDesignItems = 500;
+// Auch bisher voll belegte Designs erhalten das zusätzliche Standardfeld.
+export const maxDesignItems = 501;
 export type Design = {
   preset: (typeof presets)[number];
   items: Item[];
@@ -127,7 +132,10 @@ export type Template = {
   marks: boolean;
   ruler?: boolean;
 };
-export const isText = (f: Field) => !["logo", "rule", "qr"].includes(f);
+export const isText = (f: Field) =>
+  !["logo", "photo", "rule", "qr"].includes(f);
+export const usesPhoto = (design: Design) =>
+  design.items.some((item) => item.visible && item.field === "photo");
 export const scale = (s: Sheet, design: Design) =>
   design.preset === "Sammlungsdose"
     ? Math.min(1, s.width / 28, s.height / 28)
@@ -249,6 +257,20 @@ export function arrange(design: Design, sheet: Sheet): Box[] {
   const qr = active("qr"),
     rule = active("rule");
   const ratio = sheet.height / sheet.width;
+  const photo = active("photo");
+  // Auch ohne Foto bleiben die Textspalten für alle Stufen gleich breit.
+  function reservePhoto(
+    x: number,
+    y: number,
+    width: number,
+    h: number,
+    hasText: boolean,
+  ) {
+    if (photo < 0) return width;
+    const w = hasText ? Math.min(width * 0.42, h * ratio) : width;
+    boxes[photo] = { x: x + width - w, y, w, h };
+    return hasText ? width - w - 2 : 0;
+  }
   if (design.preset === "Sammlungsdose") {
     // Feste Fußzeilen wie auf den Dosen. Der Mittelteil darf bei schmalen
     // Etiketten vollständig für einen mehrzeiligen Fundort genutzt werden.
@@ -303,6 +325,7 @@ export function arrange(design: Design, sheet: Sheet): Box[] {
           "mineral",
           "provenance",
           "logo",
+          "photo",
           "qr",
           "rule",
         ].includes(item.field)
@@ -310,12 +333,19 @@ export function arrange(design: Design, sheet: Sheet): Box[] {
           : -1,
       )
       .filter((i) => i >= 0);
+    const width = reservePhoto(
+      inset,
+      top,
+      100 - inset - right,
+      bottom - top,
+      body.length > 0,
+    );
     const weight = (i: number) => (design.items[i].field === "place" ? 4 : 1);
     const unit =
       (bottom - top) / (body.reduce((sum, i) => sum + weight(i), 0) || 1);
     for (const i of body) {
       const h = weight(i) * unit;
-      boxes[i] = { x: inset, y: top, w: 100 - inset - right, h };
+      boxes[i] = { x: inset, y: top, w: width, h };
       top += h;
     }
     return boxes.map((box, i) => design.items[i].box ?? box);
@@ -350,11 +380,15 @@ export function arrange(design: Design, sheet: Sheet): Box[] {
     width -= w + 2;
   }
   const weights: number[] = design.items.map(({ field, visible }) => {
-    if (!visible || ["code", "caption", "logo", "qr", "rule"].includes(field))
+    if (
+      !visible ||
+      ["code", "caption", "logo", "photo", "qr", "rule"].includes(field)
+    )
       return 0;
     return field === "mineral" ? 2 : field === "place" ? 1.4 : 1;
   });
   const totalWeight = weights.reduce((sum, n) => sum + n, 0);
+  width = reservePhoto(5, top, width, 94 - top, totalWeight > 0);
   let unit = (94 - top) / (totalWeight || 1);
   // Bei freier Gestaltung bleiben die ersten Textfelder gut verschiebbar.
   if (design.preset === "Leere Fläche") {
@@ -431,7 +465,8 @@ export type Mark =
       stroke?: number;
       qr?: boolean;
     }
-  | { kind: "logo"; box: Box };
+  | { kind: "logo"; box: Box }
+  | { kind: "photo"; box: Box; source: string; fit: "contain" | "cover" };
 
 // Alle Zeichenpositionen in mm. Vorschau und PDF verwenden dieselben Messwerte.
 function fitText(
@@ -688,7 +723,7 @@ function qrCode(design: Design, box: Box, value: string): Mark[] {
 // Feldliste und Ausdruck verwenden denselben aufgelösten Wert.
 export function fieldText(item: Item, design: Design, row: Specimen) {
   const { field } = item;
-  if (field === "logo" || field === "rule") return "";
+  if (field === "logo" || field === "photo" || field === "rule") return "";
   if (field === "qr") return qrContent(row.code, design.qrLink).value;
   let value: string;
   if (field === "text")
@@ -756,6 +791,7 @@ export function drawLabel(
   if (design.frame === "double") frame(isBox ? 1.2 : 1.35, 0.1);
   let decorationCount = marks.length;
   let qrProblem: string | undefined;
+  let photoProblem: string | undefined;
   design.items.forEach((item, index) => {
     if (!item.visible) return;
     const box = physical(boxes[index], sheet);
@@ -763,6 +799,19 @@ export function drawLabel(
     if (field === "logo") {
       if (design.logo && design.logoOpacity === 0) return;
       marks.push(design.logo ? { kind: "logo", box } : crystal(box, color));
+    } else if (field === "photo") {
+      if (row.photo)
+        marks.push({
+          kind: "photo",
+          box,
+          source: row.photo,
+          fit: item.fit ?? "contain",
+        });
+      else if (row.photo === null)
+        photoProblem = t(
+          "Das Stufenfoto kann nicht geladen werden. Das Bildfeld bleibt leer.",
+          "The specimen photo could not be loaded. The photo field will be blank.",
+        );
     } else if (field === "rule") {
       decorationCount++;
       marks.push({
@@ -797,7 +846,12 @@ export function drawLabel(
     (design.background?.opacity ?? 0) > 0 &&
     !design.items.some((item) => item.visible);
   const empty = marks.length === decorationCount && !graphicOnly;
-  return { marks, empty, ...(qrProblem && { qrProblem }) };
+  return {
+    marks,
+    empty,
+    ...(qrProblem && { qrProblem }),
+    ...(photoProblem && { photoProblem }),
+  };
 }
 
 // Schnittmarken reichen nie in das Nachbaretikett. Bei bündigen Etiketten

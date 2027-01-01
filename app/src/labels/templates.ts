@@ -85,6 +85,30 @@ function valid(value: unknown): value is Draft {
         return false;
       seen.add(i.field);
       const b = i.box;
+      // Das dynamische Bild gehört nie ins Design, auch nicht beim Reimport.
+      if (
+        i.field === "photo" &&
+        (i.text !== "" ||
+          (i.fit !== undefined && i.fit !== "contain" && i.fit !== "cover") ||
+          Object.keys(i).some(
+            (key) =>
+              ![
+                "field",
+                "text",
+                "font",
+                "visible",
+                "bold",
+                "align",
+                "size",
+                "color",
+                "box",
+                "fit",
+              ].includes(key),
+          ) ||
+          (b &&
+            Object.keys(b).some((key) => !["x", "y", "w", "h"].includes(key))))
+      )
+        return false;
       return (
         Object.hasOwn(fields, i.field) &&
         typeof i.font === "string" &&

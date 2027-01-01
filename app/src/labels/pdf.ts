@@ -70,7 +70,7 @@ export async function makePdf(
 
     // Bildrahmen in mm mit Ursprung links unten, auch im gedrehten Etikett.
     async function paintImage(
-      layer: "Logo" | "Background",
+      layer: "Logo" | "Background" | "Photo",
       source: string,
       { x, y, w, h }: Box,
       opacity = 1,
@@ -79,10 +79,16 @@ export async function makePdf(
       if (opacity === 0) return;
       let image = images.get(source);
       if (!image) {
-        image = await doc.embedPng(source);
+        image =
+          layer === "Photo"
+            ? await doc.embedJpg(source)
+            : await doc.embedPng(source);
         images.set(source, image);
       }
-      const name = PDFName.of(layer);
+      // Bildnamen gelten für die ganze Seite. Jede Stufe kann ein anderes Foto haben.
+      const name = PDFName.of(
+        layer === "Photo" ? layer + image.ref.objectNumber : layer,
+      );
       page.node.setXObject(name, image.ref);
       let graphicsState: PDFName | undefined;
       if (opacity < 1) {
@@ -123,15 +129,19 @@ export async function makePdf(
     // Der PDF-Ursprung liegt links unten. SVG-Pfade kehrt pdf-lib selbst um.
     async function paint(items: Mark[], left: number, top: number) {
       for (const mark of items) {
-        if (mark.kind === "logo") {
-          if (!design.logo) continue;
+        if (mark.kind === "logo" || mark.kind === "photo") {
           const { x, y, w, h } = mark.box;
-          await paintImage(
-            "Logo",
-            design.logo,
-            { x: left + x, y: top - y - h, w, h },
-            design.logoOpacity,
-          );
+          const box = { x: left + x, y: top - y - h, w, h };
+          if (mark.kind === "photo")
+            await paintImage(
+              "Photo",
+              mark.source,
+              box,
+              1,
+              mark.fit === "cover",
+            );
+          else if (design.logo)
+            await paintImage("Logo", design.logo, box, design.logoOpacity);
           continue;
         }
         const x = (left + mark.x) * pt;
