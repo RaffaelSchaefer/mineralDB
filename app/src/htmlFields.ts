@@ -96,6 +96,7 @@ export function htmlCard(row: HtmlRow, meta: Meta, fields: HtmlField[]) {
   const details: [string, string][] = [];
   let title = "";
   let subtitle = "";
+  let place = "";
   const facts = fields.flatMap((f) => (f.group === "facts" ? [f.key] : []));
   const info = facts.length
     ? mineralInfo(row.mineral, facts, meta.mineralEdits)
@@ -129,7 +130,8 @@ export function htmlCard(row: HtmlRow, meta: Meta, fields: HtmlField[]) {
       if (value) details.push([label, value]);
     } else if (key === "mineral") title = row.mineral;
     else if (key === "code") subtitle = row.code;
+    else if (key === "place") place = row.place;
     else if (row[key]) details.push([label, row[key]]);
   }
-  return { id: row.id, title, subtitle, details };
+  return { id: row.id, title, subtitle, place, details };
 }

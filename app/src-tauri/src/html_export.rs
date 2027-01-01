@@ -68,6 +68,7 @@ pub struct Card {
     id: i64,
     title: String,
     subtitle: String,
+    place: String,
     details: Vec<(String, String)>,
 }
 
@@ -199,6 +200,7 @@ impl Export {
         for mut card in cards {
             scrub(&mut card.title, &mut self.redacted);
             scrub(&mut card.subtitle, &mut self.redacted);
+            scrub(&mut card.place, &mut self.redacted);
             for (label, value) in &mut card.details {
                 scrub(label, &mut self.redacted);
                 scrub(value, &mut self.redacted);

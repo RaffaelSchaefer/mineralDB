@@ -69,11 +69,15 @@ Bei leerer Sammlung erklärt der Rundgang, wie du Stufen anlegst, Fotos hinzufü
 5. Vergleiche beide Größen in der Vorschau. Blättere durch die Stufen und öffne ein Bild per Klick oder mit **Tab** und **Enter**. Prüfe private Angaben, Freitexte, sichtbare Bildinhalte und Hinweise zu fehlenden Fotos. Zeilen mit erkannten Dateipfaden entfallen. Unlesbare Bilder und Bilder über 128 MiB Dateigröße, 16.384 Pixel je Seite oder 256 MiB dekodierter Bilddaten werden übersprungen.
 6. Wähle bei **Speichern …** einen neuen Dateinamen. Vorhandene Dateien bleiben erhalten. Öffne die HTML-Datei zum Prüfen direkt im Browser. Die Galerie funktioniert offline und passt sich der Bildschirmgröße und dem Farbschema des Browsers an.
 
+Auf breiten Bildschirmen kannst du bei mehreren Stufen zwischen **Ausstellung** und **Raster** wechseln. Auf dem Smartphone stehen Foto und Beschriftung untereinander. Klicke auf ein Foto oder drücke **Enter**, um es ganz zu sehen. Scrolle für weitere Aufnahmen derselben Stufe. Mit **Esc** oder dem Kreuz kehrst du an die gleiche Stelle zurück. Ältere Browser ohne Popover-Unterstützung zeigen die Fotos direkt untereinander.
+
 **Eine HTML-Datei** enthält die Fotos als Base64. Zum Weitergeben reicht die Datei. **HTML mit Bildordner** verlinkt die JPEG-Kopien relativ. Kopiere den neu angelegten Ordner `images-…` unverändert neben die HTML-Datei. Diese Variante eignet sich besonders für viele Bilder.
 
 Die App lädt nichts hoch. Für eine eigene Website kannst du die Dateien später selbst auf deinen Webspace kopieren und die Galerie etwa mit `<a href="Mineralien.html">Mein Mineralienkabinett</a>` verlinken. Passe den Dateinamen an. Die Galerie braucht weder Crystal journey noch eine Datenbank.
 
 **English** · In **Collection**, use **Selection to HTML** for checked specimens or **Results to HTML** for all current matches in list order. Choose public fields and photos, then check the preview, privacy warnings and file sizes. **Single HTML file** embeds the photos. If you choose **HTML with image folder**, keep the new `images-…` folder next to the file when moving or uploading it. Open the HTML file directly in a browser to check it offline. Nothing is uploaded automatically.
+
+With multiple specimens on a wide screen, switch between **Exhibition** and **Grid**. On phones the label follows the photo. Click a photo or press **Enter** to enlarge it, scroll for more views of that specimen and press **Esc** to return. Older browsers without popover support show all photos inline.
 
 ## Eigene Felder
 

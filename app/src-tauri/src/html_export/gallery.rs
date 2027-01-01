@@ -1,5 +1,6 @@
 use super::{Card, Options};
 use crate::Language;
+use base64::{prelude::BASE64_STANDARD, Engine};
 use std::io::{self, Write};
 
 fn escape(value: &str) -> String {
@@ -50,32 +51,54 @@ pub(super) fn start(
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="x-dns-prefetch-control" content="off">
 <title>{title}</title>
-<style>{}</style>
+<style>{}
+header::after {{ background-image: url("data:image/webp;base64,{}"); }}
+</style>
 <style media="{dark_media}">
   :root {{
-    --paper: #0b1920;
-    --ink: #e0eeef;
-    --accent: #88d9cc;
-    --muted: #abc0c3;
-    --line: #32474c;
+    color-scheme: dark;
+    --paper: #0e1b1b;
+    --cover: #173432;
+    --ink: #edf8f4;
+    --accent: #9cdecd;
+    --muted: #b0c9c4;
+    --line: #36514e;
   }}
+  header::after {{ filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen; }}
 </style>
 </head>
 <body>
-<header>
-<svg viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">
-  <path d="M25 35V19L44 3 57 23 54 42 70 30 74 52 59 68 37 77 13 65 5 41 9 23Z"/>
-  <path d="M25 19L37 26 57 23M37 26L44 3M37 26V77L25 35 17 45 9 23M5 41L17 45 37 77 54 42 60 51 70 30M74 52L60 51 37 77"/>
-  <path fill="currentColor" opacity=".14" stroke="none" d="M37 26L57 23 54 42 37 77ZM17 45L5 41 13 65 37 77ZM60 51L74 52 59 68 37 77Z"/>
-</svg>
-<h1>{title}</h1><span>{count} {unit}</span>"#,
+<header><div><h1>{title}</h1>"#,
         lang.t("de", "en"),
         include_str!("gallery.css"),
+        BASE64_STANDARD.encode(include_bytes!("quartz.webp")),
     )?;
     if !description.is_empty() {
         write!(out, "<p>{}</p>", escape(description))?;
     }
-    writeln!(out, "</header><main>")
+    write!(
+        out,
+        r#"</div></header>
+<div class="toolbar"><strong>{count} {unit}</strong>"#
+    )?;
+    if *count > 1 {
+        write!(
+            out,
+            r#"<fieldset>
+<legend class="sr">{}</legend>
+<label><input type="radio" name="view" checked><span>
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9V7l10-5 10 5v2H2Zm3 3v6m4.7-6v6m4.6-6v6m4.7-6v6M2 21h20"/></svg>
+{}</span></label>
+<label><input type="radio" name="view" id="grid"><span>
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>
+{}</span></label>
+</fieldset>"#,
+            lang.t("Ansicht", "View"),
+            lang.t("Ausstellung", "Exhibition"),
+            lang.t("Raster", "Grid"),
+        )?;
+    }
+    writeln!(out, "</div><main>")
 }
 
 pub(super) fn card<W: Write>(
@@ -95,23 +118,32 @@ pub(super) fn card<W: Write>(
     };
     write!(out, "<article>")?;
     if photos > 0 {
-        let open = if photos == 1 {
-            lang.t("Ganzes Foto", "Full photo").to_owned()
-        } else {
-            format!("{} {}", photos, lang.t("Fotos", "photos"))
-        };
         // Nur vom Export erzeugte URLs. Auch beim Vergrößern bleibt jedes JPEG
         // genau einmal im Dokument, selbst bei eingebetteten Fotos.
-        write!(out, "<details><summary><img src=\"")?;
+        write!(
+            out,
+            r#"<figure><div popover id="photo-{index}"><button type="button" popovertarget="photo-{index}"><img src=""#
+        )?;
         source(out, 0)?;
         write!(
             out,
             r#"" alt="{title}" loading="lazy">
-<span><span class="expand">{open}</span><span class="collapse">{}</span>
-<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-<path d="M2 9v5h5m2-12h5v5M2 14L14 2"/></svg></span></summary>"#,
-            lang.t("Einklappen", "Collapse"),
+<span class="zoom"><span class="sr">
+<span class="expand">{}</span><span class="collapse">{}</span></span>
+<svg viewBox="0 0 24 24" aria-hidden="true">
+<path class="expand" d="M4 14v6h6m4-16h6v6M4 20 20 4"/>
+<path class="collapse" d="M4 4l16 16M4 20 20 4"/></svg></span>"#,
+            lang.t("Ganzes Foto", "Full photo"),
+            lang.t("Schließen", "Close"),
         )?;
+        if photos > 1 {
+            write!(
+                out,
+                r#"<span class="count">{photos} {}</span>"#,
+                lang.t("Fotos", "photos")
+            )?;
+        }
+        write!(out, "</button>")?;
         for i in 1..photos {
             write!(out, "<img src=\"")?;
             source(out, i)?;
@@ -122,13 +154,22 @@ pub(super) fn card<W: Write>(
                 i + 1,
             )?;
         }
-        write!(out, "</details>")?;
+        write!(out, "</div></figure>")?;
     }
-    write!(out, "<h2>{title}")?;
+    write!(out, "<div><h2>{title}")?;
     if !card.title.is_empty() && !card.subtitle.is_empty() {
         write!(out, " <small>{}</small>", escape(&card.subtitle))?;
     }
     write!(out, "</h2>")?;
+    if !card.place.is_empty() {
+        write!(
+            out,
+            r#"<p class="place"><svg viewBox="0 0 24 24" aria-hidden="true">
+<path d="M21 10c0 6-9 12-9 12S3 16 3 10a9 9 0 0 1 18 0Z"/><circle cx="12" cy="10" r="3"/></svg><span><span class="sr">{} </span>{}</span></p>"#,
+            lang.t("Fundort", "Locality"),
+            escape(&card.place),
+        )?;
+    }
     if !card.details.is_empty() {
         write!(out, "<dl>")?;
         for (label, value) in &card.details {
@@ -141,7 +182,7 @@ pub(super) fn card<W: Write>(
         }
         write!(out, "</dl>")?;
     }
-    writeln!(out, "</article>")?;
+    writeln!(out, "</div></article>")?;
     Ok(())
 }
 

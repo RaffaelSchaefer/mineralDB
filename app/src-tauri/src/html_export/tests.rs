@@ -91,12 +91,14 @@ fn prepared() -> Result<Export> {
                 id: 2,
                 title: "Calcite".into(),
                 subtitle: "/Users/private-person/Pictures".into(),
+                place: String::new(),
                 details: vec![],
             },
             Card {
                 id: 1,
                 title: "Quartz\" onerror=\"bad".into(),
                 subtitle: "A01".into(),
+                place: "Mount <East> & Hill\nfile:///private-place".into(),
                 details: vec![
                     (
                         "<b>".into(),
@@ -117,8 +119,41 @@ fn check_content(html: &str) {
     assert!(!html.contains("<script") && !html.contains("<img onerror"));
     assert!(html.contains("&lt;script&gt;") && html.contains("Grüße"));
     assert!(html.contains("Quartz&quot; onerror=&quot;bad"));
+    assert!(html.contains("Mount &lt;East&gt; &amp; Hill"));
+    assert_eq!(html.matches("class=\"place\"").count(), 1);
+    assert!(html.contains("Exhibition") && html.contains("Grid"));
+    assert!(html.contains("data:image/webp;base64,"));
     assert!(html.contains("&lt;b&gt;") && html.contains("Blue &amp; &lt;img onerror=bad&gt;"));
     assert!(html.find("Calcite").unwrap() < html.find("Quartz").unwrap());
+}
+
+#[test]
+fn photo_controls_use_only_the_export_position_and_keep_each_source_once() -> Result<()> {
+    let mut html = Vec::new();
+    let card = Card {
+        id: 98765,
+        title: "Fluorit".into(),
+        subtitle: "A20".into(),
+        place: String::new(),
+        details: vec![],
+    };
+    for (number, photos) in [(7, 2), (8, 0), (9, 1)] {
+        gallery::card(&mut html, Language::De, &card, number, photos, |out, i| {
+            write!(out, "images/{number}-{i}.jpg")?;
+            Ok(())
+        })?;
+    }
+    let html = String::from_utf8(html)?;
+    assert!(!html.contains("98765") && !html.contains("photo-8"));
+    assert!(html.contains("2 Fotos") && html.contains("Schließen"));
+    for number in [7, 9] {
+        assert!(html.contains(&format!("id=\"photo-{number}\"")));
+        assert!(html.contains(&format!("popovertarget=\"photo-{number}\"")));
+    }
+    for image in ["7-0", "7-1", "9-0"] {
+        assert_eq!(html.matches(&format!("images/{image}.jpg")).count(), 1);
+    }
+    Ok(())
 }
 
 #[test]
@@ -217,7 +252,7 @@ fn preview_requires_a_complete_current_job_and_discards_its_files() -> Result<()
     store.execute(discard(old.clone())?)?;
     let append = |key: &Value, ids: Range<usize>| {
         let cards: Vec<_> = ids
-            .map(|id| json!({"id":id,"title":"","subtitle":"","details":[]}))
+            .map(|id| json!({"id":id,"title":"","subtitle":"","place":"","details":[]}))
             .collect();
         serde_json::from_value::<crate::Request>(json!({
             "action":"htmlExport","step":"append","token":key,"cards":cards

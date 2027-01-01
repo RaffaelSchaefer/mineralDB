@@ -48,8 +48,8 @@ test("HTML defaults never include acquisition, previous owner, coordinates or cu
     id: 42,
     title: "Pyrit",
     subtitle: "M-2",
+    place: "Berg",
     details: [
-      ["Fundort", "Berg"],
       ["Land", "Land"],
       ["Paragenese", "Quarz"],
       ["Ausprägung", "Würfel"],
@@ -61,8 +61,18 @@ test("HTML defaults never include acquisition, previous owner, coordinates or cu
     id: 42,
     title: "",
     subtitle: "",
+    place: "",
     details: [],
   });
+});
+
+test("the location caption only contains the explicitly selected place", () => {
+  const country = htmlCard(row, meta, choose("country"));
+  assert.equal(country.place, "");
+  assert.deepEqual(country.details, [["Land", "Land"]]);
+  const place = htmlCard(row, meta, choose("place"));
+  assert.equal(place.place, "Berg");
+  assert.deepEqual(place.details, []);
 });
 
 test("private fields are independent even with duplicate labels, hidden columns and a zero coordinate", () => {
@@ -112,6 +122,7 @@ test("each property can be selected without exposing the name, unselected values
       id: 42,
       title: "",
       subtitle: "",
+      place: "",
       details: [["Formel", "Ag"]],
     },
   );
