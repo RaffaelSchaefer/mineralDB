@@ -477,3 +477,39 @@ fn hyperlinks_and_plain_photo_paths_keep_their_order() -> Result<()> {
     assert_eq!(d["photos"][0]["path"], json!(first));
     Ok(())
 }
+
+#[test]
+fn legacy_header_allows_extra_columns_without_losing_unnamed_rows() -> Result<()> {
+    let dir = tempdir()?;
+    let path = dir.path().join("Alt.csv");
+    fs::write(&path, "A Code;Name;Paragenese;Fundort;Ausbildung;Funddatum;Kaufdatum;Tauschdat.;Kauf-Tauschpreis;Wert DM;;Fotolink auf Datenbank;Zweiter Fotolink auf Datenbank;Notiz;\nF1;;Baryt;Grube Nord;Würfel;;Börse 1998;;5;7,50;;Bild;;Zusatz;")?;
+    let mut store = Store::new(dir.path().into())?;
+    let table = store.select_table(&path)?;
+    assert_eq!(table["legacy"], true);
+    let review = check(&mut store, suggestions(&table), "DM", ", ")?;
+    assert_eq!(review["missing"], json!([2]));
+    assert_eq!(import(&mut store, false)?["specimens"], 1);
+    let d = store.execute(Request::Detail { id: 1 })?;
+    assert_eq!(d["original"]["Fotolink1"], "Bild");
+    assert_eq!(d["original"]["Notiz"], "Zusatz");
+    Ok(())
+}
+
+#[test]
+fn literal_photo_names_and_grouped_decimal_comma_amounts() -> Result<()> {
+    let dir = tempdir()?;
+    let path = dir.path().join("Stufen.csv");
+    let photo = dir.path().join("Stufe #3%20.jpg");
+    fs::write(&photo, b"")?;
+    fs::write(&path, "Mineral;Wert;Foto\nBaryt;1.234,50 EUR;Stufe #3%20.jpg\nQuarz;12.34,50;\nHämatit;1.234;\nGips;1.234.567,8;")?;
+    let mut store = Store::new(dir.path().into())?;
+    let table = store.select_table(&path)?;
+    let review = check(&mut store, suggestions(&table), "EUR", ", ")?;
+    assert_eq!(review["invalid"], json!([3, 4]));
+    assert_eq!(review["rows"][0]["fields"]["cents"], 123450);
+    assert_eq!(review["rows"][3]["fields"]["cents"], 123456780);
+    assert_eq!(import(&mut store, true)?["photos"], 1);
+    let d = store.execute(Request::Detail { id: 1 })?;
+    assert_eq!(d["photos"][0]["path"], json!(photo));
+    Ok(())
+}

@@ -46,8 +46,15 @@ struct PhotoLink {
     supported: bool,
 }
 
+#[derive(Clone, Copy)]
+enum PhotoSource {
+    Text,
+    ExcelLink,
+    OdsLink,
+}
+
 impl PhotoLink {
-    fn parse(href: &str, ods_link: bool) -> Option<Self> {
+    fn parse(href: &str, source: PhotoSource) -> Option<Self> {
         let normalized = href.trim().replace('\\', "/");
         let mut href = normalized.as_str();
         let uri = href
@@ -82,8 +89,8 @@ impl PhotoLink {
         } else {
             PhotoRoot::Relative(0)
         };
-        // Ein # in einem gewöhnlichen absoluten Dateipfad ist Teil des Namens.
-        let encoded = uri || matches!(root, PhotoRoot::Relative(_));
+        // In einem ausgeschriebenen Dateipfad gehören # und % zum Namen.
+        let encoded = uri || !matches!(source, PhotoSource::Text);
         if encoded {
             href = href.split('#').next()?;
         }
@@ -119,7 +126,7 @@ impl PhotoLink {
             _ => return None,
         };
         // Bei einem ODS-Hyperlink führt das erste „../“ aus dem Paket.
-        if ods_link {
+        if matches!(source, PhotoSource::OdsLink) {
             if let PhotoRoot::Relative(up) = &mut root {
                 *up = up.saturating_sub(1);
             }

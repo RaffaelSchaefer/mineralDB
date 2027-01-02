@@ -1,4 +1,4 @@
-use super::{cents, reader::Row, Fields, PhotoLink, PhotoRoot, HEADER};
+use super::{cents, reader::Row, Fields, PhotoLink, PhotoRoot, PhotoSource, HEADER};
 use anyhow::{ensure, Result};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
@@ -116,7 +116,11 @@ impl Layout {
         for name in &mut names {
             *name = name.trim().to_owned();
         }
-        let legacy = names.iter().map(String::as_str).eq(HEADER);
+        let legacy = names
+            .iter()
+            .take(HEADER.len())
+            .map(String::as_str)
+            .eq(HEADER);
         // Der eigene Excel-Export enthält das abgeleitete Land neben dem vollständigen Fundort.
         let full_place = names
             .iter()
@@ -135,7 +139,7 @@ impl Layout {
             }
             columns.push(Column { index, target });
             // Originalschlüssel des alten Formats werden auch vom Fotoindex gelesen.
-            let mut key = if legacy {
+            let mut key = if legacy && index < HEADER.len() {
                 [
                     "A_Code",
                     "Name",
@@ -308,10 +312,15 @@ impl Mapping {
 // Namen kann ein Foto verlinkt sein. Die Beschriftung ist dann kein Pfad.
 fn photos(row: &Row, targets: &[Target], legacy: bool, ods: bool) -> (Vec<PhotoLink>, bool) {
     let mut candidates = Vec::new();
+    let source = if ods {
+        PhotoSource::OdsLink
+    } else {
+        PhotoSource::ExcelLink
+    };
     let mut reference = false;
     for (col, href) in &row.links {
         if (targets[*col] != Target::Skip || (legacy && *col == 10)) && !href.is_empty() {
-            if let Some(link) = PhotoLink::parse(href, ods) {
+            if let Some(link) = PhotoLink::parse(href, source) {
                 candidates.push((*col, link));
             }
         }
@@ -325,7 +334,7 @@ fn photos(row: &Row, targets: &[Target], legacy: bool, ods: bool) -> (Vec<PhotoL
             continue;
         }
         for line in text.lines() {
-            if let Some(link) = PhotoLink::parse(line, false) {
+            if let Some(link) = PhotoLink::parse(line, PhotoSource::Text) {
                 if !legacy || matches!(link.root, PhotoRoot::Absolute(_)) {
                     candidates.push((i, link));
                 }
@@ -356,6 +365,17 @@ fn amount(text: &str, currency: &str) -> Option<i64> {
             }
         })
         .unwrap_or(text);
+    // Nur vollständige Tausendergruppen mit eindeutigem Dezimalkomma.
+    static GROUPED: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^[0-9]{1,3}(?:\.[0-9]{3})+,[0-9]{1,2}$").unwrap());
+    let text = text.trim();
+    let normalized;
+    let text = if text.contains('.') && GROUPED.is_match(text) {
+        normalized = text.replace('.', "");
+        &normalized
+    } else {
+        text
+    };
     cents(text).filter(|n| *n <= 9_007_199_254_740_991)
 }
 
