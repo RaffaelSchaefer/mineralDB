@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Crystal journey – Mineral collection software for Windows, macOS and Linux</title>
-  <meta name="description" content="Manage your minerals offline, print photo labels and share selected specimens as an HTML gallery. Free for Windows, macOS and Linux.">
+  <meta name="description" content="Manage your mineral collection on your computer. Import Excel, ODS or CSV, map localities and print labels. Free for Windows, macOS and Linux.">
   <meta name="theme-color" content="#ffffff">
   <link rel="canonical" href="https://raffaelschaefer.github.io/mineralDB/en/">
   <link rel="alternate" hreflang="de" href="https://raffaelschaefer.github.io/mineralDB/">
@@ -15,13 +15,13 @@
   <meta property="og:locale:alternate" content="de_DE">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Crystal journey – Mineral collection software for Windows, macOS and Linux">
-  <meta property="og:description" content="Manage your minerals offline, print photo labels and share selected specimens as an HTML gallery. Free for Windows, macOS and Linux.">
+  <meta property="og:description" content="Manage your mineral collection on your computer. Import Excel, ODS or CSV, map localities and print labels. Free for Windows, macOS and Linux.">
   <meta property="og:image" content="https://raffaelschaefer.github.io/mineralDB/screenshots/en/details.webp?v=1.5.0">
   <meta property="og:image:alt" content="Crystal journey showing a specimen record with a titanite photo by Klaus Schäfer">
   <link rel="icon" href="../assets/crystal-journey.svg" type="image/svg+xml">
   <link rel="preload" as="font" type="font/woff2" href="../assets/manrope.woff2" crossorigin>
-  <link rel="stylesheet" href="../site.css?v=13">
-  <script defer src="../site.js?v=10"></script>
+  <link rel="stylesheet" href="../site.css?v=14">
+  <script defer src="../site.js?v=11"></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -113,6 +113,7 @@
       <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8h18M3 16h18"/></svg>
     </button>
     <nav id="nav" aria-label="Main navigation">
+      <a href="#import">Import</a>
       <a href="#funktionen">Features</a>
       <a href="#download">Download</a>
       <a href="#fragen">FAQ</a>
@@ -127,13 +128,14 @@
     <section class="vista" aria-labelledby="hero-title">
       <div class="wrap hero">
         <div class="intro">
-          <h1 id="hero-title">Your minerals at a glance.</h1>
-          <p>Catalogue specimens, map localities and print labels.<br> Keep your collection offline and share selected pieces as an <a href="#html-export">HTML gallery</a>.</p>
+          <a class="news link" href="#import">New in 1.6.1 · Spreadsheet import<svg aria-hidden="true"><use href="#chevron"/></svg></a>
+          <h1 id="hero-title">Your minerals <span>at a glance.</span></h1>
+          <p>Keep photos with each specimen, map your finds and print labels that fit your boxes. Your collection stays on your computer.</p>
           <div class="actions">
             <a class="button primary" href="#download">
               <svg aria-hidden="true"><use href="#download-icon"/></svg><span class="long">Download for free</span><span class="short">Download</span>
             </a>
-            <a class="button secondary" href="#funktionen">
+            <a class="button secondary" href="#einblicke">
               <svg aria-hidden="true"><use href="#tour"/></svg>App tour
             </a>
           </div>
@@ -143,16 +145,12 @@
             <a href="#linux-link"><svg aria-hidden="true"><use href="#linux"/></svg>Linux</a>
           </div>
         </div>
-        <div class="terrain">
-          <a class="marker" href="../screenshots/en/map.webp" data-screen="map" aria-label="View Bellerberg on the locality map">
-            <svg aria-hidden="true"><use href="#pin"/></svg><span>Bellerberg</span>
-          </a>
-        </div>
+        <div class="terrain" aria-hidden="true"></div>
         <fieldset id="einblicke" class="tour">
           <legend class="sr-only">Choose an app view</legend>
           <div class="view">
-            <input id="details" aria-describedby="details-text" type="radio" name="ansicht" checked>
-            <label for="details"><svg aria-hidden="true"><use href="#gem"/></svg>Details</label>
+            <input id="details" aria-labelledby="details-tab" aria-describedby="details-text" type="radio" name="ansicht" checked>
+            <label id="details-tab" for="details"><svg aria-hidden="true"><use href="#gem"/></svg>Details</label>
             <div class="window">
               <a class="screen" href="../screenshots/en/details.webp?v=1.5.0" aria-label="Enlarge screenshot – Look up and edit mineral properties">
                 <img src="../screenshots/en/details.webp?v=1.5.0" width="2560" height="1600" fetchpriority="high" alt="Titanite M-2043 from Bellerberg with a photomicrograph, weight and the Lapis mineral class Silicates">
@@ -166,8 +164,8 @@
             </div>
           </div>
           <div class="view">
-            <input id="collection" aria-describedby="collection-text" type="radio" name="ansicht">
-            <label for="collection"><svg aria-hidden="true"><use href="#search"/></svg>Collection</label>
+            <input id="collection" aria-labelledby="collection-tab" aria-describedby="collection-text" type="radio" name="ansicht">
+            <label id="collection-tab" for="collection"><svg aria-hidden="true"><use href="#search"/></svg>Collection</label>
             <div class="window">
               <a class="screen" href="../screenshots/en/collection.webp?v=1.5.0" aria-label="Enlarge screenshot – Search your collection">
                 <img src="../screenshots/en/collection.webp?v=1.5.0" width="2560" height="1600" loading="lazy" alt="Four selected specimens from Bellerberg with the “Selection to Excel” and “Selection to HTML” buttons">
@@ -178,8 +176,8 @@
             </div>
           </div>
           <div class="view">
-            <input id="photos" aria-describedby="photos-text" type="radio" name="ansicht">
-            <label for="photos"><svg aria-hidden="true"><use href="#images"/></svg>Photos</label>
+            <input id="photos" aria-labelledby="photos-tab" aria-describedby="photos-text" type="radio" name="ansicht">
+            <label id="photos-tab" for="photos"><svg aria-hidden="true"><use href="#images"/></svg>Photos</label>
             <div class="window">
               <a class="screen" href="../screenshots/en/photos.webp?v=1.5.0" aria-label="Enlarge screenshot – Organise photos">
                 <img src="../screenshots/en/photos.webp?v=1.5.0" width="2560" height="1600" loading="lazy" alt="Photos of titanite, mullite, wollastonite and quartz from Bellerberg">
@@ -190,8 +188,8 @@
             </div>
           </div>
           <div class="view">
-            <input id="map" aria-describedby="map-text" type="radio" name="ansicht">
-            <label for="map"><svg aria-hidden="true"><use href="#pin"/></svg>Localities</label>
+            <input id="map" aria-labelledby="map-tab" aria-describedby="map-text" type="radio" name="ansicht">
+            <label id="map-tab" for="map"><svg aria-hidden="true"><use href="#pin"/></svg>Localities</label>
             <div class="window">
               <a class="screen" href="../screenshots/en/map.webp" aria-label="Enlarge screenshot – Map localities, OpenFreeMap © OpenMapTiles © OpenStreetMap">
                 <img src="../screenshots/en/map.webp" width="2560" height="1600" loading="lazy" alt="Locality map of the Eifel with Bellerberg near Ettringen selected">
@@ -202,8 +200,8 @@
             </div>
           </div>
           <div class="view">
-            <input id="labels" aria-describedby="labels-text" type="radio" name="ansicht">
-            <label for="labels"><svg aria-hidden="true"><use href="#tag"/></svg>Labels</label>
+            <input id="labels" aria-labelledby="labels-tab" aria-describedby="labels-text" type="radio" name="ansicht">
+            <label id="labels-tab" for="labels"><svg aria-hidden="true"><use href="#tag"/></svg>Labels</label>
             <div class="window">
               <a class="screen" href="../screenshots/en/labels.webp?v=1.5.0" aria-label="Enlarge screenshot – Design labels">
                 <img src="../screenshots/en/labels.webp?v=1.5.0" width="2560" height="1600" loading="lazy" alt="Label editor with the titanite photo selected and the Fill and Fit options">
@@ -214,8 +212,8 @@
             </div>
           </div>
           <div class="view">
-            <input id="print" aria-describedby="print-text" type="radio" name="ansicht">
-            <label for="print"><svg aria-hidden="true"><use href="#printer"/></svg>Print</label>
+            <input id="print" aria-labelledby="print-tab" aria-describedby="print-text" type="radio" name="ansicht">
+            <label id="print-tab" for="print"><svg aria-hidden="true"><use href="#printer"/></svg>Print</label>
             <div class="window">
               <a class="screen" href="../screenshots/en/print.webp?v=1.5.0" aria-label="Enlarge screenshot – Print or save as PDF">
                 <img src="../screenshots/en/print.webp?v=1.5.0" width="2560" height="1600" loading="lazy" alt="Print preview of four photo labels on a landscape A6 sheet for titanite, mullite, wollastonite and quartz">
@@ -233,6 +231,57 @@
           </div>
         </fieldset>
       </div>
+    </section>
+
+    <section class="wrap walkthrough" id="import" aria-labelledby="import-title">
+      <h2 id="import-title">From spreadsheet to collection.</h2>
+      <p>Start with an empty collection and import your Excel, ODS or CSV file.</p>
+      <fieldset class="steps">
+        <legend class="sr-only">Choose an import step</legend>
+        <div class="step">
+          <input class="sr-only" type="radio" name="import-step" id="import-file" checked>
+          <label for="import-file">
+            <span aria-hidden="true">1</span>
+            <strong id="import-file-name">Choose your file</strong>
+            <span class="tour-copy">Choose “Import spreadsheet” on the welcome screen. Open your file and check the column headings.</span>
+          </label>
+          <div class="step-preview">
+            <a class="screen" href="../screenshots/en/import-file.png" aria-label="Choose your file – Enlarge screenshot">
+              <img src="../screenshots/en/import-file.png" width="1880" height="954" loading="lazy" alt="CSV preview with four specimens from Bellerberg">
+              <svg aria-hidden="true"><use href="#expand"/></svg>
+            </a>
+          </div>
+        </div>
+        <div class="step">
+          <input class="sr-only" type="radio" name="import-step" id="import-mapping">
+          <label for="import-mapping">
+            <span aria-hidden="true">2</span>
+            <strong id="import-mapping-name">Map your columns</strong>
+            <span class="tour-copy">Choose the column with the mineral name. Combine location, region and country into one locality.</span>
+          </label>
+          <div class="step-preview">
+            <a class="screen" href="../screenshots/en/import-mapping.png" aria-label="Map your columns – Enlarge screenshot">
+              <img src="../screenshots/en/import-mapping.png" width="2040" height="1114" loading="lazy" alt="Three columns form the locality “Bellerberg, Eifel, Germany”">
+              <svg aria-hidden="true"><use href="#expand"/></svg>
+            </a>
+          </div>
+        </div>
+        <div class="step">
+          <input class="sr-only" type="radio" name="import-step" id="import-review">
+          <label for="import-review">
+            <span aria-hidden="true">3</span>
+            <strong id="import-review-name">Review the import</strong>
+            <span class="tour-copy">See which rows will be included. Crystal journey saves the specimens only when you confirm.</span>
+          </label>
+          <div class="step-preview">
+            <a class="screen" href="../screenshots/en/import-review.png" aria-label="Review the import – Enlarge screenshot">
+              <img src="../screenshots/en/import-review.png" width="2040" height="1016" loading="lazy" alt="All four rows are ready to import">
+              <svg aria-hidden="true"><use href="#expand"/></svg>
+            </a>
+          </div>
+        </div>
+      </fieldset>
+      <a class="link sample" href="../assets/Bellerberg-en.csv" download><svg aria-hidden="true"><use href="#download-icon"/></svg>Download sample CSV</a>
     </section>
 
     <section class="wrap features" id="funktionen" aria-labelledby="catalogue-title">
@@ -349,7 +398,8 @@
         <p>Save a single HTML file with embedded photos or keep the images in a separate folder. Open the gallery offline in a browser or upload it to your own website.</p>
         <a class="button primary sheet" href="gallery.html">Open sample gallery<svg aria-hidden="true"><use href="#external"/></svg></a>
       </div>
-      <a class="gallery-preview" href="gallery.html" aria-label="Open the sample gallery of four specimens from Bellerberg">
+      <a class="gallery-preview" href="gallery.html">
+        <span class="sr-only">Open the sample gallery of four specimens from Bellerberg</span>
         <figure>
           <img src="../assets/titanit.webp" loading="lazy" alt="">
           <figcaption>Titanite <span>M-2043</span></figcaption>
@@ -376,7 +426,7 @@
           <svg aria-hidden="true"><use href="#transfer"/></svg>
           <div>
             <h3>Import spreadsheets, export to Excel</h3>
-            <p>Import Excel, ODS or CSV files into an empty collection. Export a selection, search results or your entire collection to Excel.</p>
+            <p>When you <a href="#import">import from Excel, ODS or CSV</a>, each specimen keeps its original row. Export a selection, search results or your entire collection to Excel.</p>
           </div>
         </div>
         <div class="benefit">
@@ -409,14 +459,14 @@
         <h2 id="download-title">Download Crystal journey</h2>
         <p>Free for Windows, macOS and Linux. The app and its guided tour are available in English and German.</p>
         <a class="link" href="https://github.com/RaffaelSchaefer/mineralDB/releases/latest">
-          <span id="release" class="version">Version 1.5.0</span> on GitHub <svg aria-hidden="true"><use href="#external"/></svg>
+          <span id="release" class="version">Version 1.5.1</span> on GitHub <svg aria-hidden="true"><use href="#external"/></svg>
         </a>
       </div>
       <div class="wrap installers">
         <div class="installer">
           <svg aria-hidden="true"><use href="#windows"/></svg>
           <div><h3>Windows</h3><p>x64 <span>EXE</span> <span id="windows-size">17.7 MB</span></p></div>
-          <a class="button primary" id="windows-link" aria-label="Download Crystal journey for Windows" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.5.0/Crystal-journey_1.5.0_x64-setup.exe">
+          <a class="button primary" id="windows-link" aria-label="Download Crystal journey for Windows" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.5.1/Crystal-journey_1.5.1_x64-setup.exe">
             <svg aria-hidden="true"><use href="#download-icon"/></svg>Download
           </a>
           <p>Open the EXE file and follow the setup wizard. Windows SmartScreen may show a warning because the installer is unsigned.</p>
@@ -424,7 +474,7 @@
         <div class="installer">
           <svg aria-hidden="true"><use href="#apple"/></svg>
           <div><h3>macOS</h3><p>Apple Silicon <span>DMG</span> <span id="mac-size">22.2 MB</span></p></div>
-          <a class="button primary" id="mac-link" aria-label="Download Crystal journey for macOS" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.5.0/Crystal-journey_1.5.0_aarch64.dmg">
+          <a class="button primary" id="mac-link" aria-label="Download Crystal journey for macOS" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.5.1/Crystal-journey_1.5.1_aarch64.dmg">
             <svg aria-hidden="true"><use href="#download-icon"/></svg>Download
           </a>
           <p>Open the DMG file and drag the app into Applications. Apple has not notarised the app, so macOS may block the first launch.</p>
@@ -432,7 +482,7 @@
         <div class="installer">
           <svg aria-hidden="true"><use href="#linux"/></svg>
           <div><h3>Linux</h3><p>x86_64 <span>AppImage</span> <span id="linux-size">101.9 MB</span></p></div>
-          <a class="button primary" id="linux-link" aria-label="Download Crystal journey for Linux as an AppImage" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.5.0/Crystal-journey_1.5.0_amd64.AppImage">
+          <a class="button primary" id="linux-link" aria-label="Download Crystal journey for Linux as an AppImage" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.5.1/Crystal-journey_1.5.1_amd64.AppImage">
             <svg aria-hidden="true"><use href="#download-icon"/></svg>Download
           </a>
           <p>Mark the AppImage as executable in its file properties. Double-click it to start Crystal journey or <a href="#linux-start">run it in a terminal</a>.</p>
@@ -451,7 +501,10 @@
         <details>
           <summary>How do I start a collection?</summary>
           <p>Choose “Add first specimen” and enter the mineral name. All other fields are optional.</p>
-          <p>Already have a spreadsheet? Choose “Import spreadsheet” on first launch. The wizard helps you map columns and review specimens before importing. While your collection is empty, you can also open it under Settings → Data &amp; backup → Import spreadsheet.</p>
+          <p>Already have a spreadsheet? Choose “Import spreadsheet” on first launch. The <a href="#import">wizard</a> helps you map columns and review specimens before importing. While your collection is empty, you can also open it under Settings → Data &amp; backup → Import spreadsheet.</p>
+          <a class="field-preview" href="../screenshots/en/welcome.png" aria-label="Enlarge welcome screen">
+            <img src="../screenshots/en/welcome.png" width="2240" height="1400" loading="lazy" alt="On the welcome screen, “Import spreadsheet” appears just below “Add first specimen”.">
+          </a>
         </details>
         <details id="mineral-properties">
           <summary>How do I edit properties and add custom fields?</summary>
@@ -490,8 +543,8 @@
           <summary>What if the app won’t start?</summary>
           <p>Check that the file came from the <a href="https://github.com/RaffaelSchaefer/mineralDB/releases/latest">official GitHub releases</a>. See the <a href="https://github.com/RaffaelSchaefer/mineralDB#ausprobieren">installation guide (German)</a> for Windows and macOS warnings.</p>
           <p id="linux-start">On Linux, open a terminal in the download folder and run these commands in order.</p>
-          <pre id="linux-commands"><code>chmod +x Crystal-journey_1.5.0_amd64.AppImage</code>
-<code>./Crystal-journey_1.5.0_amd64.AppImage</code></pre>
+          <pre id="linux-commands"><code>chmod +x Crystal-journey_1.5.1_amd64.AppImage</code>
+<code>./Crystal-journey_1.5.1_amd64.AppImage</code></pre>
           <p>If you see a FUSE error, follow the <a href="https://docs.appimage.org/user-guide/troubleshooting/fuse.html">AppImage instructions for your distribution</a>.</p>
         </details>
       </div>

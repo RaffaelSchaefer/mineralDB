@@ -23,29 +23,34 @@ header.addEventListener("keydown", (event) => {
 const language = document.documentElement.lang;
 const t = (de, en) => language === "en" ? en : de;
 
-// Bei einem Sprachwechsel bleiben Abschnitt und ausgewählte App-Ansicht erhalten.
-const screens = [...document.querySelectorAll(".screen")];
+// Beim Sprachwechsel bleiben Abschnitt, App-Ansicht und Importschritt erhalten.
 const switchLanguage = document.querySelector(".languages a:not([aria-current])");
 function updateLanguageLink() {
   const target = new URL(switchLanguage.href);
   target.hash = location.hash;
+  const section = document.getElementById(location.hash.slice(1));
   const selected = document.querySelector(".view input:checked");
-  if (document.getElementById(location.hash.slice(1))?.matches(".tour, .view input") ||
+  if (section?.matches(".tour, .view input") ||
       ((!location.hash || location.hash === "#start") && !selected.defaultChecked)) {
     target.hash = selected.id;
+  }
+  if (section?.matches("#import, .step input")) {
+    target.hash = document.querySelector(".step input:checked").id;
   }
   switchLanguage.href = target;
 }
 function selectView() {
   const target = document.getElementById(location.hash.slice(1));
-  if (target?.matches(".view input")) target.checked = true;
+  if (target?.matches(".view input, .step input")) target.checked = true;
   const answer = target?.closest("details");
   if (answer) answer.open = true;
   updateLanguageLink();
 }
 selectView();
 addEventListener("hashchange", selectView);
-document.querySelector(".tour").addEventListener("change", updateLanguageLink);
+for (const group of document.querySelectorAll(".tour, .steps")) {
+  group.addEventListener("change", updateLanguageLink);
+}
 
 // Formeln aus app/src/minerals.json, Bildnummern und Bildbreiten aus dem Mineralienatlas.
 const minerals = [
@@ -83,12 +88,18 @@ function setTitle(name, position, total) {
   counter.textContent = position + " / " + total;
   title.replaceChildren(counter, "  " + name);
 }
+// App-Tour und Import lassen sich unabhängig voneinander durchblättern.
+function gallery(link) {
+  return [...link.closest("fieldset").querySelectorAll(".screen")];
+}
 function displayScreen(link) {
   active = link;
   setZoom(false);
-  const input = link.closest(".view").querySelector("input");
+  const screens = gallery(link);
+  const item = link.closest(".view, .step");
+  const input = item.querySelector("input");
   setTitle(document.getElementById(input.id + "-name").textContent, screens.indexOf(link) + 1, screens.length);
-  copy.textContent = link.querySelector(".tour-copy").textContent;
+  copy.textContent = item.querySelector(".tour-copy").textContent;
   enlarged.alt = link.querySelector("img").alt;
   enlarged.src = link.href;
 }
@@ -111,6 +122,7 @@ function stepImage(delta) {
     displayPhoto();
     return;
   }
+  const screens = gallery(active);
   const index = (screens.indexOf(active) + delta + screens.length) % screens.length;
   displayScreen(screens[index]);
 }
@@ -127,7 +139,7 @@ viewer.addEventListener("keydown", (event) => {
 viewer.addEventListener("close", () => {
   setZoom(false);
   if (active !== credits && !trigger.matches("[data-screen]")) {
-    active.closest(".view").querySelector("input").checked = true;
+    active.closest(".view, .step").querySelector("input").checked = true;
     if (trigger !== tourLink) active.focus({ preventScroll: true });
     updateLanguageLink();
   }
@@ -136,7 +148,7 @@ viewer.querySelector(".close").addEventListener("click", () => viewer.close());
 viewer.addEventListener("click", (event) => {
   if (event.target === viewer) viewer.close();
 });
-for (const link of [...screens, ...document.querySelectorAll("[data-screen]"), tourLink, credits]) {
+for (const link of [...document.querySelectorAll(".screen, [data-screen]"), tourLink, credits]) {
   link.addEventListener("click", (event) => {
     if (!viewer.showModal || event.metaKey || event.ctrlKey || event.shiftKey) return;
     event.preventDefault();

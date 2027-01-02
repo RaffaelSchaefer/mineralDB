@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Crystal journey – Deine Mineraliensammlung für Windows, macOS und Linux</title>
-  <meta name="description" content="Verwalte deine Mineralien lokal, drucke Etiketten mit Fotos und teile ausgewählte Stufen als HTML-Galerie. Kostenlos für Windows, macOS und Linux.">
+  <meta name="description" content="Verwalte deine Mineraliensammlung auf deinem Rechner. Importiere Excel, ODS oder CSV, kartiere Fundorte und drucke Etiketten. Kostenlos für Windows, macOS und Linux.">
   <meta name="theme-color" content="#ffffff">
   <link rel="canonical" href="https://raffaelschaefer.github.io/mineralDB/">
   <link rel="alternate" hreflang="de" href="https://raffaelschaefer.github.io/mineralDB/">
@@ -15,13 +15,13 @@
   <meta property="og:locale:alternate" content="en_GB">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Crystal journey – Deine Mineraliensammlung für Windows, macOS und Linux">
-  <meta property="og:description" content="Verwalte deine Mineralien lokal, drucke Etiketten mit Fotos und teile ausgewählte Stufen als HTML-Galerie. Kostenlos für Windows, macOS und Linux.">
+  <meta property="og:description" content="Verwalte deine Mineraliensammlung auf deinem Rechner. Importiere Excel, ODS oder CSV, kartiere Fundorte und drucke Etiketten. Kostenlos für Windows, macOS und Linux.">
   <meta property="og:image" content="https://raffaelschaefer.github.io/mineralDB/screenshots/de/details.webp?v=1.5.0">
   <meta property="og:image:alt" content="Stufenansicht von Crystal journey mit einem Titanitfoto von Klaus Schäfer">
   <link rel="icon" href="assets/crystal-journey.svg" type="image/svg+xml">
   <link rel="preload" as="font" type="font/woff2" href="assets/manrope.woff2" crossorigin>
-  <link rel="stylesheet" href="site.css?v=13">
-  <script defer src="site.js?v=10"></script>
+  <link rel="stylesheet" href="site.css?v=14">
+  <script defer src="site.js?v=11"></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -113,6 +113,7 @@
       <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8h18M3 16h18"/></svg>
     </button>
     <nav id="nav" aria-label="Hauptnavigation">
+      <a href="#import">Import</a>
       <a href="#funktionen">Funktionen</a>
       <a href="#download">Download</a>
       <a href="#fragen">FAQ</a>
@@ -127,13 +128,14 @@
     <section class="vista" aria-labelledby="hero-title">
       <div class="wrap hero">
         <div class="intro">
-          <h1 id="hero-title">Deine Mineralien im Überblick.</h1>
-          <p>Erfasse Stufen, kartiere Fundorte und drucke Etiketten.<br> Deine Sammlung bleibt lokal. Du wählst, was du als <a href="#html-export">HTML-Galerie</a> teilst.</p>
+          <a class="news link" href="#import">Neu in 1.6.1 · Tabellen importieren<svg aria-hidden="true"><use href="#chevron"/></svg></a>
+          <h1 id="hero-title">Deine Mineralien <span>im Überblick.</span></h1>
+          <p>Erfasse Stufen mit Fotos, kartiere Fundorte und drucke Etiketten für deine Dosen. Deine Sammlung bleibt auf deinem Rechner.</p>
           <div class="actions">
             <a class="button primary" href="#download">
               <svg aria-hidden="true"><use href="#download-icon"/></svg><span class="long">Kostenlos laden</span><span class="short">Gratis laden</span>
             </a>
-            <a class="button secondary" href="#funktionen">
+            <a class="button secondary" href="#einblicke">
               <svg aria-hidden="true"><use href="#tour"/></svg>App-Tour
             </a>
           </div>
@@ -143,16 +145,12 @@
             <a href="#linux-link"><svg aria-hidden="true"><use href="#linux"/></svg>Linux</a>
           </div>
         </div>
-        <div class="terrain">
-          <a class="marker" href="screenshots/de/map.webp" data-screen="map" aria-label="Bellerberg auf der Fundstellenkarte öffnen">
-            <svg aria-hidden="true"><use href="#pin"/></svg><span>Bellerberg</span>
-          </a>
-        </div>
+        <div class="terrain" aria-hidden="true"></div>
         <fieldset id="einblicke" class="tour">
           <legend class="sr-only">App-Ansicht auswählen</legend>
           <div class="view">
-            <input id="details" aria-describedby="details-text" type="radio" name="ansicht" checked>
-            <label for="details"><svg aria-hidden="true"><use href="#gem"/></svg>Details</label>
+            <input id="details" aria-labelledby="details-tab" aria-describedby="details-text" type="radio" name="ansicht" checked>
+            <label id="details-tab" for="details"><svg aria-hidden="true"><use href="#gem"/></svg>Details</label>
             <div class="window">
               <a class="screen" href="screenshots/de/details.webp?v=1.5.0" aria-label="Kenndaten nachschlagen und bearbeiten – Ansicht vergrößern">
                 <img src="screenshots/de/details.webp?v=1.5.0" width="2560" height="1600" fetchpriority="high" alt="Titanit M-2043 vom Bellerberg mit Mikrofoto, Gewicht und der Mineralienklasse Silikate nach Lapis">
@@ -166,8 +164,8 @@
             </div>
           </div>
           <div class="view">
-            <input id="collection" aria-describedby="collection-text" type="radio" name="ansicht">
-            <label for="collection"><svg aria-hidden="true"><use href="#search"/></svg>Sammlung</label>
+            <input id="collection" aria-labelledby="collection-tab" aria-describedby="collection-text" type="radio" name="ansicht">
+            <label id="collection-tab" for="collection"><svg aria-hidden="true"><use href="#search"/></svg>Sammlung</label>
             <div class="window">
               <a class="screen" href="screenshots/de/collection.webp?v=1.5.0" aria-label="Sammlung durchsuchen – Ansicht vergrößern">
                 <img src="screenshots/de/collection.webp?v=1.5.0" width="2560" height="1600" loading="lazy" alt="Vier markierte Stufen vom Bellerberg mit den Schaltflächen „Auswahl als Excel“ und „Auswahl als HTML“">
@@ -178,8 +176,8 @@
             </div>
           </div>
           <div class="view">
-            <input id="photos" aria-describedby="photos-text" type="radio" name="ansicht">
-            <label for="photos"><svg aria-hidden="true"><use href="#images"/></svg>Fotos</label>
+            <input id="photos" aria-labelledby="photos-tab" aria-describedby="photos-text" type="radio" name="ansicht">
+            <label id="photos-tab" for="photos"><svg aria-hidden="true"><use href="#images"/></svg>Fotos</label>
             <div class="window">
               <a class="screen" href="screenshots/de/photos.webp?v=1.5.0" aria-label="Fotos zuordnen – Ansicht vergrößern">
                 <img src="screenshots/de/photos.webp?v=1.5.0" width="2560" height="1600" loading="lazy" alt="Titanit, Mullit, Wollastonit und Quarz vom Bellerberg in der Fotoansicht">
@@ -190,8 +188,8 @@
             </div>
           </div>
           <div class="view">
-            <input id="map" aria-describedby="map-text" type="radio" name="ansicht">
-            <label for="map"><svg aria-hidden="true"><use href="#pin"/></svg>Fundorte</label>
+            <input id="map" aria-labelledby="map-tab" aria-describedby="map-text" type="radio" name="ansicht">
+            <label id="map-tab" for="map"><svg aria-hidden="true"><use href="#pin"/></svg>Fundorte</label>
             <div class="window">
               <a class="screen" href="screenshots/de/map.webp" aria-label="Fundorte kartieren – Ansicht vergrößern">
                 <img src="screenshots/de/map.webp" width="2560" height="1600" loading="lazy" alt="Fundstellenkarte der Eifel mit dem ausgewählten Bellerberg bei Ettringen">
@@ -202,8 +200,8 @@
             </div>
           </div>
           <div class="view">
-            <input id="labels" aria-describedby="labels-text" type="radio" name="ansicht">
-            <label for="labels"><svg aria-hidden="true"><use href="#tag"/></svg>Etiketten</label>
+            <input id="labels" aria-labelledby="labels-tab" aria-describedby="labels-text" type="radio" name="ansicht">
+            <label id="labels-tab" for="labels"><svg aria-hidden="true"><use href="#tag"/></svg>Etiketten</label>
             <div class="window">
               <a class="screen" href="screenshots/de/labels.webp?v=1.5.0" aria-label="Etiketten gestalten – Ansicht vergrößern">
                 <img src="screenshots/de/labels.webp?v=1.5.0" width="2560" height="1600" loading="lazy" alt="Etiketteneditor mit ausgewähltem Stufenfoto des Titanits und den Optionen „Ausfüllen“ und „Einpassen“">
@@ -214,8 +212,8 @@
             </div>
           </div>
           <div class="view">
-            <input id="print" aria-describedby="print-text" type="radio" name="ansicht">
-            <label for="print"><svg aria-hidden="true"><use href="#printer"/></svg>Druck</label>
+            <input id="print" aria-labelledby="print-tab" aria-describedby="print-text" type="radio" name="ansicht">
+            <label id="print-tab" for="print"><svg aria-hidden="true"><use href="#printer"/></svg>Druck</label>
             <div class="window">
               <a class="screen" href="screenshots/de/print.webp?v=1.5.0" aria-label="Druck und PDF-Export – Ansicht vergrößern">
                 <img src="screenshots/de/print.webp?v=1.5.0" width="2560" height="1600" loading="lazy" alt="Druckvorschau mit vier Fotoetiketten auf einem A6-Querbogen für Titanit, Mullit, Wollastonit und Quarz">
@@ -233,6 +231,57 @@
           </div>
         </fieldset>
       </div>
+    </section>
+
+    <section class="wrap walkthrough" id="import" aria-labelledby="import-title">
+      <h2 id="import-title">Von der Tabelle zur Sammlung.</h2>
+      <p>Importiere deine Stufen aus Excel, ODS oder CSV in eine leere Sammlung.</p>
+      <fieldset class="steps">
+        <legend class="sr-only">Importschritt auswählen</legend>
+        <div class="step">
+          <input class="sr-only" type="radio" name="import-step" id="import-file" checked>
+          <label for="import-file">
+            <span aria-hidden="true">1</span>
+            <strong id="import-file-name">Tabelle auswählen</strong>
+            <span class="tour-copy">Wähle beim ersten Start „Tabelle importieren“. Öffne deine Datei und prüfe die Überschriften.</span>
+          </label>
+          <div class="step-preview">
+            <a class="screen" href="screenshots/de/import-file.png" aria-label="Tabelle auswählen – Ansicht vergrößern">
+              <img src="screenshots/de/import-file.png" width="1880" height="954" loading="lazy" alt="Vorschau der CSV-Datei mit vier Stufen vom Bellerberg">
+              <svg aria-hidden="true"><use href="#expand"/></svg>
+            </a>
+          </div>
+        </div>
+        <div class="step">
+          <input class="sr-only" type="radio" name="import-step" id="import-mapping">
+          <label for="import-mapping">
+            <span aria-hidden="true">2</span>
+            <strong id="import-mapping-name">Spalten zuordnen</strong>
+            <span class="tour-copy">Wähle die Spalte mit dem Mineralnamen. Kombiniere zum Beispiel Fundstelle, Region und Land zum Fundort.</span>
+          </label>
+          <div class="step-preview">
+            <a class="screen" href="screenshots/de/import-mapping.png" aria-label="Spalten zuordnen – Ansicht vergrößern">
+              <img src="screenshots/de/import-mapping.png" width="2040" height="1114" loading="lazy" alt="Drei Spalten ergeben den Fundort „Bellerberg, Eifel, Deutschland“">
+              <svg aria-hidden="true"><use href="#expand"/></svg>
+            </a>
+          </div>
+        </div>
+        <div class="step">
+          <input class="sr-only" type="radio" name="import-step" id="import-review">
+          <label for="import-review">
+            <span aria-hidden="true">3</span>
+            <strong id="import-review-name">Import prüfen</strong>
+            <span class="tour-copy">Prüfe, welche Zeilen die App übernimmt. Erst wenn du bestätigst, speichert die App deine Stufen.</span>
+          </label>
+          <div class="step-preview">
+            <a class="screen" href="screenshots/de/import-review.png" aria-label="Import prüfen – Ansicht vergrößern">
+              <img src="screenshots/de/import-review.png" width="2040" height="1016" loading="lazy" alt="Vier von vier Zeilen sind bereit für den Import">
+              <svg aria-hidden="true"><use href="#expand"/></svg>
+            </a>
+          </div>
+        </div>
+      </fieldset>
+      <a class="link sample" href="assets/Bellerberg.csv" download><svg aria-hidden="true"><use href="#download-icon"/></svg>Beispiel-CSV herunterladen</a>
     </section>
 
     <section class="wrap features" id="funktionen" aria-labelledby="catalogue-title">
@@ -349,7 +398,8 @@
         <p>Speichere die Galerie als einzelne HTML-Datei mit eingebetteten Fotos oder mit einem separaten Bildordner. Öffne sie offline im Browser oder lade sie selbst auf deine Website hoch.</p>
         <a class="button primary sheet" href="gallery.html">Beispielgalerie öffnen<svg aria-hidden="true"><use href="#external"/></svg></a>
       </div>
-      <a class="gallery-preview" href="gallery.html" aria-label="Beispielgalerie mit vier Stufen vom Bellerberg öffnen">
+      <a class="gallery-preview" href="gallery.html">
+        <span class="sr-only">Beispielgalerie mit vier Stufen vom Bellerberg öffnen</span>
         <figure>
           <img src="assets/titanit.webp" loading="lazy" alt="">
           <figcaption>Titanit <span>M-2043</span></figcaption>
@@ -376,7 +426,7 @@
           <svg aria-hidden="true"><use href="#transfer"/></svg>
           <div>
             <h3>Tabellen importieren, Excel exportieren</h3>
-            <p>Importiere Excel-, ODS- oder CSV-Dateien in eine leere Sammlung. Exportiere einzelne Stufen, Suchergebnisse oder die ganze Sammlung als Excel-Tabelle.</p>
+            <p>Beim <a href="#import">Import aus Excel, ODS oder CSV</a> bleiben die Originaldaten jeder übernommenen Zeile erhalten. Exportiere einzelne Stufen, Suchergebnisse oder die ganze Sammlung als Excel-Tabelle.</p>
           </div>
         </div>
         <div class="benefit">
@@ -409,14 +459,14 @@
         <h2 id="download-title">Crystal journey herunterladen</h2>
         <p>Kostenlos für Windows, macOS und Linux. Die App und der geführte Rundgang sind auf Deutsch und Englisch verfügbar.</p>
         <a class="link" href="https://github.com/RaffaelSchaefer/mineralDB/releases/latest">
-          <span id="release" class="version">Version 1.5.0</span> auf GitHub <svg aria-hidden="true"><use href="#external"/></svg>
+          <span id="release" class="version">Version 1.5.1</span> auf GitHub <svg aria-hidden="true"><use href="#external"/></svg>
         </a>
       </div>
       <div class="wrap installers">
         <div class="installer">
           <svg aria-hidden="true"><use href="#windows"/></svg>
           <div><h3>Windows</h3><p>x64 <span>EXE</span> <span id="windows-size">17,7 MB</span></p></div>
-          <a class="button primary" id="windows-link" aria-label="Crystal journey für Windows herunterladen" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.5.0/Crystal-journey_1.5.0_x64-setup.exe">
+          <a class="button primary" id="windows-link" aria-label="Crystal journey für Windows herunterladen" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.5.1/Crystal-journey_1.5.1_x64-setup.exe">
             <svg aria-hidden="true"><use href="#download-icon"/></svg>Herunterladen
           </a>
           <p>Öffne die EXE-Datei und folge dem Installationsassistenten. Der Installer ist unsigniert, daher kann Windows SmartScreen eine Warnung anzeigen.</p>
@@ -424,7 +474,7 @@
         <div class="installer">
           <svg aria-hidden="true"><use href="#apple"/></svg>
           <div><h3>macOS</h3><p>Apple Silicon <span>DMG</span> <span id="mac-size">22,2 MB</span></p></div>
-          <a class="button primary" id="mac-link" aria-label="Crystal journey für macOS herunterladen" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.5.0/Crystal-journey_1.5.0_aarch64.dmg">
+          <a class="button primary" id="mac-link" aria-label="Crystal journey für macOS herunterladen" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.5.1/Crystal-journey_1.5.1_aarch64.dmg">
             <svg aria-hidden="true"><use href="#download-icon"/></svg>Herunterladen
           </a>
           <p>Öffne die DMG-Datei und ziehe die App in „Programme“. Die App ist nicht von Apple notarisiert. macOS kann den ersten Start blockieren.</p>
@@ -432,7 +482,7 @@
         <div class="installer">
           <svg aria-hidden="true"><use href="#linux"/></svg>
           <div><h3>Linux</h3><p>x86_64 <span>AppImage</span> <span id="linux-size">101,9 MB</span></p></div>
-          <a class="button primary" id="linux-link" aria-label="Crystal journey für Linux als AppImage herunterladen" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.5.0/Crystal-journey_1.5.0_amd64.AppImage">
+          <a class="button primary" id="linux-link" aria-label="Crystal journey für Linux als AppImage herunterladen" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.5.1/Crystal-journey_1.5.1_amd64.AppImage">
             <svg aria-hidden="true"><use href="#download-icon"/></svg>Herunterladen
           </a>
           <p>Markiere das AppImage in den Dateieigenschaften als ausführbar. Starte es per Doppelklick oder <a href="#linux-start">im Terminal</a>.</p>
@@ -451,7 +501,10 @@
         <details>
           <summary>Wie starte ich meine Sammlung?</summary>
           <p>Wähle „Erste Stufe anlegen“ und gib den Mineralnamen ein. Alle weiteren Angaben sind optional.</p>
-          <p>Hast du schon eine Tabelle? Wähle beim ersten Start „Tabelle importieren“. Der Assistent hilft dir, die Spalten zuzuordnen und die Stufen vor dem Import zu prüfen. Solange die Sammlung leer ist, findest du ihn auch unter „Einstellungen → Daten &amp; Sicherung → Tabelle importieren“.</p>
+          <p>Hast du schon eine Tabelle? Wähle beim ersten Start „Tabelle importieren“. Der <a href="#import">Assistent</a> hilft dir, die Spalten zuzuordnen und die Stufen vor dem Import zu prüfen. Solange die Sammlung leer ist, findest du ihn auch unter „Einstellungen → Daten &amp; Sicherung → Tabelle importieren“.</p>
+          <a class="field-preview" href="screenshots/de/welcome.png" aria-label="Willkommensbildschirm vergrößern">
+            <img src="screenshots/de/welcome.png" width="2240" height="1400" loading="lazy" alt="Auf dem Willkommensbildschirm steht „Tabelle importieren“ direkt unter „Erste Stufe anlegen“.">
+          </a>
         </details>
         <details id="mineral-properties">
           <summary>Wie ergänze ich Kenndaten und eigene Felder?</summary>
@@ -490,8 +543,8 @@
           <summary>Was hilft bei Startproblemen?</summary>
           <p>Prüfe, ob die Datei aus den <a href="https://github.com/RaffaelSchaefer/mineralDB/releases/latest">offiziellen GitHub-Releases</a> stammt. Die <a href="https://github.com/RaffaelSchaefer/mineralDB#ausprobieren">Installationshinweise</a> erklären die Warnungen unter Windows und macOS.</p>
           <p id="linux-start">Unter Linux öffnest du ein Terminal im Downloadordner und führst diese Befehle nacheinander aus.</p>
-          <pre id="linux-commands"><code>chmod +x Crystal-journey_1.5.0_amd64.AppImage</code>
-<code>./Crystal-journey_1.5.0_amd64.AppImage</code></pre>
+          <pre id="linux-commands"><code>chmod +x Crystal-journey_1.5.1_amd64.AppImage</code>
+<code>./Crystal-journey_1.5.1_amd64.AppImage</code></pre>
           <p>Bei einer FUSE-Fehlermeldung hilft die <a href="https://docs.appimage.org/user-guide/troubleshooting/fuse.html">AppImage-Anleitung für deine Distribution</a> (Englisch).</p>
         </details>
       </div>

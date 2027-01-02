@@ -24,7 +24,7 @@ fieldset, button { border: 0; padding: 0 }
 button, a { color: inherit; font: inherit; text-decoration: none }
 button { cursor: pointer; background: none }
 [hidden] { display: none !important }
-:focus-visible, .view input:focus-visible + label {
+:focus-visible, :is(.view, .step) input:focus-visible + label {
   outline: 3px solid #087bc4;
   outline-offset: 4px;
 }
@@ -169,34 +169,9 @@ h1 {
   inset: 0;
   background: linear-gradient(white, #ffffff00 36%), linear-gradient(to top, white, #ffffff00 22%);
 }
-.marker {
-  position: absolute;
-  pointer-events: auto;
-  z-index: 1;
-  left: 8%;
-  top: 55%;
-  transform: translate(-50%,-34px);
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  font-size: .88rem;
-  font-weight: 720;
-  color: #0a417f;
-  text-shadow: 0 0 6px white;
-}
-.marker svg {
-  color: white;
-  fill: var(--blue);
-  width: 38px;
-  height: 38px;
-  stroke-width: 1.35;
-  filter: drop-shadow(0 3px 4px #0a407644);
-}
-.marker svg circle { fill: white }
-.marker:hover span { text-decoration: underline }
 
 .tour {
-  width: min(72vw, 1040px);
+  width: 100%;
   min-width: 0;
   position: relative;
   margin: clamp(32px, 2.6vw, 48px) auto 0;
@@ -263,16 +238,12 @@ h1 {
 .screen:hover svg, .crop:hover svg { background: var(--blue); color: white }
 
 @media (max-width: 1140px) {
-  .tour { width: 76vw; gap: 30px 2px }
+  .tour { gap: 30px 2px }
   .view > label { font-size: .89rem; padding-inline: .5em }
-  .terrain { left: -2.2% }
 }
 @media (max-width: 955px) {
   .top { gap: 1.25em }
   .top nav { gap: 2vw }
-  .tour { width: 100% }
-  .marker { display: none }
-  .terrain { left: 0 }
 }
 @media (max-width: 760px) {
   h1 { font-size: clamp(2.1rem, 10.75vw, 3.75rem); line-height: 1.06 }
@@ -346,10 +317,107 @@ h1 {
   .vista { padding-top: 21px }
   .intro p { margin-block: 14px 21px }
   .top { padding-block: 14px }
-  .tour { margin-top: 29px; width: min(74vw, 940px) }
+  .tour { margin-top: 29px }
 }
-@media (max-width: 630px) {
-  .intro p br { display: none }
+.intro .news { margin: 0 0 1.2em; font-size: .94rem }
+h1 span { color: var(--blue); white-space: nowrap }
+
+@media (min-width: 1030px) {
+  .vista { padding-block: clamp(68px, 6vw, 110px) 48px }
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 40fr) minmax(0, 56fr);
+    gap: 4%;
+    align-items: center;
+  }
+  .intro { text-align: left; padding-bottom: 4rem }
+  .intro h1 { font-size: clamp(2.85rem, 4.38vw, 3.75rem); line-height: 1.1; text-wrap: initial }
+  .intro p { margin: 1.15em 0 1.6em; max-width: 23em; line-height: 1.6; text-wrap: pretty }
+  .actions, .platforms { justify-content: start }
+  .actions .button { padding-inline: 1.2em }
+  .tour { margin: 0; gap: 28px 2px }
+  .view > label { font-size: clamp(.8rem, 1.02vw, .9rem); padding-inline: .32em; min-height: 42px; gap: .38em }
+  .view > label svg { width: 1.18em; height: 1.18em }
+  .paper { width: 22%; top: -8%; right: -5% }
+  .terrain {
+    inset: 0 0 6%;
+    background: linear-gradient(white, #e1f3ff 57%, #8ec6fe);
+    mask-image: linear-gradient(103deg, transparent 32%, #000 64%);
+  }
+  .terrain::before { mask-image: linear-gradient(90deg, transparent 28%, black 57%) }
+  .terrain::after { background: linear-gradient(white, transparent 30%, transparent 62%, white 96%) }
+}
+@media (min-width: 761px) and (max-width: 850px), (min-width: 1030px) and (max-width: 1200px) {
+  .view > label svg { display: none }
+}
+
+/* Import mit denselben Beispieldaten wie in der App-Tour */
+.walkthrough {
+  padding-block: clamp(44px, 5vw, 84px) var(--space);
+  border-bottom: 1px solid var(--line);
+}
+.walkthrough > p { font-size: clamp(1rem, 1.36vw, 1.2rem); margin-block: .85em 2em }
+.steps {
+  display: grid;
+  position: relative;
+  min-width: 0;
+  grid-template-columns: minmax(0, 37fr) minmax(0, 58fr);
+  column-gap: 5%;
+  grid-template-rows: 1fr auto 1fr;
+}
+.step { display: contents }
+.step label {
+  display: grid;
+  grid-column: 1;
+  align-self: center;
+  grid-template-columns: auto 1fr;
+  gap: .25em 1em;
+  padding: 1.1em 1.25em;
+  border-radius: 16px;
+  cursor: pointer;
+}
+.step:first-of-type label { align-self: end }
+.step:last-of-type label { align-self: start }
+.step label:hover, .step input:checked + label { background: var(--mist) }
+.step label > span:first-child {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: 2em;
+  height: 2em;
+  font-weight: 750;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  color: var(--text);
+  background: white;
+}
+.step strong { font-size: clamp(1.05rem, 1.42vw, 1.25rem); letter-spacing: -.025em }
+.step input:checked + label strong { color: var(--blue) }
+.step input:checked + label > span:first-child { color: white; background: var(--blue); border-color: var(--blue) }
+.step .tour-copy { color: var(--text); line-height: 1.55 }
+.step-preview {
+  display: none;
+  grid-area: 1 / 2 / 4 / 3;
+  align-self: center;
+  align-items: center;
+  aspect-ratio: 2040 / 1114;
+  width: 100%;
+}
+.step input:checked ~ .step-preview { display: flex }
+.step-preview .screen {
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px #082a5133, 0 4px 10px #13345812, 0 26px 54px -18px #143e733d;
+}
+.step-preview .screen svg { bottom: -28px; right: -15px }
+.walkthrough .sample { margin: 1.4em 0 0 1.25em; gap: .65em }
+@media (max-width: 955px) {
+  .steps { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto; row-gap: 6px }
+  .step-preview { grid-area: 4 / 1; margin-block: 1.5rem .75rem }
+  .step-preview .screen svg { width: 34px; height: 34px; padding: 8px; bottom: -28px; right: -10px }
+  .step label { padding: .8em; gap: .15em .75em; font-size: .95rem }
+  .step input:not(:checked) + label .tour-copy { display: none }
+  .walkthrough .sample { margin-inline: 0 }
+  .walkthrough > p { margin-bottom: 1.25em }
 }
 
 /* Kenndaten der Beispielstufe und Suche im lokalen Verzeichnis */

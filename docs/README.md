@@ -19,9 +19,9 @@ Die vier Mikrofotografien vom Steinbruch Caspar am Bellerberg in der Eifel sind 
 | [Wollastonit](https://www.mineralienatlas.de/lexikon/index.php/Bildanzeige?pict=1706553674) | ca. 2,3 mm | Lithothek der Münchener Micromounter, A008254 |
 | [Quarz](https://www.mineralienatlas.de/lexikon/index.php/Bildanzeige?pict=1735835454) | ca. 1 mm | Günther Blaß, BB0494 |
 
-Die [deutschen](screenshots/de/) und [englischen](screenshots/en/) Screenshots zeigen Version 1.5.0 mit Beispieldaten. Die Update-Vorschau verwendet das Änderungsprotokoll von 1.5.0. Die Einstellungen für eigene Felder stammen aus Version 1.3.0, die Karte aus Version 1.0. Die Stufennummern, Sammlungsdaten und QR-Links sind Beispiele. Für die tatsächlichen Sammlungsangaben gilt die Tabelle oben.
+Die [deutschen](screenshots/de/) und [englischen](screenshots/en/) Screenshots zeigen den Willkommensbildschirm und den Import aus Version 1.6.1 und die App-Tour aus 1.5.0 mit Beispieldaten. Die Update-Vorschau verwendet das Änderungsprotokoll von 1.5.0. Die Einstellungen für eigene Felder stammen aus Version 1.3.0, die Karte aus Version 1.0. Die Stufennummern, Sammlungsdaten und QR-Links sind Beispiele. Für die tatsächlichen Sammlungsangaben gilt die Tabelle oben.
 
-The [English screenshots](screenshots/en/) show version 1.5.0 with sample data, except for custom field settings (1.3.0) and the map (1.0). The collection data and QR links are examples. All mineral photographs are © Klaus Schäfer and used with permission. The table above lists the original photographs, fields of view and collections.
+The [English screenshots](screenshots/en/) show the welcome screen and import wizard in version 1.6.1, the app tour in 1.5.0, custom field settings in 1.3.0 and the map in 1.0. The collection data and QR links are examples. All mineral photographs are © Klaus Schäfer and used with permission. The table above lists the original photographs, fields of view and collections.
 
 Die Kartenansichten verwenden [OpenFreeMap](https://openfreemap.org/), [OpenMapTiles](https://openmaptiles.org/) und Daten von [© OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright).
 
@@ -29,7 +29,9 @@ Die Formeln stammen aus den [Kenndaten der App](../app/src/minerals.json) auf Ba
 
 ## Interaktive Beispiele
 
-Alle sechs Screenshots haben das Format 16:10 (2560 × 1600 Pixel). Die Ansichten sind über die Schaltflächen unter der Vorschau erreichbar. Auf dem Desktop lassen sich die vier Hauptbereiche zusätzlich über die Seitenleiste im Screenshot öffnen. Beim Ersetzen der Screenshots auch die Klickflächen in `.shortcuts` und `.hotspot` prüfen. Die Großansicht zeigt die unveränderten Screenshots.
+Die sechs Screenshots der App-Tour haben das Format 16:10 (2560 × 1600 Pixel). Die Ansichten sind über die Schaltflächen unter der Vorschau erreichbar. Auf dem Desktop lassen sich die vier Hauptbereiche zusätzlich über die Seitenleiste im Screenshot öffnen. Beim Ersetzen der Screenshots auch die Klickflächen in `.shortcuts` und `.hotspot` prüfen. Die Großansicht zeigt die unveränderten Screenshots.
+
+Der [Import](index.html#import) zeigt drei Dialoge mit den Beispieldateien [Bellerberg.csv](assets/Bellerberg.csv) und [Bellerberg-en.csv](assets/Bellerberg-en.csv). Beide Dateien enthalten vier erfundene Datensätze in UTF-8 mit Semikolon. Für neue Aufnahmen beim ersten Start in einer leeren Testsammlung „Tabelle importieren“ wählen, die jeweilige Datei öffnen, die vorgeschlagene Zuordnung übernehmen und die Dialoge in beiden Sprachen aufnehmen. Die drei Bilder lassen sich unabhängig von der App-Tour mit den Pfeiltasten durchblättern.
 
 Die Beispielgalerien auf [Deutsch](gallery.html) und [Englisch](en/gallery.html) basieren auf der HTML-Exportvorschau von 1.5.0 für dieselben vier Beispielstufen. Beide Seiten nutzen die vorhandenen WebP-Fotos und ein [gemeinsames Stylesheet](assets/gallery.css) mit den [Galerie-Stilen der App](../app/src-tauri/src/html_export/gallery.css) und dem dunklen Farbschema des Exports. Der Link zurück zur Projektseite ergänzt die Ausgabe. Beim Aktualisieren beide Ansichten und die Fotovergrößerung prüfen.
 
