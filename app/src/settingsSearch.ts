@@ -392,10 +392,11 @@ const groups: Section[] = [
         available: ({ count }) => count === 0,
         title: ["Sammlung importieren", "Import collection"],
         hint: [
-          "Für den Import in die leere Sammlung brauchst du eine ODS-Datei im ursprünglichen Sammlungsformat mit 13 festgelegten Spalten.",
-          "Importing into an empty collection requires an ODS file in the original collection format with 13 specific columns.",
+          "Übernimm Stufen aus Excel, ODS oder CSV in die leere Sammlung.",
+          "Bring specimens from Excel, ODS or CSV into the empty collection.",
         ],
-        keywords: "ODS importieren LibreOffice",
+        keywords:
+          "ODS importieren LibreOffice Excel XLSX CSV Tabelle spreadsheet Spalten zuordnen Zuordnung columns mapping",
       },
       {
         id: "export",

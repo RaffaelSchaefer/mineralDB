@@ -1,0 +1,210 @@
+.importWizard .wizardHeader {
+  gap: 12px;
+}
+.importWizard .wizardHeader strong {
+  text-align: right;
+}
+.importBody {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px 24px;
+}
+.importBody > * {
+  flex-shrink: 0;
+  min-width: 0;
+}
+.importFile,
+.importPreview,
+.importNotice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.importFile > :is(strong, div) {
+  flex: 1;
+  min-width: 0;
+}
+.importFile > svg {
+  color: var(--accent);
+}
+.importFile .fui-Button,
+.importFile svg,
+.importPreview svg,
+.importNotice svg {
+  flex-shrink: 0;
+}
+.importControls {
+  display: flex;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.importControls > .fui-Field {
+  min-width: 0;
+  flex: 1 1 14em;
+}
+.importWizard :is(.fui-Select, .fui-Input, select, .fui-Input input) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.importGrid {
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--borderRadiusMedium);
+}
+.importGrid:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.importGrid table {
+  min-width: 100%;
+  width: max-content;
+  overflow-wrap: break-word;
+  border-spacing: 0;
+  text-align: left;
+}
+.importGrid :is(td, th) {
+  vertical-align: top;
+  padding: 8px 12px;
+  min-width: 5.5em;
+  max-width: 20em;
+  white-space: pre-line;
+}
+.importGrid th {
+  font-weight: 600;
+  background: var(--panel);
+}
+.importGrid tbody :is(td, th),
+.mapRow + .mapRow {
+  border-top: 1px solid var(--line);
+}
+.importGrid th:first-child {
+  min-width: 3em;
+  white-space: nowrap;
+  width: 1%;
+  position: sticky;
+  left: 0;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.importGrid th + :is(td, th),
+.importGrid td + td {
+  border-left: 1px solid var(--line);
+}
+.mapRow {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(12em, 1fr);
+  gap: 12px;
+  padding-block: 8px;
+}
+.withOrder .mapRow {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(12em, 1fr) 6.5em;
+}
+.mapRow.mapHead {
+  font-weight: 600;
+  position: sticky;
+  top: -18px;
+  padding-top: 8px;
+  background: var(--base);
+  z-index: 1;
+}
+.columnName {
+  display: flex;
+  gap: 8px;
+}
+.columnName > span {
+  min-width: 1.4em;
+  color: var(--accent);
+}
+.columnSample {
+  color: var(--muted);
+  white-space: pre-line;
+}
+#importWarnings:empty {
+  display: none;
+}
+.importNotice {
+  align-items: start;
+  gap: 8px;
+}
+.importNotice + .importNotice,
+.importNotice .tools {
+  margin-top: 8px;
+}
+.importNotice > svg,
+.importPreview .importWarning {
+  color: var(--colorPaletteMarigoldForeground1);
+}
+.importPreview > svg {
+  color: var(--colorPaletteGreenForeground1);
+}
+.importLinks .fui-RadioGroup,
+.importIndex .fui-Checkbox {
+  margin-left: -6px;
+}
+.importLinks .fui-RadioGroup {
+  margin-top: 6px;
+}
+.importFolder,
+.importPreview {
+  margin: 8px 0 0 26px;
+}
+.importIndex {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.importIndex .fui-Checkbox label {
+  font-weight: 600;
+}
+@media (max-width: 680px) {
+  .importWizard :is(.wizardHeader, .importBody, .wizardActions, .wizardError) {
+    padding: 12px 16px;
+  }
+  .importControls > .fui-Field {
+    flex-basis: 100%;
+  }
+  .columnMapping .mapRow {
+    grid-template-columns: minmax(0, 1fr) 6em;
+    gap: 4px 8px;
+    padding-block: 12px;
+  }
+  .mapRow.mapHead {
+    display: none;
+  }
+  .columnName,
+  .columnSample,
+  .mapRow .columnSample + .fui-Select:last-child {
+    grid-column: 1/-1;
+  }
+  .columnSample {
+    margin-bottom: 4px;
+  }
+  .importFile,
+  .importPreview {
+    flex-wrap: wrap;
+  }
+  .importFile > :is(div, strong) {
+    flex-basis: calc(100% - 36px);
+  }
+  .importFile .fui-Button {
+    margin-left: 36px;
+  }
+  .importWizard .wizardActions {
+    gap: 6px;
+  }
+}
+
+.importGrid caption {
+  padding: 8px 12px;
+  text-align: left;
+  font-weight: 600;
+}
+.importBody {
+  scroll-padding: 50px 0 16px;
+}
+.importWizard .wizardActions .fui-Spinner {
+  max-width: 100%;
+}

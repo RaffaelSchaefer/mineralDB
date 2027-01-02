@@ -1,36 +1,10 @@
-.htmlExport.confirm[open] {
-  display: flex;
-  flex-direction: column;
-  width: min(760px, 94vw);
-  max-height: 92vh;
-  padding: 0;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
 .htmlExport.htmlReview[open] {
   width: min(1170px, 95vw);
   height: min(860px, 92vh);
 }
-.htmlHeader {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 16px 24px;
-  border-bottom: 1px solid var(--line);
-}
-.htmlHeader span,
 .htmlExport.confirm p,
 .htmlChoices .fui-Label span > span {
   color: var(--muted);
-}
-.htmlHeader strong {
-  color: var(--accent);
-}
-.htmlHeader h2 {
-  margin-top: 3px;
-  font-size: 1.3em;
-  line-height: 1.3;
-  outline: 0;
 }
 .htmlBody,
 .htmlNotes {
@@ -158,17 +132,4 @@
 }
 .dark .htmlPreview iframe {
   color-scheme: dark;
-}
-.htmlError {
-  color: var(--colorStatusDangerForeground1);
-  padding: 10px 24px;
-  max-height: 20vh;
-  overflow: auto;
-}
-.htmlActions {
-  padding: 14px 24px;
-  border-top: 1px solid var(--line);
-}
-.htmlActions > :first-child {
-  margin-right: auto;
 }

@@ -486,7 +486,7 @@ export default function Settings({
             icon={<ArrowImport20Regular />}
             onClick={startImport}
           >
-            {t("ODS importieren", "Import ODS")}
+            {t("Tabelle importieren", "Import spreadsheet")}
           </Button>
         );
       case "mcpConfig":
@@ -677,7 +677,7 @@ export default function Settings({
                 {t("mit alten Fotoverweisen", "with original photo references")}
               </p>
             )}
-            {(id === "import" || id === "export") && (
+            {id === "export" && (
               <p>
                 Mineralien.sqlite · {number(meta.count)}{" "}
                 {meta.count === 1

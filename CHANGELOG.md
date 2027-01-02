@@ -1,5 +1,12 @@
 # Crystal journey – Änderungen
 
+## Noch nicht veröffentlicht
+
+### Sammlungen aus Excel, ODS und CSV importieren <!-- en: Import collections from Excel, ODS and CSV -->
+
+- Unter **Einstellungen → Daten & Sicherung → Tabelle importieren** übernimmst du eine Tabelle in die leere Sammlung. Ordne die Spalten frei zu, fasse etwa Grube, Ort und Land zum Fundort zusammen und wähle Euro oder DM. Das bisherige 13-Spalten-Format erkennt die App automatisch. ([#23](https://github.com/RaffaelSchaefer/mineralDB/issues/23))
+- Die Vorschau zeigt dir die ersten Stufen und nennt Zeilen ohne Mineral, doppelte Nummern und unlesbare Beträge. Auch ausgelassene Spalten bleiben an der Stufe unter **Originaldaten des Imports** erhalten.
+
 ## 1.5.1 – 2. Januar 2027
 
 ### Fehlerbehebungen

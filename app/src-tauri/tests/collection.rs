@@ -373,6 +373,24 @@ fn onboarding_only_for_a_new_database_until_dismissed() -> Result<()> {
     Ok(())
 }
 
+fn check_legacy(store: &mut Store, path: &Path) -> Result<serde_json::Value> {
+    use serde_json::json;
+    let table = store.select_table(path)?;
+    assert_eq!(table["legacy"], true);
+    let columns = table["columns"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .enumerate()
+        .map(|(index, c)| json!({"index":index,"target":c["target"]}))
+        .collect::<Vec<_>>();
+    store.execute(serde_json::from_value(
+        json!({"action":"checkTable","mapping":{
+            "columns":columns,"separators":{},"currency":table["currency"]
+        }}),
+    )?)
+}
+
 #[test]
 fn onboarding_import_and_folder_selection() -> Result<()> {
     use serde_json::json;
@@ -388,11 +406,9 @@ fn onboarding_import_and_folder_selection() -> Result<()> {
     std::fs::create_dir(&photos)?;
     let start = || Store::new(dir.path().into());
     let mut store = start()?;
-    let table = store.select_table(&file)?;
-    assert_eq!(
-        table,
-        json!({"name":"Sammlung.ods","specimens":1,"links":1})
-    );
+    let table = check_legacy(&mut store, &file)?;
+    assert_eq!(table["specimens"], 1);
+    assert_eq!(table["links"], 1);
     let preview = || serde_json::from_value(json!({"action":"previewImport","folder":photos}));
     let submit = || {
         serde_json::from_value(json!({
@@ -441,7 +457,7 @@ fn onboarding_relocates_ods_links_without_indexing_other_photos() -> Result<()> 
     std::fs::create_dir(&photos)?;
     std::fs::write(photos.join("Q1 Extra.jpg"), b"")?;
     let mut store = Store::new(dir.path().into())?;
-    store.select_table(&file)?;
+    check_legacy(&mut store, &file)?;
     store.select_import_folder(photos.clone());
     let legacy = json!({
         "action": "import", "folder": photos, "linkPhotos": true, "relocate": true
@@ -500,7 +516,7 @@ fn onboarding_indexes_the_selected_folder_when_requested() -> Result<()> {
         let db = tempdir()?;
         let mut store = Store::new(db.path().into())?;
         store.select_import_folder(photos.clone());
-        store.select_table(&collection_ods(dir.path(), &rows)?)?;
+        check_legacy(&mut store, &collection_ods(dir.path(), &rows)?)?;
         let done = store.execute(Request::Import {
             folder: Some(photos.clone()),
             link_photos,
@@ -579,7 +595,7 @@ fn onboarding_remembers_only_the_confirmed_folder() -> Result<()> {
         )?;
         let mut store = Store::new(db.path().into())?;
         store.select_import_folder(selected.clone());
-        store.select_table(&table)?;
+        check_legacy(&mut store, &table)?;
         let done = store.execute(Request::Import {
             folder: folder.cloned(),
             link_photos: false,
@@ -596,7 +612,7 @@ fn onboarding_remembers_only_the_confirmed_folder() -> Result<()> {
     let mut store = Store::new(dir.path().into())?;
     std::fs::create_dir(dir.path().join("Fotoordner.txt"))?;
     store.select_import_folder(selected.clone());
-    store.select_table(&table)?;
+    check_legacy(&mut store, &table)?;
     let done = store.execute(Request::Import {
         folder: Some(selected),
         link_photos: false,

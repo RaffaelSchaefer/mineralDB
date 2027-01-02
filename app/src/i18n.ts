@@ -146,7 +146,33 @@ const nativeErrors = new Map([
     "Use up to 64 full-text search terms.",
   ],
   ["Bitte den Fotoordner erneut auswählen.", "Select the photo folder again."],
-  ["Bitte eine .ods Tabelle auswählen.", "Choose an .ods spreadsheet."],
+  ["Bitte eine Tabelle auswählen.", "Choose a spreadsheet."],
+  ["Die Datei konnte nicht geöffnet werden.", "Could not open the file."],
+  [
+    "Wähle eine XLSX-, ODS- oder CSV-Datei.",
+    "Choose an XLSX, ODS or CSV file.",
+  ],
+  ["Die Tabelle ist zu groß.", "The spreadsheet is too large."],
+  [
+    "Die Excel-Datei konnte nicht gelesen werden.",
+    "Could not read the Excel file.",
+  ],
+  [
+    "Die ODS-Datei konnte nicht gelesen werden.",
+    "Could not read the ODS file.",
+  ],
+  [
+    "Die CSV-Datei konnte nicht gelesen werden.",
+    "Could not read the CSV file.",
+  ],
+  ["Bitte ein Tabellenblatt auswählen.", "Choose a worksheet."],
+  [
+    "Ungültiges Trennzeichen oder ungültige Zeichenkodierung.",
+    "Invalid delimiter or encoding.",
+  ],
+  ["Bitte die Spaltenzuordnung prüfen.", "Check the column mapping."],
+  ["Bitte eine Spalte für das Mineral wählen.", "Choose a mineral column."],
+  ["Bitte die Tabelle zuerst prüfen.", "Review the spreadsheet first."],
   ["Bitte die Fotos erneut auswählen.", "Select the photos again."],
   ["Fundort nicht gefunden.", "Locality not found."],
   ["Ungültige Koordinaten.", "Invalid coordinates."],
@@ -172,16 +198,8 @@ const nativeErrors = new Map([
     "The photo folder is unavailable. Connect the drive or select another folder.",
   ],
   [
-    "Erwartet wird die .ods Tabelle der Sammlung",
-    "Choose the collection’s .ods spreadsheet",
-  ],
-  [
     "Die ODS-Datei konnte nicht geöffnet werden.",
     "Could not open the ODS file.",
-  ],
-  [
-    "Die Spalten dieser Tabelle passen nicht zur Sammlung. Wähle eine ODS-Datei mit den Spalten A Code, Name, Paragenese …",
-    "The columns do not match the collection. Choose an ODS file with the original columns A Code, Name, Paragenese …",
   ],
   ["Die Datei enthält keine Stufen.", "The file contains no specimens."],
   [

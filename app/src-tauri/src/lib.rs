@@ -223,6 +223,14 @@ pub enum Request {
     IndexPhotos,
     SaveUnassigned,
     ChooseTable,
+    ConfigureTable {
+        sheet: usize,
+        header: Option<usize>,
+        csv: Option<import::CsvOptions>,
+    },
+    CheckTable {
+        mapping: import::Mapping,
+    },
     ChooseImportFolder,
     PreviewImport {
         folder: Option<PathBuf>,
@@ -315,13 +323,15 @@ impl Store {
     }
     /// Übernimmt die native Dateiauswahl. Der Webview erhält nur die Zusammenfassung.
     pub fn select_table(&mut self, path: &Path) -> Result<Value> {
-        self.table = None;
-        let table = import::read(path)?;
-        let info = json!({
-            "name": path.file_name().unwrap_or_default().to_string_lossy(),
-            "specimens": table.specimens(),
-            "links": table.links()
-        });
+        ensure!(
+            !self
+                .db
+                .prepare("SELECT 1 FROM active_specimen")?
+                .exists([])?,
+            "Ein Erstimport ist nur in eine leere Sammlung möglich."
+        );
+        let table = import::Table::open(path)?;
+        let info = table.info();
         self.table = Some(table);
         Ok(info)
     }
@@ -367,9 +377,7 @@ impl Store {
                     "Bitte den Fotoordner erneut auswählen."
                 );
             }
-            self.table
-                .as_ref()
-                .context("Bitte eine .ods Tabelle auswählen.")
+            self.table.as_ref().context("Bitte eine Tabelle auswählen.")
         };
         Ok(match req {
             Meta => {
@@ -632,13 +640,23 @@ impl Store {
             }
             ChooseTable => {
                 let Some(path) = dialog()
-                    .add_filter(lang.t("Sammlung", "Collection"), &["ods"])
+                    .add_filter(lang.t("Sammlung", "Collection"), &["xlsx", "ods", "csv"])
                     .pick_file()
                 else {
                     return Ok(Value::Null);
                 };
                 self.select_table(&path)?
             }
+            ConfigureTable { sheet, header, csv } => self
+                .table
+                .as_mut()
+                .context("Bitte eine Tabelle auswählen.")?
+                .configure(sheet, header, csv)?,
+            CheckTable { mapping } => self
+                .table
+                .as_mut()
+                .context("Bitte eine Tabelle auswählen.")?
+                .check(mapping)?,
             ChooseImportFolder => {
                 let Some(path) = dialog().pick_folder() else {
                     return Ok(Value::Null);
@@ -680,7 +698,7 @@ impl Store {
                 result["folderError"] = json!(failed);
                 self.table = None;
                 let _ = fs::remove_file(pending);
-                // Das Umleiten der ODS-Verweise erlaubt keinen zusätzlichen Ordnerscan.
+                // Das Umleiten der Fotoverweise erlaubt keinen zusätzlichen Ordnerscan.
                 self.unassigned.clear();
                 if let Some(path) = index_folder {
                     match index::index(db, path) {
