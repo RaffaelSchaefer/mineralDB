@@ -1,6 +1,5 @@
 use super::{Card, Options};
 use crate::Language;
-use base64::{prelude::BASE64_STANDARD, Engine};
 use std::io::{self, Write};
 
 fn escape(value: &str) -> String {
@@ -51,46 +50,46 @@ pub(super) fn start(
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="x-dns-prefetch-control" content="off">
 <title>{title}</title>
-<style>{}
-header::after {{ background-image: url("data:image/webp;base64,{}"); }}
-</style>
+<style>{}</style>
 <style media="{dark_media}">
   :root {{
     color-scheme: dark;
-    --paper: #0e1b1b;
-    --cover: #173432;
-    --ink: #edf8f4;
-    --accent: #9cdecd;
-    --muted: #b0c9c4;
-    --line: #36514e;
+    --canvas: #1f1f1f;
+    --surface: #292929;
+    --ink: #fff;
+    --secondary: #d6d6d6;
+    --muted: #adadad;
+    --line: #525252;
+    --neutral: #383838;
+    --accent: #479ef5;
+    --badge: #082338;
+    --badge-ink: #62abf5;
+    --shadow: 0 0 2px #0000003d, 0 2px 4px #00000047;
   }}
-  header::after {{ filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen; }}
 </style>
 </head>
 <body>
-<header><div><h1>{title}</h1>"#,
+<header>
+<div><div class="heading"><h1>{title}</h1><span>{count} {unit}</span></div>"#,
         lang.t("de", "en"),
         include_str!("gallery.css"),
-        BASE64_STANDARD.encode(include_bytes!("quartz.webp")),
     )?;
     if !description.is_empty() {
         write!(out, "<p>{}</p>", escape(description))?;
     }
-    write!(
-        out,
-        r#"</div></header>
-<div class="toolbar"><strong>{count} {unit}</strong>"#
-    )?;
+    writeln!(out, "</div>")?;
     if *count > 1 {
         write!(
             out,
             r#"<fieldset>
 <legend class="sr">{}</legend>
 <label><input type="radio" name="view" checked><span>
-<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9V7l10-5 10 5v2H2Zm3 3v6m4.7-6v6m4.6-6v6m4.7-6v6M2 21h20"/></svg>
+<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="2.5"/><path d="M12 4v16m3-11h3.5M15 12h3.5M15 15h2"/></svg>
 {}</span></label>
 <label><input type="radio" name="view" id="grid"><span>
-<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>
+<svg viewBox="0 0 24 24" aria-hidden="true">
+<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
+<rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
 {}</span></label>
 </fieldset>"#,
             lang.t("Ansicht", "View"),
@@ -98,7 +97,7 @@ header::after {{ background-image: url("data:image/webp;base64,{}"); }}
             lang.t("Raster", "Grid"),
         )?;
     }
-    writeln!(out, "</div><main>")
+    writeln!(out, "</header><main>")
 }
 
 pub(super) fn card<W: Write>(
@@ -131,7 +130,7 @@ pub(super) fn card<W: Write>(
 <span class="zoom"><span class="sr">
 <span class="expand">{}</span><span class="collapse">{}</span></span>
 <svg viewBox="0 0 24 24" aria-hidden="true">
-<path class="expand" d="M4 14v6h6m4-16h6v6M4 20 20 4"/>
+<path class="expand" d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/>
 <path class="collapse" d="M4 4l16 16M4 20 20 4"/></svg></span>"#,
             lang.t("Ganzes Foto", "Full photo"),
             lang.t("Schließen", "Close"),

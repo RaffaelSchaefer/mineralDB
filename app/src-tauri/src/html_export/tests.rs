@@ -122,7 +122,9 @@ fn check_content(html: &str) {
     assert!(html.contains("Mount &lt;East&gt; &amp; Hill"));
     assert_eq!(html.matches("class=\"place\"").count(), 1);
     assert!(html.contains("Exhibition") && html.contains("Grid"));
-    assert!(html.contains("data:image/webp;base64,"));
+    let header = html.split_once("</header>").unwrap().0;
+    assert!(header.contains("2 specimens"));
+    assert!(!header.contains("data:image/"));
     assert!(html.contains("&lt;b&gt;") && html.contains("Blue &amp; &lt;img onerror=bad&gt;"));
     assert!(html.find("Calcite").unwrap() < html.find("Quartz").unwrap());
 }

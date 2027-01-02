@@ -1,103 +1,98 @@
+/* Fluent-Webfarben und Schrift der App, auch ohne FluentProvider offline verfügbar. */
 :root {
   color-scheme: light;
-  --paper: #fdfcfb;
-  --cover: #e3f0e9;
-  --ink: #092d2b;
-  --accent: #09574f;
-  --muted: #44625f;
-  --line: #c8d9d3;
-  --width: min(91%, 90rem);
-  font: 100%/1.5 system-ui, sans-serif;
+  --canvas: #fafafa;
+  --surface: #fff;
+  --ink: #242424;
+  --secondary: #424242;
+  --muted: #616161;
+  --line: #e0e0e0;
+  --neutral: #f0f0f0;
+  --accent: #0f6cbd;
+  --badge: #ebf3fc;
+  --badge-ink: #115ea3;
+  --shadow: 0 0 2px #0000001f, 0 2px 4px #00000024;
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
 }
 
 body {
-  margin: 0;
-  background: var(--paper);
+  max-width: 76rem;
+  margin: auto;
+  padding: clamp(1rem, 3.125vw, 3rem);
+  background: var(--canvas);
   color: var(--ink);
   overflow-wrap: anywhere;
-}
-
-header > div, .toolbar, main, footer {
-  width: var(--width);
-  margin-inline: auto;
+  font-size: .875rem;
+  line-height: 1.43;
 }
 
 h1, h2, p, dl, dd, figure, fieldset {
   margin: 0;
 }
 
+header, .heading, fieldset, label span, h2, .place {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+
+header {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+  margin-bottom: 1.5rem;
+}
+
+header > div {
+  min-width: 0;
+  flex: 1 1 24rem;
+}
+
+.heading, h2 {
+  flex-wrap: wrap;
+  column-gap: .75rem;
+}
+
 h1, h2 {
-  font: 400 clamp(2.4rem, 5.65vw, 5.6rem)/1.08 Baskerville, Georgia, serif;
-  letter-spacing: -.02em;
-  text-wrap: balance;
+  font-size: 1.5rem;
+  line-height: 1.33;
+  font-weight: 600;
+  letter-spacing: -.012em;
+}
+
+h1 {
+  hyphens: auto;
+}
+
+.heading span, small {
+  line-height: 1.25rem;
+  font-weight: 600;
+  letter-spacing: normal;
+}
+
+.heading span {
+  color: var(--secondary);
+  background: var(--neutral);
+  border-radius: 1rem;
+  font-size: .75rem;
+  padding: .125rem .375rem;
 }
 
 p, dd {
   white-space: pre-wrap;
 }
 
-header {
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  align-items: center;
-  background: var(--cover);
-  min-height: clamp(11rem, 20.2vw, 20rem);
-}
-
-header::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  bottom: 0;
-  right: 0;
-  width: min(45%, 46rem);
-  aspect-ratio: 2.3;
-  background-size: 100% 100%;
-  mix-blend-mode: multiply;
-  opacity: .85;
-}
-
-header > div {
-  padding-block: 2.5rem;
-}
-
-h1 {
-  max-width: 62%;
-  hyphens: auto;
-}
-
 header p {
-  margin-top: .65em;
-  max-width: min(55%, 65ch);
-  font-size: clamp(1.05rem, 1.7vw, 1.65rem);
-}
-
-.toolbar, fieldset, label span, h2, .place {
-  display: flex;
-  align-items: center;
-  gap: .6rem;
-}
-
-.toolbar, h2 {
-  justify-content: space-between;
-}
-
-.toolbar {
-  padding-block: clamp(1.3rem, 2.55vw, 2.5rem);
-  color: var(--accent);
-}
-
-strong {
-  font-size: clamp(1.1rem, 1.8vw, 1.75rem);
-  font-weight: 550;
+  margin-top: .375rem;
+  max-width: 72ch;
+  color: var(--secondary);
 }
 
 svg {
   flex: none;
-  width: 1.25em;
-  height: 1.25em;
+  width: 1.25rem;
+  height: 1.25rem;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.6;
@@ -107,91 +102,114 @@ svg {
 
 fieldset {
   display: none;
-  border: none;
   padding: 0;
+  border: none;
 }
 
 .sr, input {
   position: absolute;
   width: 1px;
   height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
   clip-path: inset(50%);
 }
 
 label span {
-  border: 1px solid var(--line);
-  border-radius: .5rem;
-  padding: .55em .9em;
-  font-size: clamp(1rem, 1.2vw, 1.2rem);
+  position: relative;
+  min-height: 44px;
+  padding-inline: .75rem;
+  border-radius: 4px;
+  color: var(--secondary);
   cursor: pointer;
 }
 
 label:hover span {
-  border-color: var(--accent);
+  background: var(--neutral);
 }
 
 input:checked + span {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+input:checked + span svg {
+  color: var(--accent);
+}
+
+input:checked + span::after {
+  content: "";
+  position: absolute;
+  inset: auto .75rem 0;
+  height: 3px;
+  border-radius: 2px;
   background: var(--accent);
-  border-color: var(--accent);
-  color: var(--paper);
 }
 
 :focus-visible, input:focus-visible + span {
-  outline: 3px solid var(--accent);
-  outline-offset: 4px;
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
 main {
   display: grid;
-  gap: clamp(2.25rem, 4vw, 4rem) 2rem;
-  padding-bottom: 4rem;
+  gap: 1.5rem;
 }
 
 article {
   min-width: 0;
   display: grid;
   align-content: start;
-  gap: 1.25rem;
-}
-
-h2 {
-  font-size: clamp(2.2rem, 5vw, 5rem);
-  flex-wrap: wrap;
-  gap: .3rem .8rem;
-}
-
-small {
-  color: var(--accent);
-  font: 550 clamp(1rem, 1.8vw, 1.75rem)/1.4 system-ui, sans-serif;
-  letter-spacing: normal;
+  background: var(--surface);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
 }
 
 article > div {
-  font-size: clamp(1rem, 1.54vw, 1.5rem);
   min-width: 0;
+  padding: 1.25rem;
+}
+
+h2 {
+  justify-content: space-between;
+}
+
+small {
+  font-size: .8125rem;
+  padding: .125rem .5rem;
+  border-radius: 4px;
+  color: var(--badge-ink);
+  background: var(--badge);
 }
 
 .place {
   align-items: start;
-  margin-top: .55em;
+  color: var(--secondary);
+  margin-top: .5rem;
 }
 
 .place svg {
-  color: var(--accent);
-  margin-top: .12em;
+  color: var(--muted);
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-top: .1em;
 }
 
 dl {
+  margin-top: 1.25rem;
   max-width: 48rem;
-  margin-top: 1.4em;
 }
 
 dl div {
   display: grid;
   grid-template-columns: 39% 1fr;
-  gap: .65em;
+  gap: .75rem;
   border-top: 1px solid var(--line);
-  padding-block: .55em;
+  padding-block: var(--row-padding, .625rem);
+}
+
+dl div:last-child {
+  padding-bottom: 0;
 }
 
 dt, footer {
@@ -200,6 +218,12 @@ dt, footer {
 
 /* Das Bild bleibt beim Öffnen im selben Element. Der Rahmen reserviert
    seinen Platz, auch wenn der Browser das Foto über die Seite legt. */
+figure {
+  --corners: 8px 8px 0 0;
+  align-self: start;
+  min-width: 0;
+}
+
 [popover], button {
   display: block;
   position: static;
@@ -215,9 +239,12 @@ dt, footer {
 img {
   display: block;
   width: 100%;
-  border-radius: .8rem;
-  background: #10191b;
+  background: #141414;
   color: white;
+}
+
+button, button img {
+  border-radius: var(--corners);
 }
 
 .zoom, .count {
@@ -228,12 +255,10 @@ img {
 @supports selector(:popover-open) {
   figure {
     aspect-ratio: 4 / 3;
-    min-width: 0;
   }
 
   button {
     position: relative;
-    border-radius: .8rem;
     cursor: zoom-in;
   }
 
@@ -250,38 +275,44 @@ img {
 
   .zoom, .count {
     position: absolute;
-    bottom: .85rem;
+    bottom: 12px;
     display: flex;
     align-items: center;
     justify-content: center;
-    background: #07181cd9;
+    background: #000b;
     color: white;
-    border-radius: 2rem;
-    height: 2.75rem;
+    border-radius: 6px;
   }
 
   .zoom {
-    right: .85rem;
-    width: 2.75rem;
-    font-size: 1.15rem;
+    right: 12px;
+    width: 40px;
+    height: 40px;
+  }
+
+  .zoom svg {
+    width: 20px;
+    height: 20px;
   }
 
   .count {
-    left: .85rem;
-    font-size: .95rem;
-    padding-inline: 1rem;
+    left: 12px;
+    max-width: calc(100% - 92px);
+    padding: 6px 10px;
+    font-weight: 600;
   }
 
   button:is(:hover, :focus-visible) .zoom {
-    background: var(--paper);
-    color: var(--accent);
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--shadow);
   }
 
   [popover]:popover-open {
     position: fixed;
     inset: 0;
     height: 100%;
-    background: #10191b;
+    background: #141414;
     overflow: auto;
     overscroll-behavior: contain;
   }
@@ -307,7 +338,7 @@ img {
 
   :popover-open :is(.zoom, .count) {
     position: fixed;
-    top: .85rem;
+    top: 12px;
     bottom: auto;
   }
 
@@ -323,9 +354,8 @@ img {
 }
 
 footer {
-  border-top: 1px solid var(--line);
-  padding-block: 1.5rem 2.5rem;
-  font-size: .9rem;
+  margin-top: 2rem;
+  font-size: .8125rem;
 }
 
 a {
@@ -333,16 +363,44 @@ a {
   text-underline-offset: .2em;
 }
 
+@media (max-width: 22.5rem) {
+  .heading {
+    gap: .5rem;
+  }
+
+  h1 {
+    font-size: 1.25rem;
+  }
+}
+
 @media (min-width: 45rem) {
+  h1 {
+    font-size: 1.75rem;
+    line-height: 1.29;
+  }
+
+  header p {
+    font-size: 1rem;
+  }
+
   article {
-    grid-template-columns: 55% 1fr;
-    column-gap: min(3.5vw, 3.5rem);
+    grid-template-columns: 52% 1fr;
+  }
+
+  article > div {
+    align-self: center;
+    padding: clamp(1.25rem, 2.5vw, 2rem);
   }
 
   article > div:first-child {
     grid-column: 1 / -1;
-    border-top: 1px solid var(--line);
-    padding-top: 1.5rem;
+  }
+
+  figure {
+    --corners: 6px;
+    margin: 1rem 0 1rem 1rem;
+    position: sticky;
+    top: 1rem;
   }
 
   @supports selector(:has(input)) {
@@ -354,53 +412,53 @@ a {
       grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
     }
 
-    body:has(#grid:checked) main article {
+    body:has(#grid:checked) article {
       grid-template-columns: 100%;
+      font-size: .875rem;
+      --row-padding: .625rem;
     }
 
-    body:has(#grid:checked) main :is(small, article > div) {
-      font-size: 1rem;
+    body:has(#grid:checked) figure {
+      --corners: 8px 8px 0 0;
+      margin: 0;
+      position: static;
     }
 
-    body:has(#grid:checked) main h2 {
-      font-size: 2.15rem;
+    body:has(#grid:checked) article > div {
+      align-self: start;
+      padding: 1.25rem;
+    }
+
+    body:has(#grid:checked) h2 {
+      font-size: 1.25rem;
     }
   }
 }
 
-@media (max-width: 44.99rem) {
-  header {
-    --art-height: min(23vw, 6.5rem);
-    align-items: start;
-  }
-
-  header > div {
-    padding-block: 1.75rem .4rem;
-  }
-
-  h1:last-child {
-    padding-bottom: var(--art-height);
-  }
-
+@media (min-width: 64rem) {
   h1 {
-    font-size: clamp(1.6rem, 8.3vw, 3.25rem);
-    max-width: none;
+    font-size: 2rem;
+    line-height: 1.25;
   }
 
-  header p {
+  article {
     font-size: 1rem;
-    max-width: 49%;
-    min-height: var(--art-height);
+    --row-padding: .75rem;
   }
 
-  header::after {
-    width: min(53%, 15rem);
-    height: var(--art-height);
+  h2 {
+    font-size: 1.75rem;
+    line-height: 1.29;
   }
 }
 
 @media (forced-colors: active) {
-  input:checked + span {
-    outline: 2px solid Highlight;
+  article, input:checked + span {
+    outline: 1px solid CanvasText;
+  }
+
+  input:checked + span::after {
+    background: Highlight;
+    forced-color-adjust: none;
   }
 }
