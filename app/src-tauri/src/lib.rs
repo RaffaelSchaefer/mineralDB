@@ -228,6 +228,11 @@ pub enum Request {
         header: Option<usize>,
         csv: Option<import::CsvOptions>,
     },
+    SampleTable {
+        mapping: import::Mapping,
+        index: Option<usize>,
+        row: Option<usize>,
+    },
     CheckTable {
         mapping: import::Mapping,
     },
@@ -652,6 +657,15 @@ impl Store {
                 .as_mut()
                 .context("Bitte eine Tabelle auswählen.")?
                 .configure(sheet, header, csv)?,
+            SampleTable {
+                mapping,
+                index,
+                row,
+            } => self
+                .table
+                .as_ref()
+                .context("Bitte eine Tabelle auswählen.")?
+                .sample(mapping, index, row, lang)?,
             CheckTable { mapping } => self
                 .table
                 .as_mut()

@@ -1,167 +1,279 @@
 import { useState } from "react";
-import { Button } from "@fluentui/react-components";
+import { Button, Spinner } from "@fluentui/react-components";
 import {
+  CheckmarkCircle20Filled,
+  ChevronDown16Regular,
   ChevronLeft20Regular,
   ChevronRight20Regular,
   Warning20Regular,
 } from "@fluentui/react-icons";
-import { amount, number } from "./api";
+import { number, useQuery } from "./api";
 import { t } from "./i18n";
-import { acquisitionKind } from "./search";
-import { targetLabels } from "./ImportColumns";
-import type { Review, Table, Mapping } from "./importMapping";
+import { fieldValue, targetLabels } from "./importFields";
+import {
+  previewFields,
+  type Mapping,
+  type Sample,
+  type Review,
+  type Table,
+} from "./importMapping";
 
-function Notice({ rows, text }: { rows: number[]; text: string }) {
-  const [offset, setOffset] = useState(0);
-  if (!rows.length) return null;
+type Inspection = {
+  table: Table;
+  mapping: Mapping;
+  edit: (index: number) => void;
+};
+
+function Notice({
+  rows,
+  text,
+  table,
+  mapping,
+  edit,
+}: Inspection & { rows: number[]; text: string }) {
+  const [open, toggle] = useState(false);
+  const [position, select] = useState(0);
+  const row = rows[position];
+  const { data, error } = useQuery<Sample>(
+    "sampleTable",
+    open ? { row, mapping } : null,
+  );
   const size = 20;
+  const offset = Math.floor(position / size) * size;
   const end = Math.min(offset + size, rows.length);
   return (
     <div className="importNotice">
-      <Warning20Regular aria-hidden="true" />
-      <div>
-        <strong>{text}</strong>
-        <div aria-live="polite">
-          {rows.length === 1 ? t("Zeile", "Row") : t("Zeilen", "Rows")}{" "}
-          {rows.slice(offset, end).map(number).join(", ")}
-        </div>
-        {rows.length > size && (
-          <div className="tools">
+      <button
+        className="noticeHeading"
+        type="button"
+        aria-expanded={open}
+        onClick={() => toggle(!open)}
+      >
+        <Warning20Regular aria-hidden="true" />
+        <strong>
+          {rows.length === 1
+            ? t("Zeile ", "Row ") + number(row)
+            : rows.length <= 3
+              ? t("Zeilen ", "Rows ") + rows.map(number).join(", ")
+              : t(
+                  `${number(rows.length)} Zeilen`,
+                  `${number(rows.length)} rows`,
+                )}
+        </strong>
+        <span>{text}</span>
+        <ChevronDown16Regular aria-hidden="true" />
+      </button>
+      {open && (
+        <div className="noticeSource">
+          {rows.length > 1 && (
+            <div className="noticeRows">
+              {rows.slice(offset, end).map((n, i) => (
+                <Button
+                  key={n}
+                  size="small"
+                  appearance={n === row ? "primary" : "secondary"}
+                  aria-pressed={n === row}
+                  aria-label={t("Zeile ", "Row ") + number(n)}
+                  onClick={() => select(offset + i)}
+                >
+                  {number(n)}
+                </Button>
+              ))}
+              {rows.length > size && (
+                <div className="samplePager">
+                  <Button
+                    size="small"
+                    appearance="subtle"
+                    aria-label={t("Vorherige Zeilen", "Previous rows")}
+                    icon={<ChevronLeft20Regular />}
+                    disabledFocusable={!offset}
+                    onClick={() => select(offset - size)}
+                  />
+                  {number(offset + 1)}–{number(end)} / {number(rows.length)}
+                  <Button
+                    size="small"
+                    appearance="subtle"
+                    aria-label={t("Nächste Zeilen", "Next rows")}
+                    icon={<ChevronRight20Regular />}
+                    disabledFocusable={end === rows.length}
+                    onClick={() => select(end)}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+          <div className="noticeTitle">
+            <strong aria-live="polite">
+              {t("Originaldaten aus Zeile ", "Original data from row ") +
+                number(row)}
+            </strong>
             <Button
               size="small"
-              aria-label={t("Vorherige Zeilen", "Previous rows")}
-              icon={<ChevronLeft20Regular />}
-              disabled={offset === 0}
-              onClick={() => setOffset(offset - size)}
-            />
-            {number(offset + 1)}–{number(end)} / {number(rows.length)}
-            <Button
-              size="small"
-              aria-label={t("Nächste Zeilen", "Next rows")}
-              icon={<ChevronRight20Regular />}
-              disabled={end === rows.length}
-              onClick={() => setOffset(end)}
-            />
+              disabled={!data}
+              onClick={() => data && edit(data.index)}
+            >
+              {t("Zuordnung ändern", "Edit mapping")}
+            </Button>
           </div>
-        )}
-      </div>
+          {data ? (
+            <dl className="noticeCells">
+              {table.columns.map(({ name, letter }, i) => (
+                <div key={letter}>
+                  <dt>{name || letter}</dt>
+                  <dd>{data.cells[i] || "–"}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : error ? (
+            <div role="alert">{error}</div>
+          ) : (
+            <Spinner
+              size="tiny"
+              label={t("Zeile wird geladen …", "Loading row…")}
+            />
+          )}
+        </div>
+      )}
     </div>
   );
 }
 
 export function ImportPreview({
   review,
-  mapping,
-}: {
-  review: Review;
-  mapping: Mapping;
-}) {
+  ...inspection
+}: Inspection & { review: Review }) {
+  const { mapping, table } = inspection;
   const labels = targetLabels();
-  const targets = new Set(mapping.columns.map((c) => c.target));
-  const derived =
-    targets.has("found") || targets.has("bought") || targets.has("traded");
-  const fields = (
-    [
-      "code",
-      "mineral",
-      "place",
-      "companions",
-      "form",
-      "kind",
-      "source",
-      "year",
-      "price",
-      "value",
-    ] as const
-  ).filter(
-    (key) =>
-      targets.has(key) || (derived && ["kind", "source", "year"].includes(key)),
-  );
+  const fields = previewFields(mapping);
+  const notices = [
+    {
+      rows: review.missing,
+      text: review.legacy
+        ? t(
+            "Bisheriges Format. Auch Stufen ohne Mineral bleiben erhalten.",
+            "Original format. Specimens without a mineral will be kept.",
+          )
+        : review.missing.length === 1
+          ? t(
+              "Kein Mineral. Die Zeile wird ausgelassen.",
+              "Missing mineral. This row will be skipped.",
+            )
+          : t(
+              "Kein Mineral. Diese Zeilen werden ausgelassen.",
+              "Missing mineral. These rows will be skipped.",
+            ),
+    },
+    {
+      rows: review.duplicates,
+      text: t(
+        "Doppelte Nummer. Die Stufen bleiben getrennt.",
+        "Duplicate number. The specimens will stay separate.",
+      ),
+    },
+    {
+      rows: review.invalid,
+      text: t(
+        "Betrag nicht lesbar. Der Text bleibt in den Originaldaten.",
+        "Unreadable amount. The text stays in the original data.",
+      ),
+    },
+    {
+      rows: review.acquisition,
+      text: t(
+        "Erwerbsart oder Jahr ungültig. Die Angabe bleibt in den Originaldaten.",
+        "Invalid acquisition type or year. The entry stays in the original data.",
+      ),
+    },
+  ].filter((n) => n.rows.length);
   return (
-    <>
-      <div id="importWarnings">
-        <Notice
-          rows={review.missing}
-          text={
-            review.legacy
-              ? t(
-                  "Stufen ohne Mineral werden übernommen.",
-                  "Specimens without a mineral will be imported.",
-                )
-              : t(
-                  "Zeilen ohne Mineral werden ausgelassen.",
-                  "Rows without a mineral will be skipped.",
-                )
-          }
-        />
-        <Notice
-          rows={review.duplicates}
-          text={t(
-            "Doppelte Nummern bleiben erhalten.",
-            "Duplicate numbers will be kept.",
+    <section className="reviewData">
+      <h2 className="reviewCount" id="importCount">
+        {!notices.length && <CheckmarkCircle20Filled />}
+        {table.count === 1
+          ? review.specimens
+            ? t("Eine Zeile wird übernommen", "One row will be imported")
+            : t("Keine Zeile wird übernommen", "No rows will be imported")
+          : t(
+              review.specimens === 1
+                ? `1 von ${number(table.count)} Zeilen wird übernommen`
+                : `${number(review.specimens)} von ${number(table.count)} Zeilen werden übernommen`,
+              `${number(review.specimens)} of ${number(table.count)} rows will be imported`,
+            )}
+      </h2>
+      {notices.length > 0 && (
+        <div id="importWarnings">
+          {notices.map((n) => (
+            <Notice key={n.text} {...inspection} {...n} />
+          ))}
+        </div>
+      )}
+      {!review.specimens && (
+        <div className="importAttention">
+          {t(
+            "Gehe zurück und wähle eine Spalte mit Mineralnamen.",
+            "Go back and select a column with mineral names.",
           )}
-        />
-        <Notice
-          rows={review.invalid}
-          text={t(
-            "Unlesbare Beträge bleiben nur in den Originaldaten.",
-            "Unreadable amounts will be kept only in the original data.",
-          )}
-        />
-        <Notice
-          rows={review.acquisition}
-          text={t(
-            "Unbekannte Erwerbsarten oder ungültige Jahre bleiben nur in den Originaldaten.",
-            "Unrecognized acquisition types or invalid years will be kept only in the original data.",
-          )}
-        />
-      </div>
+        </div>
+      )}
       {!!review.rows.length && (
-        <section
-          className="importGrid"
-          // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Horizontales Scrollen mit der Tastatur.
-          tabIndex={0}
-          aria-label={t("Stufen in der Vorschau", "Specimen preview")}
-        >
-          <table>
-            {review.specimens > review.rows.length && (
-              <caption>
-                {t(
+        <>
+          <h2>
+            {review.specimens > review.rows.length
+              ? t(
                   `Vorschau der ersten ${review.rows.length} Stufen`,
                   `Preview of the first ${review.rows.length} specimens`,
-                )}
-              </caption>
-            )}
-            <thead>
-              <tr>
-                <th scope="col">{t("Zeile", "Row")}</th>
-                {fields.map((key) => (
-                  <th key={key} scope="col">
-                    {labels[key]}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {review.rows.map(({ number: n, fields: f }) => (
-                <tr key={n}>
-                  <th scope="row">{number(n)}</th>
+                )
+              : t("Vorschau der Stufen", "Specimen preview")}
+          </h2>
+          <section
+            className="importGrid"
+            // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Horizontales Scrollen mit der Tastatur.
+            tabIndex={0}
+            aria-label={t("Stufen in der Vorschau", "Specimen preview")}
+          >
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">{t("Zeile", "Row")}</th>
                   {fields.map((key) => (
-                    <td key={key}>
-                      {(key === "value"
-                        ? amount(f)
-                        : key === "kind"
-                          ? acquisitionKind(f.kind)
-                          : f[key]) || "–"}
-                    </td>
+                    <th key={key} scope="col" data-field={key}>
+                      {labels[key]}
+                    </th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
+              </thead>
+              <tbody>
+                {review.rows.map(({ number: n, fields: f }) => (
+                  <tr key={n}>
+                    <th scope="row">{number(n)}</th>
+                    {fields.map((key) => {
+                      const flagged =
+                        (key === "code" && review.duplicates.includes(n)) ||
+                        (key === "value" && review.invalid.includes(n)) ||
+                        (key === "mineral" && review.missing.includes(n));
+                      return (
+                        <td
+                          key={key}
+                          data-field={key}
+                          className={flagged ? "importFlag" : undefined}
+                        >
+                          {flagged && (
+                            <Warning20Regular
+                              aria-label={t("Hinweis", "Warning")}
+                            />
+                          )}
+                          {fieldValue(f, key) || "–"}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        </>
       )}
-    </>
+    </section>
   );
 }
 

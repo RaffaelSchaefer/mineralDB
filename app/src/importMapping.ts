@@ -25,7 +25,13 @@ export type Table = {
   csv: Csv | null;
   header: number;
   last: number;
-  columns: { name: string; letter: string; sample: string; target: Target }[];
+  columns: {
+    name: string;
+    letter: string;
+    sample: string;
+    target: Target;
+    hasLinks: boolean;
+  }[];
   preview: { number: number; cells: string[] }[];
   count: number;
   currency: Fields["currency"];
@@ -36,6 +42,16 @@ export type Mapping = {
   columns: { index: number; target: Target }[];
   separators: Partial<Record<Target, string>>;
   currency: Fields["currency"];
+};
+
+export type Sample = {
+  index: number;
+  number: number;
+  cells: string[];
+  fields: Fields | null;
+  links: number;
+  invalid: boolean;
+  acquisition: boolean;
 };
 
 export type Review = {
@@ -55,6 +71,56 @@ export function suggestions(table: Table): Mapping {
     currency: table.currency,
     separators: {},
   };
+}
+
+export function assign(
+  mapping: Mapping,
+  index: number,
+  target: Target,
+): Mapping {
+  return {
+    ...mapping,
+    columns: mapping.columns.map((c) =>
+      c.index === index ? { index, target } : c,
+    ),
+  };
+}
+
+// Die Tabelle links bleibt in Dateireihenfolge, auch wenn ein Feld die
+// Spalten in einer anderen Reihenfolge zusammenführt.
+export function mappedColumns(mapping: Mapping) {
+  const targets: Target[] = [];
+  const groups = new Map<Target, number[]>();
+  for (const { index, target } of mapping.columns) {
+    targets[index] = target;
+    if (target === "skip" || target === "photo") continue;
+    if (!groups.has(target)) groups.set(target, []);
+    groups.get(target)!.push(index);
+  }
+  return { targets, groups };
+}
+
+export function previewFields(mapping: Mapping) {
+  const targets = new Set(mapping.columns.map((c) => c.target));
+  const derived =
+    targets.has("found") || targets.has("bought") || targets.has("traded");
+  return (
+    [
+      "code",
+      "mineral",
+      "place",
+      "companions",
+      "form",
+      "kind",
+      "source",
+      "year",
+      "price",
+      "value",
+    ] as const
+  ).filter(
+    (key) =>
+      targets.has(key) || (derived && ["kind", "source", "year"].includes(key)),
+  );
 }
 
 // Die Zuordnung bleibt in Tabellenreihenfolge sichtbar. Nur die Reihenfolge

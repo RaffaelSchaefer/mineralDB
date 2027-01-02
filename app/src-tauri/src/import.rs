@@ -187,6 +187,19 @@ pub fn cents(s: &str) -> Option<i64> {
         .checked_add(format!("{b:0<2}").parse::<i64>().ok()?)
 }
 
+fn preview_text(text: &str) -> String {
+    let mut preview: String = text.chars().take(160).collect();
+    if preview.len() < text.len() {
+        preview.pop();
+        preview.push('…');
+    }
+    preview
+}
+
+fn preview_cells(row: &Row) -> Vec<String> {
+    row.cells.iter().map(|cell| preview_text(cell)).collect()
+}
+
 /// Nur der geprüfte Stand darf geschrieben werden. Weder ein Blattwechsel
 /// noch die Korrektur der CSV-Einstellungen öffnet die Datei ein zweites Mal.
 pub struct Table {
@@ -300,6 +313,13 @@ impl Table {
     pub(crate) fn info(&self) -> Value {
         let data = self.data();
         let suggested = &self.layout.suggested;
+        // Auch Verweise hinter der Vorschau zählen. Ihre Ziele bleiben im Import.
+        let mut has_links = vec![false; suggested.columns.len()];
+        for (index, target) in data.iter().flat_map(|row| &row.links) {
+            if !target.trim().is_empty() {
+                has_links[*index] = true;
+            }
+        }
         let columns = suggested
             .columns
             .iter()
@@ -315,21 +335,15 @@ impl Table {
                     "name": self.layout.names[i],
                     "letter": mapping::letter(i),
                     "target": column.target,
-                    "sample": sample.chars().take(160).collect::<String>()
+                    "hasLinks": has_links[i],
+                    "sample": preview_text(sample)
                 })
             })
             .collect::<Vec<_>>();
         let preview = data
             .iter()
             .take(4)
-            .map(|row| {
-                let cells = row
-                    .cells
-                    .iter()
-                    .map(|s| s.chars().take(160).collect::<String>())
-                    .collect::<Vec<_>>();
-                json!({"number":row.number,"cells":cells})
-            })
+            .map(|row| json!({"number":row.number,"cells":preview_cells(row)}))
             .collect::<Vec<_>>();
         json!({
             "name": self.path.file_name().unwrap_or_default().to_string_lossy(),
@@ -338,6 +352,38 @@ impl Table {
             "columns":columns,"preview":preview,"count":data.len(),
             "currency":suggested.currency, "legacy":self.layout.legacy
         })
+    }
+
+    /// Der Index zählt auch Zeilen mit fehlendem Mineral. Hinweise beziehen
+    /// sich auf die Zeilennummer im Blatt, einschließlich leerer Zeilen.
+    pub(crate) fn sample(
+        &self,
+        mapping: Mapping,
+        index: Option<usize>,
+        row: Option<usize>,
+        lang: crate::Language,
+    ) -> Result<Value> {
+        let data = self.data();
+        let invalid = lang.t("Bitte eine Datenzeile auswählen.", "Choose a data row.");
+        let index = match (index, row) {
+            (Some(i), None) => Some(i),
+            (None, Some(n)) => data.binary_search_by_key(&n, |r| r.number).ok(),
+            _ => None,
+        }
+        .context(invalid)?;
+        let row = data.get(index).context(invalid)?;
+        let (records, warnings) =
+            mapping.apply(std::slice::from_ref(row), &self.layout, self.ods())?;
+        let record = records.first();
+        Ok(json!({
+            "number": row.number,
+            "index": index,
+            "cells": preview_cells(row),
+            "fields": record.map(|r| &r.fields),
+            "links": record.map_or(0, |r| r.links.len()),
+            "invalid": !warnings.invalid.is_empty(),
+            "acquisition": !warnings.acquisition.is_empty()
+        }))
     }
 
     pub(crate) fn check(&mut self, mapping: Mapping) -> Result<Value> {

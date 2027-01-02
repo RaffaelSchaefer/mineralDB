@@ -1,8 +1,105 @@
+.importWizard.confirm[open] {
+  width: min(1020px, 95vw);
+  --inset: 24px;
+}
+.importWizard[data-view="start"][open] {
+  width: min(540px, 94vw);
+}
+.importWizard[data-view="file"][open] {
+  width: min(940px, 95vw);
+}
 .importWizard .wizardHeader {
   gap: 12px;
 }
-.importWizard .wizardHeader strong {
-  text-align: right;
+.importWizard .wizardHeader h2,
+.sampleName strong {
+  margin: 0;
+  font-size: 1.43em;
+  line-height: 1.3;
+}
+.importWizard .wizardHeader > div {
+  min-width: 0;
+}
+.importStepText {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.importSteps,
+.importIntro {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.importSteps,
+.importSteps li,
+.importSource,
+.samplePhotos,
+.samplePager,
+.importAttention,
+.reviewCount,
+#import-links {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.importSteps {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.importSteps [aria-current] {
+  color: var(--accent);
+  font-weight: 600;
+}
+.importSource {
+  color: var(--muted);
+  margin-top: 4px;
+  gap: 0 12px;
+  flex-wrap: wrap;
+}
+.importSource > span:first-child {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.importSource > span + span,
+.importFile .importSource span {
+  padding-left: 12px;
+  border-left: 1px solid var(--line);
+}
+.importIntro {
+  display: grid;
+  gap: 20px;
+}
+.importIntro li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 16px;
+}
+.importIntro strong {
+  font-size: 1.1em;
+}
+.importIntro svg,
+.samplePhotos svg,
+#import-links svg {
+  color: var(--accent);
+}
+.importIntro li p {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+.importWizard[data-view="start"] .wizardHeader {
+  padding: 24px 24px 0;
+  border: none;
+}
+.importWizard[data-view="start"] .importBody {
+  padding-block: 24px;
+}
+.importHint {
+  color: var(--muted);
+  margin-right: 8px;
 }
 .importBody {
   display: flex;
@@ -15,8 +112,7 @@
   min-width: 0;
 }
 .importFile,
-.importPreview,
-.importNotice {
+.importPreview {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -31,7 +127,7 @@
 .importFile .fui-Button,
 .importFile svg,
 .importPreview svg,
-.importNotice svg {
+.importAttention svg {
   flex-shrink: 0;
 }
 .importControls {
@@ -76,8 +172,7 @@
   font-weight: 600;
   background: var(--panel);
 }
-.importGrid tbody :is(td, th),
-.mapRow + .mapRow {
+.importGrid tbody :is(td, th) {
   border-top: 1px solid var(--line);
 }
 .importGrid th:first-child {
@@ -93,97 +188,438 @@
 .importGrid td + td {
   border-left: 1px solid var(--line);
 }
+.importWizard:is([data-view="map"], [data-view="review"]) .importBody {
+  padding: 0;
+}
+.mappingLayout,
+.reviewLayout.withPhotos {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 34%;
+}
+.importBody > .mappingLayout {
+  min-height: 0;
+  flex-shrink: 1;
+}
+.columnMapping {
+  padding: 0 var(--inset) 12px;
+  scroll-padding: 50px 0 12px;
+}
 .mapRow {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto minmax(
+      17.5em,
+      1.85fr
+    );
   align-items: center;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(12em, 1fr);
-  gap: 12px;
-  padding-block: 8px;
+  gap: 10px;
+  padding-block: 9px;
 }
-.withOrder .mapRow {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(12em, 1fr) 6.5em;
+.mapRow > svg {
+  color: var(--colorNeutralForeground3);
 }
-.mapRow.mapHead {
-  font-weight: 600;
+.mapEntry[data-active="true"] .columnName,
+.importAside [data-active="true"],
+.importAside [data-active="true"] dt {
+  color: var(--accent);
+}
+.mapEntry {
+  border-top: 1px solid var(--line);
+}
+.mapHead {
   position: sticky;
-  top: -18px;
-  padding-top: 8px;
-  background: var(--base);
+  top: 0;
   z-index: 1;
+  background: var(--base);
+  font-weight: 600;
+  padding-block: 18px 12px;
 }
-.columnName {
+.columnName,
+.mapTarget,
+.mapSeparator,
+.noticeRows {
   display: flex;
   gap: 8px;
 }
 .columnName > span {
-  min-width: 1.4em;
-  color: var(--accent);
+  min-width: 1.35em;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 .columnSample {
   color: var(--muted);
   white-space: pre-line;
 }
-#importWarnings:empty {
-  display: none;
+.mapTarget .mapPosition,
+.mapTarget .mapCurrency,
+.mapSeparator .mapCurrency {
+  flex: 0 0 6.8em;
 }
-.importNotice {
-  align-items: start;
+.mapSeparator {
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 0 12px;
+}
+.mapSeparator .fui-Field {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  min-width: 0;
+  justify-content: flex-end;
+}
+.mapSeparator .fui-Field > :is(.fui-Select, .fui-Input) {
+  width: 18em;
+}
+.importAside {
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+  padding: 18px var(--inset) 22px;
+  min-width: 0;
+}
+.sampleHeading,
+.noticeTitle {
+  display: flex;
   gap: 8px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
 }
-.importNotice + .importNotice,
-.importNotice .tools {
+.sampleHeading {
+  margin-bottom: 20px;
+}
+.samplePager {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  gap: 2px;
+}
+.samplePager .fui-Button {
+  min-width: 28px;
+  min-height: 28px;
+}
+.sampleName {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.sampleName span {
+  color: var(--muted);
+}
+.sampleFields {
+  gap: 14px;
+  margin-top: 16px;
+}
+.sampleFields > div {
+  grid-template-columns: 1fr;
+  gap: 2px;
+}
+.sampleFields dt,
+.noticeCells dt {
+  font-size: 0.93em;
+}
+.sampleFields dd {
+  font-weight: 600;
+}
+.sampleOriginal,
+.samplePhotos {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  margin-top: 18px;
+}
+.sampleOriginal dl {
   margin-top: 8px;
 }
-.importNotice > svg,
-.importPreview .importWarning {
+.importAttention {
+  align-items: start;
+  margin-block: 8px;
+}
+.reviewData {
+  padding: 20px var(--inset) 24px;
+  min-width: 0;
+}
+.reviewData > h2:not(:first-child) {
+  margin: 20px 0 10px;
+}
+.reviewCount svg,
+.importPreview > svg {
+  color: var(--colorStatusSuccessForeground1);
+}
+#importWarnings {
+  margin-top: 12px;
+  background: var(--colorStatusWarningBackground1);
+  border-radius: var(--borderRadiusMedium);
+}
+.importNotice + .importNotice {
+  border-top: 1px solid var(--colorStatusWarningBorder1);
+}
+.noticeHeading {
+  font: inherit;
+  color: inherit;
+  width: 100%;
+  border: 0;
+  background: none;
+  padding: 10px 12px;
+  text-align: left;
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: 20px minmax(6em, auto) 1fr auto;
+  gap: 10px;
+  align-items: start;
+}
+.noticeHeading:hover {
+  background: var(--colorSubtleBackgroundHover);
+}
+.noticeHeading:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.noticeHeading[aria-expanded="true"] > svg:last-child {
+  transform: rotate(180deg);
+}
+.noticeHeading svg:first-child,
+.importAttention svg,
+.importPreview .importWarning,
+.importFlag svg {
   color: var(--colorPaletteMarigoldForeground1);
 }
-.importPreview > svg {
-  color: var(--colorPaletteGreenForeground1);
+.noticeSource {
+  padding: 0 14px 14px;
 }
-.importLinks .fui-RadioGroup,
-.importIndex .fui-Checkbox {
-  margin-left: -6px;
+.noticeTitle {
+  margin-block: 10px;
+}
+.noticeRows {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.noticeRows .fui-Button {
+  min-width: 32px;
+}
+.noticeCells {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9em), 1fr));
+  padding: 10px 12px;
+  border-radius: var(--borderRadiusMedium);
+  background: var(--base);
+}
+.noticeCells > div {
+  display: block;
+}
+.reviewData .importGrid table {
+  width: 100%;
+}
+.reviewData .importGrid :is(td, th) {
+  padding: 8px;
+  min-width: 4.5em;
+}
+.reviewData .importGrid th:first-child {
+  min-width: 3em;
+}
+.reviewData .importGrid [data-field="value"] {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.importFlag {
+  background: var(--colorStatusWarningBackground1);
+}
+.importFlag svg {
+  margin-right: 4px;
+  vertical-align: middle;
+  width: 16px;
+  height: 16px;
 }
 .importLinks .fui-RadioGroup {
-  margin-top: 6px;
+  margin: 12px 0 16px;
+  gap: 6px;
 }
-.importFolder,
-.importPreview {
-  margin: 8px 0 0 26px;
+.importLinks .fui-Radio {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  background: var(--base);
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--borderRadiusMedium);
+}
+.importLinks .fui-Radio:has(:checked) {
+  border-color: var(--accent);
+  background: var(--chosen);
+}
+.importLinks .fui-Label {
+  flex: 1;
 }
 .importIndex {
   padding-top: 12px;
   border-top: 1px solid var(--line);
 }
-.importIndex .fui-Checkbox label {
-  font-weight: 600;
+.importIndex .fui-Checkbox {
+  margin-left: -6px;
 }
-@media (max-width: 680px) {
+.indexOnly {
+  padding: 0 var(--inset) 14px;
+}
+.importPreview,
+.importFolder {
+  margin: 0 0 12px;
+}
+.importFolder .importFile,
+.importPreview {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.importFolder .importFile .fui-Button {
+  margin-left: 32px;
+}
+.importPreview > div {
+  flex: 1 1 12em;
+}
+.importContinue {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 100%;
+}
+.importWizard .wizardActions .fui-Spinner {
+  max-width: 100%;
+}
+
+.sampleHeading .toggleSample {
+  display: none;
+}
+@media (min-width: 916px) and (max-width: 1060px) {
+  .size2 .mapRow {
+    grid-template-columns: minmax(0, 1fr) auto minmax(16em, 1.3fr);
+    gap: 4px 10px;
+  }
+  .size2 .mapRow > svg {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+  .size2 .mapTarget,
+  .size2 .mapHead span:last-child {
+    grid-area: 1 / 3 / 3 / 4;
+  }
+  .size2 .columnSample {
+    grid-column: 1;
+    padding-left: calc(1.35em + 8px);
+  }
+  .size2 .mapHead span:nth-child(2) {
+    display: none;
+  }
+}
+@media (max-width: 915px) {
+  .mappingLayout,
+  .reviewLayout.withPhotos {
+    display: flex;
+    flex-direction: column;
+  }
+  .importBody > .mappingLayout {
+    flex-shrink: 0;
+  }
+  .mappingLayout .scroll {
+    flex: none;
+    overflow: visible;
+  }
+  .mappingLayout .importAside {
+    order: -1;
+    padding-block: 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .mappingLayout .importAside[data-expanded="false"] {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+  .sampleHeading {
+    margin-bottom: 8px;
+  }
+  .sampleHeading .toggleSample {
+    display: inline-flex;
+    margin-left: -8px;
+  }
+  .sampleHeading:has(.toggleSample) h2,
+  .importAside[data-expanded="false"]
+    :is(.sampleFields, .sampleOriginal, .samplePhotos) {
+    display: none;
+  }
+  .importAside[data-expanded="false"] .sampleName {
+    flex-wrap: nowrap;
+  }
+  .importAside[data-expanded="false"] .sampleName :is(strong, span) {
+    font-size: 1.05em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .importAside[data-expanded="false"] .sampleName span {
+    max-width: 40%;
+  }
+  .mapHead {
+    position: static;
+  }
+  .sampleFields {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11em), 1fr));
+    margin-top: 8px;
+  }
+  .importAside {
+    border-left: 0;
+  }
+  .samplePhotos,
+  .sampleOriginal {
+    margin-top: 10px;
+    padding-top: 8px;
+  }
+  .reviewLayout .importAside {
+    border-top: 1px solid var(--line);
+  }
+  .importBody {
+    scroll-padding: 100px 0 12px;
+  }
+}
+@media (max-width: 700px) {
+  .importWizard.confirm[open] {
+    --inset: 16px;
+  }
   .importWizard :is(.wizardHeader, .importBody, .wizardActions, .wizardError) {
-    padding: 12px 16px;
+    padding: 12px var(--inset);
+  }
+  .importSteps {
+    display: none;
+  }
+  .importStepText {
+    position: static;
+    clip-path: none;
+    width: auto;
+    height: auto;
+  }
+  .importSource {
+    font-size: 0.93em;
+  }
+  .mapHead {
+    display: none;
+  }
+  .mapRow:not(.mapHead) {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 6px 10px;
+    padding-block: 12px;
+  }
+  .mapRow > svg {
+    display: none;
+  }
+  .mapTarget {
+    grid-column: 1/-1;
+  }
+  .mapSeparator .fui-Field,
+  .mapSeparator .fui-Field > :is(.fui-Select, .fui-Input) {
+    width: 100%;
+    justify-content: flex-start;
   }
   .importControls > .fui-Field {
     flex-basis: 100%;
   }
-  .columnMapping .mapRow {
-    grid-template-columns: minmax(0, 1fr) 6em;
-    gap: 4px 8px;
-    padding-block: 12px;
-  }
-  .mapRow.mapHead {
-    display: none;
-  }
-  .columnName,
-  .columnSample,
-  .mapRow .columnSample + .fui-Select:last-child {
-    grid-column: 1/-1;
-  }
-  .columnSample {
-    margin-bottom: 4px;
-  }
-  .importFile,
-  .importPreview {
+  .importFile {
     flex-wrap: wrap;
   }
   .importFile > :is(div, strong) {
@@ -192,19 +628,26 @@
   .importFile .fui-Button {
     margin-left: 36px;
   }
-  .importWizard .wizardActions {
+  .noticeHeading {
+    grid-template-columns: 20px 1fr auto;
+    gap: 2px 6px;
+  }
+  .noticeHeading span {
+    grid-area: 2 / 2 / 3 / -1;
+  }
+  .importHint {
+    order: -1;
+    flex-basis: 100%;
+  }
+  .importWizard .wizardActions,
+  .importContinue {
     gap: 6px;
   }
-}
-
-.importGrid caption {
-  padding: 8px 12px;
-  text-align: left;
-  font-weight: 600;
-}
-.importBody {
-  scroll-padding: 50px 0 16px;
-}
-.importWizard .wizardActions .fui-Spinner {
-  max-width: 100%;
+  .importWizard .wizardActions .fui-Button {
+    min-width: 0;
+    padding-inline: 8px;
+  }
+  .importContinue .fui-Button__icon {
+    display: none;
+  }
 }

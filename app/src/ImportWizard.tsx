@@ -21,6 +21,11 @@ import {
   CheckmarkCircle20Filled,
   Warning20Regular,
   DocumentTable24Regular,
+  TableEdit24Regular,
+  ClipboardCheckmark24Regular,
+  Checkmark16Regular,
+  ChevronRight16Regular,
+  Image20Regular,
   ArrowImport20Regular,
   Folder24Regular,
 } from "@fluentui/react-icons";
@@ -50,16 +55,72 @@ function specimens(n: number) {
   return `${number(n)} ${n === 1 ? t("Stufe", "specimen") : t("Stufen", "specimens")}`;
 }
 
-function stepCount(step: number, table: Table, review?: Review) {
-  if (step === 2 && review) return specimens(review.specimens);
-  if (step === 1) {
-    const n = table.columns.length;
-    return n === 1
-      ? t("1 Spalte", "1 column")
-      : t(number(n) + " Spalten", number(n) + " columns");
-  }
-  if (table.legacy) return t("Bisheriges Format", "Original format");
-  const n = table.count;
+function Introduction() {
+  return (
+    <ol className="importIntro">
+      <li>
+        <DocumentTable24Regular />
+        <div>
+          <strong>{t("Tabelle auswählen", "Choose a spreadsheet")}</strong>
+          <p>
+            {t(
+              "Excel (.xlsx), OpenDocument (.ods) oder CSV (.csv)",
+              "Excel (.xlsx), OpenDocument (.ods) or CSV (.csv)",
+            )}
+          </p>
+        </div>
+      </li>
+      <li>
+        <TableEdit24Regular />
+        <div>
+          <strong>{t("Spalten zuordnen", "Map columns")}</strong>
+          <p>
+            {t(
+              "Prüfe die Vorschläge und verbinde bei Bedarf mehrere Spalten zu einem Feld.",
+              "Review the suggested fields and combine columns if needed.",
+            )}
+          </p>
+        </div>
+      </li>
+      <li>
+        <ClipboardCheckmark24Regular />
+        <div>
+          <strong>{t("Stufen prüfen", "Review specimens")}</strong>
+          <p>
+            {t(
+              "Erst wenn du bestätigst, werden Stufen angelegt. Deine Datei bleibt unverändert.",
+              "Specimens are added only after you confirm. Your file stays unchanged.",
+            )}
+          </p>
+        </div>
+      </li>
+    </ol>
+  );
+}
+
+function Steps({ step }: { step: number }) {
+  const names = [
+    t("Tabelle", "Spreadsheet"),
+    t("Spalten", "Columns"),
+    t("Prüfung", "Review"),
+  ];
+  return (
+    <ol
+      className="importSteps"
+      aria-label={t("Importfortschritt", "Import progress")}
+    >
+      {names.map((name, i) => (
+        <li key={name} aria-current={i === step ? "step" : undefined}>
+          {i > 0 && <ChevronRight16Regular aria-hidden="true" />}
+          {i < step && <Checkmark16Regular aria-hidden="true" />}
+          {name}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function dataCount(n: number) {
   return n === 1
     ? t("1 Datenzeile", "1 data row")
     : t(number(n) + " Datenzeilen", number(n) + " data rows");
@@ -156,6 +217,7 @@ export default function ImportWizard({ savedFolder, finish }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const [step, setStep] = useState(0);
+  const [sampleIndex, setSampleIndex] = useState(0);
   const [header, setHeader] = useState("");
   const [mapping, setMapping] = useState<Mapping>();
   const [review, setReview] = useState<Review>();
@@ -194,6 +256,7 @@ export default function ImportWizard({ savedFolder, finish }: Props) {
 
   function load(file: Table) {
     setTable(file);
+    setSampleIndex(0);
     setHeader(String(file.header));
     setMapping(suggestions(file));
     setReview(undefined);
@@ -336,14 +399,27 @@ export default function ImportWizard({ savedFolder, finish }: Props) {
       ? t("Tabellenvorschau", "Spreadsheet preview")
       : t("Sammlung importieren", "Import collection"),
     t("Spalten zuordnen", "Map columns"),
-    t("Prüfen und importieren", "Review and import"),
+    t("Import prüfen", "Review import"),
   ];
   const hasMineral = mapping?.columns.some((c) => c.target === "mineral");
   const csv = table?.csv;
+  const mapped =
+    mapping?.columns.filter((column) => column.target !== "skip").length ?? 0;
+  const showPhotos = !!review?.specimens && !!review.links;
+  const needChoice = step === 2 && showPhotos && !choice;
+  const hint =
+    step === 1 && !hasMineral
+      ? t("Ordne dem Mineral eine Spalte zu.", "Choose a mineral column.")
+      : needChoice
+        ? t("Wähle eine Fotooption.", "Choose a photo option.")
+        : step === 2 && needsFolder && !folder && review?.specimens
+          ? t("Wähle einen Fotoordner.", "Choose a photo folder.")
+          : "";
   return (
     <dialog
       ref={dialog}
       className="wizard confirm importWizard"
+      data-view={!table ? "start" : ["file", "map", "review"][step]}
       aria-labelledby="importTitle"
       aria-describedby="importStep"
       onCancel={(event) => {
@@ -353,17 +429,47 @@ export default function ImportWizard({ savedFolder, finish }: Props) {
     >
       <div className="wizardHeader">
         <div>
-          <span id="importStep">
-            {t("Import", "Import")} · {t("Schritt", "Step")} {step + 1}{" "}
-            {t("von", "of")} 3
-          </span>
-          <h2 id="importTitle" tabIndex={-1} ref={title}>
+          <h2
+            id="importTitle"
+            tabIndex={-1}
+            ref={title}
+            aria-describedby="importStep"
+          >
             {steps[step]}
           </h2>
+          <span id="importStep" className="importStepText">
+            {t(`Schritt ${step + 1} von 3`, `Step ${step + 1} of 3`)}
+          </span>
+          {table && step > 0 && (
+            <div className="importSource">
+              <span
+                title={
+                  table.sheets.length > 1
+                    ? table.name + " / " + table.sheets[table.sheet]
+                    : table.name
+                }
+              >
+                {table.name}
+                {table.sheets.length > 1
+                  ? " / " + table.sheets[table.sheet]
+                  : ""}
+              </span>
+              {step === 1 && (
+                <span aria-live="polite">
+                  {table.columns.length === 1
+                    ? mapped
+                      ? t("1 Spalte zugeordnet", "1 column mapped")
+                      : t("Keine Spalte zugeordnet", "No column mapped")
+                    : t(
+                        `${number(mapped)} von ${number(table.columns.length)} Spalten zugeordnet`,
+                        `${number(mapped)} of ${number(table.columns.length)} columns mapped`,
+                      )}
+                </span>
+              )}
+            </div>
+          )}
         </div>
-        {table && (
-          <strong aria-live="polite">{stepCount(step, table, review)}</strong>
-        )}
+        {table && <Steps step={step} />}
       </div>
       <div
         className="importBody scroll"
@@ -375,7 +481,20 @@ export default function ImportWizard({ savedFolder, finish }: Props) {
             <>
               <div className="importFile">
                 <DocumentTable24Regular />
-                <strong>{table.name}</strong>
+                <div>
+                  <strong>{table.name}</strong>
+                  <div className="importSource" aria-live="polite">
+                    {table.count > table.preview.length
+                      ? t(
+                          `Erste ${number(table.preview.length)} von ${dataCount(table.count)}`,
+                          `First ${number(table.preview.length)} of ${dataCount(table.count)}`,
+                        )
+                      : dataCount(table.count)}
+                    {table.legacy && (
+                      <span>{t("Bisheriges Format", "Original format")}</span>
+                    )}
+                  </div>
+                </div>
                 <Button disabledFocusable={!!busy} onClick={chooseTable}>
                   {t("Datei ändern …", "Change file…")}
                 </Button>
@@ -485,14 +604,14 @@ export default function ImportWizard({ savedFolder, finish }: Props) {
               )}
             </>
           ) : (
-            <span>
-              {t("Excel (.xlsx), ODS oder CSV", "Excel (.xlsx), ODS or CSV")}
-            </span>
+            <Introduction />
           ))}
         {step === 1 && table && mapping && (
           <ImportColumns
             table={table}
             mapping={mapping}
+            index={sampleIndex}
+            selectRow={setSampleIndex}
             change={(next) => {
               setMapping(next);
               setChoice("");
@@ -501,117 +620,138 @@ export default function ImportWizard({ savedFolder, finish }: Props) {
             }}
           />
         )}
-        {step === 2 && review && mapping && (
-          <>
-            <ImportPreview review={review} mapping={mapping} />
-            {review.links > 0 && (
-              <div className="importLinks">
-                <h2 id="import-links">
-                  {t(
-                    "Fotoverweise aus der Tabelle",
-                    "Photo references in the spreadsheet",
-                  )}
-                </h2>
+        {step === 2 && table && review && mapping && (
+          <div
+            className={showPhotos ? "reviewLayout withPhotos" : "reviewLayout"}
+          >
+            <ImportPreview
+              review={review}
+              mapping={mapping}
+              table={table}
+              edit={(index) => {
+                setSampleIndex(index);
+                setStep(1);
+                setError("");
+              }}
+            />
+            {review.specimens > 0 && (
+              <section
+                className={showPhotos ? "importAside" : "indexOnly"}
+                aria-label={t("Fotos", "Photos")}
+              >
+                {showPhotos && (
+                  <div className="importLinks">
+                    <h2 id="import-links">
+                      <Image20Regular />
+                      {review.links === 1
+                        ? t("1 Fotoverweis", "1 photo reference")
+                        : t(
+                            `${number(review.links)} Fotoverweise`,
+                            `${number(review.links)} photo references`,
+                          )}
+                    </h2>
 
-                <RadioGroup
-                  aria-labelledby="import-links"
-                  value={choice}
-                  disabled={!!busy}
-                  onChange={(_, data) => {
-                    setChoice(data.value);
-                    setError("");
-                    recheck();
-                  }}
-                >
-                  <Radio
-                    value="original"
-                    label={t(
-                      "Pfade aus der Tabelle verwenden",
-                      "Use the paths in the spreadsheet",
-                    )}
-                  />
-                  <Radio
-                    value="moved"
-                    label={t(
-                      "Verschobenen Fotoordner verwenden",
-                      "Use a relocated photo folder",
-                    )}
-                  />
-                  <Radio
-                    value="skip"
-                    label={t(
-                      "Fotoverweise überspringen",
-                      "Skip photo references",
-                    )}
-                  />
-                </RadioGroup>
-                {relocate && (
-                  <div className="importRelocate">{folderPicker}</div>
-                )}
-                {previewPaths && (
-                  <div className="importPreview" aria-live="polite">
-                    {preview.data ? (
-                      <>
-                        {preview.data.photos === review.links ? (
-                          <CheckmarkCircle20Filled />
-                        ) : (
-                          <Warning20Regular className="importWarning" />
-                        )}
-                        <div>
-                          {photoPreview(
-                            preview.data,
-                            review.links,
-                            indexPhotos,
-                          )}{" "}
-                          {skipped(preview.data)}
-                        </div>
-                      </>
-                    ) : preview.error ? (
-                      <div role="alert">{preview.error}</div>
-                    ) : (
-                      <Spinner
-                        size="tiny"
+                    <RadioGroup
+                      aria-labelledby="import-links"
+                      value={choice}
+                      required
+                      disabled={!!busy}
+                      onChange={(_, data) => {
+                        setChoice(data.value);
+                        setError("");
+                        recheck();
+                      }}
+                    >
+                      <Radio
+                        value="original"
                         label={t(
-                          "Fotopfade werden geprüft …",
-                          "Checking photo paths…",
+                          "Pfade aus der Tabelle verwenden",
+                          "Use the paths in the spreadsheet",
                         )}
                       />
+                      <Radio
+                        value="moved"
+                        label={t(
+                          "Verschobenen Fotoordner verwenden",
+                          "Use a relocated photo folder",
+                        )}
+                      />
+                      <Radio
+                        value="skip"
+                        label={t(
+                          "Fotoverweise überspringen",
+                          "Skip photo references",
+                        )}
+                      />
+                    </RadioGroup>
+                    {relocate && (
+                      <div className="importRelocate">{folderPicker}</div>
                     )}
-                    {(preview.error || !!preview.data?.missing) && (
-                      <Button size="small" disabled={!!busy} onClick={recheck}>
-                        {t("Erneut prüfen", "Check again")}
-                      </Button>
+                    {previewPaths && (
+                      <div className="importPreview" aria-live="polite">
+                        {preview.data ? (
+                          <>
+                            {preview.data.photos === review.links ? (
+                              <CheckmarkCircle20Filled />
+                            ) : (
+                              <Warning20Regular className="importWarning" />
+                            )}
+                            <div>
+                              {photoPreview(
+                                preview.data,
+                                review.links,
+                                indexPhotos,
+                              )}{" "}
+                              {skipped(preview.data)}
+                            </div>
+                          </>
+                        ) : preview.error ? (
+                          <div role="alert">{preview.error}</div>
+                        ) : (
+                          <Spinner
+                            size="tiny"
+                            label={t(
+                              "Fotopfade werden geprüft …",
+                              "Checking photo paths…",
+                            )}
+                          />
+                        )}
+                        {(preview.error || !!preview.data?.missing) && (
+                          <Button
+                            size="small"
+                            disabled={!!busy}
+                            onClick={recheck}
+                          >
+                            {t("Erneut prüfen", "Check again")}
+                          </Button>
+                        )}
+                      </div>
                     )}
                   </div>
                 )}
-              </div>
+
+                <div className="importIndex">
+                  <Checkbox
+                    label={t(
+                      "Fotos über Dateinamen zuordnen (optional)",
+                      "Match photos by file name (optional)",
+                    )}
+
+                    checked={indexPhotos}
+                    disabled={!!busy}
+                    onChange={(_, data) => {
+                      setIndexPhotos(!!data.checked);
+                      setError("");
+                    }}
+                  />
+
+                  {indexPhotos && !relocate && folderPicker}
+                </div>
+              </section>
             )}
-
-            <div className="importIndex">
-              <Checkbox
-                label={t(
-                  "Fotos über Dateinamen zuordnen (optional)",
-                  "Match photos by file name (optional)",
-                )}
-
-                checked={indexPhotos}
-                disabled={!!busy}
-                onChange={(_, data) => {
-                  setIndexPhotos(!!data.checked);
-                  setError("");
-                }}
-              />
-
-              {indexPhotos && !relocate && folderPicker}
-            </div>
-          </>
+          </div>
         )}
       </div>
-      {step === 1 && !hasMineral && (
-        <output className="wizardError">
-          {t("Wähle eine Spalte für das Mineral.", "Choose a mineral column.")}
-        </output>
-      )}
       {error && (
         <div className="wizardError" role="alert">
           {localizeError(error)}
@@ -625,60 +765,77 @@ export default function ImportWizard({ savedFolder, finish }: Props) {
         >
           {t("Abbrechen", "Cancel")}
         </Button>
-        {busy && <Spinner size="tiny" label={busy} />}
-        {step > 0 && (
-          <Button
-            disabled={!!busy}
-            onClick={() => {
-              setError("");
-              setStep(step - 1);
-            }}
-          >
-            {t("Zurück", "Back")}
-          </Button>
+        {busy ? (
+          <Spinner size="tiny" label={busy} />
+        ) : (
+          hint && <output className="importHint">{hint}</output>
         )}
-        {step === 0 &&
-          (!table ? (
+        <div className="importContinue">
+          {step > 0 && (
             <Button
-              appearance="primary"
-              icon={<DocumentTable24Regular />}
-              disabledFocusable={!!busy}
-              onClick={chooseTable}
-            >
-              {t("Datei auswählen …", "Choose file…")}
-            </Button>
-          ) : (
-            <Button
-              appearance="primary"
-              disabled={!!busy || headerChanged || !validHeader || !table.count}
+              disabled={!!busy}
               onClick={() => {
                 setError("");
-                setStep(1);
+                setStep(step - 1);
               }}
             >
-              {t("Weiter", "Next")}
+              {t("Zurück", "Back")}
             </Button>
-          ))}
-        {step === 1 && (
-          <Button
-            appearance="primary"
-            disabled={!hasMineral || !!busy}
-            onClick={check}
-          >
-            {t("Prüfen", "Review")}
-          </Button>
-        )}
-        {step === 2 && (
-          <Button
-            appearance="primary"
-            icon={<ArrowImport20Regular />}
-            aria-describedby="importWarnings"
-            disabled={!ready || !!busy}
-            onClick={() => submit(false)}
-          >
-            {t("Sammlung importieren", "Import collection")}
-          </Button>
-        )}
+          )}
+          {step === 0 &&
+            (!table ? (
+              <Button
+                appearance="primary"
+                disabledFocusable={!!busy}
+                onClick={chooseTable}
+              >
+                {t("Datei auswählen …", "Choose file…")}
+              </Button>
+            ) : (
+              <Button
+                appearance="primary"
+                disabled={
+                  !!busy || headerChanged || !validHeader || !table.count
+                }
+                onClick={() => {
+                  setError("");
+                  setStep(1);
+                }}
+              >
+                {t("Spalten zuordnen", "Map columns")}
+              </Button>
+            ))}
+          {step === 1 && table && (
+            <Button
+              appearance="primary"
+              disabled={!hasMineral || !!busy}
+              onClick={check}
+            >
+              {table.count === 1
+                ? t("1 Zeile prüfen", "Review 1 row")
+                : t(
+                    `${number(table.count)} Zeilen prüfen`,
+                    `Review ${number(table.count)} rows`,
+                  )}
+            </Button>
+          )}
+          {step === 2 && review && (
+            <Button
+              appearance="primary"
+              icon={<ArrowImport20Regular />}
+              aria-describedby="importCount"
+              disabled={!ready || !!busy}
+              onClick={() => submit(false)}
+            >
+              {review.specimens
+                ? t(
+                    `${specimens(review.specimens)} importieren`,
+                    `Import ${specimens(review.specimens)}`,
+                  )
+                : t("Importieren", "Import")}
+            </Button>
+          )}
+        </div>
       </div>
     </dialog>
   );

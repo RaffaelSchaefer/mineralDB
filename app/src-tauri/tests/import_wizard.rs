@@ -253,6 +253,8 @@ fn xlsx_selects_worksheet_header_and_photo_target() -> Result<()> {
         &mut store,
         json!({"action":"configureTable","sheet":1,"header":2,"csv":null}),
     )?;
+    assert_eq!(selected["columns"][0]["hasLinks"], false);
+    assert_eq!(selected["columns"][1]["hasLinks"], true);
     let review = check(&mut store, suggestions(&selected), "EUR", ", ")?;
     assert_eq!(review["rows"][0]["number"], 3);
     assert_eq!(review["rows"][0]["fields"]["cents"], 475);
@@ -357,6 +359,65 @@ fn large_review_checks_the_last_row_but_returns_only_a_sample() -> Result<()> {
 }
 
 #[test]
+fn sample_uses_source_rows_and_never_replaces_the_checked_import() -> Result<()> {
+    let dir = tempdir()?;
+    let path = dir.path().join("Liste.csv");
+    let note = "ä".repeat(161);
+    fs::write(&path, format!(
+        "Mineral;Wert;Jahr;Foto;Notiz\nBaryt;4,75;2024;Bild.jpg;{note}\n\n;1;2019;;fehlt\n\nHämatit;?;unbekannt;;rot"
+    ))?;
+    let mut store = Store::new(dir.path().into())?;
+    let table = store.select_table(&path)?;
+    fs::remove_file(&path)?;
+    let sample = |mut selector: Value| {
+        selector["action"] = json!("sampleTable");
+        selector["mapping"] = json!({
+            "columns": suggestions(&table), "currency": "EUR", "separators": {}
+        });
+        selector
+    };
+    let first = request(&mut store, sample(json!({"index":0})))?;
+    assert_eq!(first["number"], 2);
+    assert_eq!(first["cells"], table["preview"][0]["cells"]);
+    assert_eq!(first["cells"][4], format!("{}…", "ä".repeat(159)));
+    assert_eq!(first["links"], 1);
+    assert_eq!(first["invalid"], false);
+    assert_eq!(first["acquisition"], false);
+    assert!(import(&mut store, false).is_err());
+
+    let review = check(&mut store, suggestions(&table), "EUR", ", ")?;
+    assert_eq!(first["fields"], review["rows"][0]["fields"]);
+    let skipped = request(&mut store, sample(json!({"row":4})))?;
+    assert_eq!(skipped["index"], 1);
+    assert_eq!(skipped["cells"][4], "fehlt");
+    assert_eq!(skipped["fields"], Value::Null);
+    let last = request(&mut store, sample(json!({"row":6})))?;
+    assert_eq!(last, request(&mut store, sample(json!({"index":2})))?);
+    assert_eq!(last["fields"], review["rows"][1]["fields"]);
+    assert_eq!(last["invalid"], true);
+    assert_eq!(last["acquisition"], true);
+    for selector in [
+        json!({}),
+        json!({"row":2,"index":0}),
+        json!({"index":3}),
+        json!({"row":1}),
+        json!({"row":3}),
+        json!({"row":7}),
+    ] {
+        assert!(request(&mut store, sample(selector)).is_err());
+    }
+
+    let mut other = sample(json!({"index":0}));
+    other["mapping"]["currency"] = json!("DM");
+    assert_eq!(request(&mut store, other)?["fields"]["currency"], "DM");
+    assert_eq!(import(&mut store, false)?["specimens"], 2);
+    let saved = store.execute(Request::Detail { id: 1 })?;
+    assert_eq!(saved["fields"], first["fields"]);
+    assert_eq!(saved["original"]["Notiz"], note);
+    Ok(())
+}
+
+#[test]
 fn currency_suffixes_must_agree_with_the_selected_currency() -> Result<()> {
     let dir = tempdir()?;
     let path = dir.path().join("Werte.csv");
@@ -374,6 +435,23 @@ fn currency_suffixes_must_agree_with_the_selected_currency() -> Result<()> {
     assert_eq!(eur["invalid"], json!([2]));
     assert_eq!(eur["rows"][1]["fields"]["cents"], 1250);
     assert_eq!(eur["rows"][2]["fields"]["cents"], 350);
+    Ok(())
+}
+
+#[test]
+fn column_hints_include_links_beyond_preview_without_exposing_targets() -> Result<()> {
+    let dir = tempdir()?;
+    let path = dir.path().join("Links.ods");
+    let mut rows = vec!["Mineral;Notiz;Foto"];
+    rows.extend(["Quarz;hell;Bild.jpg"; 60]);
+    rows.push("Fluorit;Abbildung;");
+    ods(&path, &rows, Some(("Abbildung", "../Ziel.jpg")))?;
+    let mut store = Store::new(dir.path().into())?;
+    let info = store.select_table(&path)?;
+    assert_eq!(info["columns"][1]["hasLinks"], true);
+    assert_eq!(info["columns"][1]["target"], "skip");
+    assert_eq!(info["columns"][2]["hasLinks"], false);
+    assert!(!info.to_string().contains("Ziel.jpg"));
     Ok(())
 }
 
