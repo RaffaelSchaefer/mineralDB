@@ -102,6 +102,10 @@ fn prepared(style: Style) -> Result<Export> {
                 place: "Mount <East> & Hill\nfile:///private-place".into(),
                 details: vec![
                     (
+                        "Formula".into(),
+                        r"Nd₀.₃₃₃[(UO₂)(SiO₃OH)](H₂O)\\sim₂.₅".into(),
+                    ),
+                    (
                         "<b>".into(),
                         "Blue & <img onerror=bad>\nC:\\private-path\\my photo.jpg".into(),
                     ),
@@ -121,6 +125,7 @@ fn check_content(html: &str, style: &Style) {
     assert!(html.contains("&lt;script&gt;") && html.contains("Grüße"));
     assert!(html.contains("Quartz&quot; onerror=&quot;bad"));
     assert!(html.contains("Mount &lt;East&gt; &amp; Hill"));
+    assert!(html.contains(r"Nd₀.₃₃₃[(UO₂)(SiO₃OH)](H₂O)\\sim₂.₅"));
     assert_eq!(html.matches("class=\"place\"").count(), 1);
     assert!(html.contains("<h1>") && html.contains("<h2>") && html.contains("<dl>"));
     assert_eq!(html.matches("<article>").count(), 2);
@@ -351,6 +356,8 @@ C:\Users\name\Foto 1.jpg
 file:///Users/name/file.png
 Bild: /home/name/privat.jpg
 \\server\privat\test.png
+Bild: \\server\private Bilder\Foto 1.jpg
+Quelle="\\server\share"
 //server/privat/test.png
 ../Fotos/privat.jpg
 ~/Bilder/Foto.jpg"#
@@ -385,6 +392,7 @@ fn custom_css_checks_escaped_and_nested_resources_before_creating_a_job() -> Res
         r#"@font-face { src: src("font.woff2") }"#,
         "/* /Users/private-person/Pictures */",
         r#"/* C:\private-folder\theme.css */"#,
+        r#"/* \\server\share\theme.css */"#,
         r#"body { --folder: "../private-folder" }"#,
         "/*# sourceMappingURL=gallery.css.map */",
         &"(".repeat(256),

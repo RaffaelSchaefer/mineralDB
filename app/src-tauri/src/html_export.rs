@@ -151,8 +151,10 @@ fn rows(db: &Connection, ids: &[i64], fields: &[String], lang: Language) -> Resu
 
 fn has_path(text: &str) -> bool {
     static PATH: LazyLock<regex::Regex> = LazyLock::new(|| {
+        // Doppelte Rückstriche kommen auch in Mineralformeln vor. Bei
+        // UNC-Pfaden folgen ihnen ein Server und eine Freigabe.
         regex::Regex::new(
-            r#"(?i)(?:file|smb):[/\\]|\b[a-z]:[/\\]|\\\\|(?:^|[\s"'(>=])//\S|(?:^|[\s"'(>=:])(?:~|\.{1,2})?[/\\][^/\\>\s]"#,
+            r#"(?i)(?:file|smb):[/\\]|\b[a-z]:[/\\]|(?:^|\W)\\\\[^/\\\s]+[/\\]\S|(?:^|[\s"'(>=])//\S|(?:^|[\s"'(>=:])(?:~|\.{1,2})?[/\\][^/\\>\s]"#,
         )
         .unwrap()
     });
