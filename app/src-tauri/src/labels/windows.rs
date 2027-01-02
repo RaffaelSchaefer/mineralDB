@@ -1,6 +1,5 @@
-// Der Dialog und das Spooling laufen auf dem blockierenden Tauri-Worker.
-// Das temporäre PDF muss weder auf die Platte noch an ein Fremdprogramm.
 use super::print_size::{raster_size, PageSize};
+use super::print_worker::Reply;
 use anyhow::{ensure, Context, Result};
 use crystal_journey::Language;
 use std::mem::size_of;
@@ -216,20 +215,24 @@ impl Job {
 
 // Nur vor Bestätigung des Druckdialogs darf auf den PDF-Betrachter
 // ausgewichen werden. Nach einem Abbruch niemals ein zweites Mal drucken.
-pub(super) fn print(owner: HWND, bytes: &[u8], lang: Language) -> Result<Option<&'static str>> {
+pub(super) fn print(owner: HWND, bytes: &[u8], lang: Language) -> Result<Reply> {
     if unsafe { RoInitialize(RO_INIT_MULTITHREADED) }.is_err() {
-        return Ok(None);
+        return Ok(Reply::Unavailable);
     }
     let _runtime = Runtime;
     let Ok(pdf) = document(bytes) else {
-        return Ok(None);
+        return Ok(Reply::Unavailable);
     };
     let pages = pdf.PageCount()?;
     ensure!(pages > 0);
     let size = page_size(&pdf.GetPage(0)?)?;
     let mut dialog = Dialog::new(owner, size, pages);
     if !unsafe { PrintDlgW(&mut dialog.0) }.as_bool() {
-        return Ok((unsafe { CommDlgExtendedError() }.0 == 0).then_some("cancelled"));
+        return Ok(if unsafe { CommDlgExtendedError() }.0 == 0 {
+            Reply::Cancelled
+        } else {
+            Reply::Unavailable
+        });
     }
     let scaled = dialog.with_mode(|mode| {
         mode.dmFields.contains(DM_SCALE) && unsafe { mode.Anonymous1.Anonymous1.dmScale } != 100
@@ -270,5 +273,5 @@ pub(super) fn print(owner: HWND, bytes: &[u8], lang: Language) -> Result<Option<
     }
     ensure!(unsafe { EndDoc(dc) } > 0, failed);
     job.0 = HDC::default();
-    Ok(Some("printed"))
+    Ok(Reply::Printed)
 }

@@ -4,6 +4,8 @@ import test from "node:test";
 import { inflateSync } from "node:zlib";
 import { PDFDocument, PDFName, PrintScaling } from "pdf-lib";
 import { setLanguage } from "../src/i18n.ts";
+import { parseMm } from "../src/labels/order.ts";
+import { planSheet } from "../src/labels/packing.ts";
 import { makePdf } from "../src/labels/pdf.ts";
 import { defaultSheet, layoutSheet } from "../src/labels/sheet.ts";
 
@@ -48,6 +50,47 @@ function assertMm(values, expected) {
     ),
   );
 }
+
+test("custom decimal labels on a pre-cut A4 sheet keep their size and slot (#15)", async () => {
+  const precut = {
+    ...defaultSheet,
+    width: parseMm("63,5"),
+    height: parseMm("38,1"),
+    left: 7.25,
+    right: 7.25,
+    top: 15.15,
+    bottom: 15.15,
+    gapX: 2.5,
+    gapY: 0,
+    start: 5,
+  };
+  const grid = planSheet(precut, 1, "manual");
+  assert.equal(grid.error, null);
+  assert.deepEqual([grid.columns, grid.rows], [3, 7]);
+  const bytes = await makePdf(
+    { sheet: precut, design },
+    grid,
+    () => [
+      {
+        kind: "text",
+        text: "Fluorit",
+        face: "Sans",
+        size: 3,
+        x: 2,
+        y: 5,
+        color: "#000000",
+      },
+    ],
+    { Sans },
+    () => {},
+  );
+  const doc = await PDFDocument.load(bytes);
+  assert.equal(doc.getPageCount(), 1);
+  const page = doc.getPage(0);
+  assertMm([page.getWidth(), page.getHeight()], [210, 297]);
+  const box = content(page).match(/1 0 0 rg\n(.+) re\nf/)[1];
+  assertMm(box.split(" "), [73.25, 205.65, 63.5, 38.1]);
+});
 
 test("print at actual size, keep used slots blank and carry copies to the next page", async () => {
   const progress = [];

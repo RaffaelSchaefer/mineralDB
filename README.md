@@ -138,6 +138,8 @@ Eine Stufe behält ihre Angaben im Papierkorb, bis du sie endgültig löschst. *
 4. Unter dem Bogen siehst du Hinweise zum aktuellen Blatt. **Prüfen** untersucht den gesamten Auftrag. Klicke auf einen Hinweis, um das betroffene Etikett zu öffnen. Über den Mineralnamen unter dem Etikett kannst du die Stufendaten korrigieren. Kleine Schrift, fehlende Zeichen und kleine oder fehlende QR-Codes lösen Hinweise aus. Leere Etiketten musst du vor der Ausgabe korrigieren. **PDF speichern** und **Drucken …** führen diese Prüfung automatisch durch.
 5. Auf macOS und Windows öffnet **Drucken …** den Systemdialog. Unter Linux oder wenn der Windows-Druckdialog nicht verfügbar ist, öffnet sich das PDF-Programm. Wähle das passende Papierformat und **Tatsächliche Größe** oder **100 %**. Für einen Probedruck auf Normalpapier kannst du den **50-mm-Kontrollstrich** einschalten. Miss die Strecke zwischen den beiden äußeren Querstrichen nach. Dafür muss ein ausreichend langer Blattrand mindestens 9 mm breit sein.
 
+Falls der Windows-Druck abbricht, prüfe zuerst die Druckwarteschlange und die bereits gedruckten Bögen. Fehlende Etiketten kannst du über **PDF speichern** aus deinem PDF-Programm in **Tatsächlicher Größe (100 %)** drucken.
+
 ## Kenndaten und Mineralienatlas
 
 Unter **Einstellungen → Funktionen → Nachschlagen** schaltest du die einzelnen Funktionen unabhängig voneinander ein oder aus. Die Auswahl gilt für dieses Gerät.
