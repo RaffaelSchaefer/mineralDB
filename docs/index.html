@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Crystal journey – Deine Mineraliensammlung für Windows, macOS und Linux</title>
   <meta name="description" content="Verwalte deine Mineraliensammlung auf deinem Rechner. Importiere Excel, ODS oder CSV, kartiere Fundorte und drucke Etiketten. Kostenlos für Windows, macOS und Linux.">
+  <meta name="theme-color" media="(prefers-color-scheme: dark) and (max-width: 1029px)" content="#0b1c34">
   <meta name="theme-color" content="#ffffff">
   <link rel="canonical" href="https://raffaelschaefer.github.io/mineralDB/">
   <link rel="alternate" hreflang="de" href="https://raffaelschaefer.github.io/mineralDB/">
@@ -20,7 +21,7 @@
   <meta property="og:image:alt" content="Stufenansicht von Crystal journey mit einem Titanitfoto von Klaus Schäfer">
   <link rel="icon" href="assets/crystal-journey.svg" type="image/svg+xml">
   <link rel="preload" as="font" type="font/woff2" href="assets/manrope.woff2" crossorigin>
-  <link rel="stylesheet" href="site.css?v=14">
+  <link rel="stylesheet" href="site.css?v=15">
   <script defer src="site.js?v=11"></script>
 </head>
 <body>
@@ -113,8 +114,8 @@
       <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8h18M3 16h18"/></svg>
     </button>
     <nav id="nav" aria-label="Hauptnavigation">
-      <a href="#import">Import</a>
       <a href="#funktionen">Funktionen</a>
+      <a href="#import">Import</a>
       <a href="#download">Download</a>
       <a href="#fragen">FAQ</a>
       <a class="source" href="https://github.com/RaffaelSchaefer/mineralDB"><svg aria-hidden="true"><use href="#github"/></svg>Open Source<svg aria-hidden="true"><use href="#external"/></svg></a>
@@ -231,57 +232,6 @@
           </div>
         </fieldset>
       </div>
-    </section>
-
-    <section class="wrap walkthrough" id="import" aria-labelledby="import-title">
-      <h2 id="import-title">Von der Tabelle zur Sammlung.</h2>
-      <p>Importiere deine Stufen aus Excel, ODS oder CSV in eine leere Sammlung.</p>
-      <fieldset class="steps">
-        <legend class="sr-only">Importschritt auswählen</legend>
-        <div class="step">
-          <input class="sr-only" type="radio" name="import-step" id="import-file" checked>
-          <label for="import-file">
-            <span aria-hidden="true">1</span>
-            <strong id="import-file-name">Tabelle auswählen</strong>
-            <span class="tour-copy">Wähle beim ersten Start „Tabelle importieren“. Öffne deine Datei und prüfe die Überschriften.</span>
-          </label>
-          <div class="step-preview">
-            <a class="screen" href="screenshots/de/import-file.png" aria-label="Tabelle auswählen – Ansicht vergrößern">
-              <img src="screenshots/de/import-file.png" width="1880" height="954" loading="lazy" alt="Vorschau der CSV-Datei mit vier Stufen vom Bellerberg">
-              <svg aria-hidden="true"><use href="#expand"/></svg>
-            </a>
-          </div>
-        </div>
-        <div class="step">
-          <input class="sr-only" type="radio" name="import-step" id="import-mapping">
-          <label for="import-mapping">
-            <span aria-hidden="true">2</span>
-            <strong id="import-mapping-name">Spalten zuordnen</strong>
-            <span class="tour-copy">Wähle die Spalte mit dem Mineralnamen. Kombiniere zum Beispiel Fundstelle, Region und Land zum Fundort.</span>
-          </label>
-          <div class="step-preview">
-            <a class="screen" href="screenshots/de/import-mapping.png" aria-label="Spalten zuordnen – Ansicht vergrößern">
-              <img src="screenshots/de/import-mapping.png" width="2040" height="1114" loading="lazy" alt="Drei Spalten ergeben den Fundort „Bellerberg, Eifel, Deutschland“">
-              <svg aria-hidden="true"><use href="#expand"/></svg>
-            </a>
-          </div>
-        </div>
-        <div class="step">
-          <input class="sr-only" type="radio" name="import-step" id="import-review">
-          <label for="import-review">
-            <span aria-hidden="true">3</span>
-            <strong id="import-review-name">Import prüfen</strong>
-            <span class="tour-copy">Prüfe, welche Zeilen die App übernimmt. Erst wenn du bestätigst, speichert die App deine Stufen.</span>
-          </label>
-          <div class="step-preview">
-            <a class="screen" href="screenshots/de/import-review.png" aria-label="Import prüfen – Ansicht vergrößern">
-              <img src="screenshots/de/import-review.png" width="2040" height="1016" loading="lazy" alt="Vier von vier Zeilen sind bereit für den Import">
-              <svg aria-hidden="true"><use href="#expand"/></svg>
-            </a>
-          </div>
-        </div>
-      </fieldset>
-      <a class="link sample" href="assets/Bellerberg.csv" download><svg aria-hidden="true"><use href="#download-icon"/></svg>Beispiel-CSV herunterladen</a>
     </section>
 
     <section class="wrap features" id="funktionen" aria-labelledby="catalogue-title">
@@ -417,6 +367,57 @@
           <figcaption>Quarz <span>M-2046</span></figcaption>
         </figure>
       </a>
+    </section>
+
+    <section class="wrap walkthrough" id="import" aria-labelledby="import-title">
+      <h2 id="import-title">Von der Tabelle zur Sammlung.</h2>
+      <p>Importiere deine Stufen aus Excel, ODS oder CSV in eine leere Sammlung.</p>
+      <fieldset class="steps">
+        <legend class="sr-only">Importschritt auswählen</legend>
+        <div class="step">
+          <input class="sr-only" type="radio" name="import-step" id="import-file" checked>
+          <label for="import-file">
+            <span aria-hidden="true">1</span>
+            <strong id="import-file-name">Tabelle auswählen</strong>
+            <span class="tour-copy">Wähle beim ersten Start „Tabelle importieren“. Öffne deine Datei und prüfe die Überschriften.</span>
+          </label>
+          <div class="step-preview">
+            <a class="screen" href="screenshots/de/import-file.png" aria-label="Tabelle auswählen – Ansicht vergrößern">
+              <img src="screenshots/de/import-file.png" width="1880" height="954" loading="lazy" alt="Vorschau der CSV-Datei mit vier Stufen vom Bellerberg">
+              <svg aria-hidden="true"><use href="#expand"/></svg>
+            </a>
+          </div>
+        </div>
+        <div class="step">
+          <input class="sr-only" type="radio" name="import-step" id="import-mapping">
+          <label for="import-mapping">
+            <span aria-hidden="true">2</span>
+            <strong id="import-mapping-name">Spalten zuordnen</strong>
+            <span class="tour-copy">Wähle die Spalte mit dem Mineralnamen. Kombiniere zum Beispiel Fundstelle, Region und Land zum Fundort.</span>
+          </label>
+          <div class="step-preview">
+            <a class="screen" href="screenshots/de/import-mapping.png" aria-label="Spalten zuordnen – Ansicht vergrößern">
+              <img src="screenshots/de/import-mapping.png" width="2040" height="1114" loading="lazy" alt="Drei Spalten ergeben den Fundort „Bellerberg, Eifel, Deutschland“">
+              <svg aria-hidden="true"><use href="#expand"/></svg>
+            </a>
+          </div>
+        </div>
+        <div class="step">
+          <input class="sr-only" type="radio" name="import-step" id="import-review">
+          <label for="import-review">
+            <span aria-hidden="true">3</span>
+            <strong id="import-review-name">Import prüfen</strong>
+            <span class="tour-copy">Prüfe, welche Zeilen die App übernimmt. Erst wenn du bestätigst, speichert die App deine Stufen.</span>
+          </label>
+          <div class="step-preview">
+            <a class="screen" href="screenshots/de/import-review.png" aria-label="Import prüfen – Ansicht vergrößern">
+              <img src="screenshots/de/import-review.png" width="2040" height="1016" loading="lazy" alt="Vier von vier Zeilen sind bereit für den Import">
+              <svg aria-hidden="true"><use href="#expand"/></svg>
+            </a>
+          </div>
+        </div>
+      </fieldset>
+      <a class="link sample" href="assets/Bellerberg.csv" download><svg aria-hidden="true"><use href="#download-icon"/></svg>Beispiel-CSV herunterladen</a>
     </section>
 
     <section class="wrap local" aria-labelledby="local-title">

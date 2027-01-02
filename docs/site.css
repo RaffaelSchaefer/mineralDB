@@ -352,10 +352,6 @@ h1 span { color: var(--blue); white-space: nowrap }
 }
 
 /* Import mit denselben Beispieldaten wie in der App-Tour */
-.walkthrough {
-  padding-block: clamp(44px, 5vw, 84px) var(--space);
-  border-bottom: 1px solid var(--line);
-}
 .walkthrough > p { font-size: clamp(1rem, 1.36vw, 1.2rem); margin-block: .85em 2em }
 .steps {
   display: grid;
@@ -524,7 +520,7 @@ h1 span { color: var(--blue); white-space: nowrap }
 }
 .lab-links { display: flex; flex-wrap: wrap; gap: 0 1.6em }
 .sheet { width: fit-content; max-width: 100%; margin-top: 1.65rem; font-size: .95rem; white-space: normal }
-.web-export {
+.web-export, .walkthrough {
   padding-block: var(--space);
   border-bottom: 1px solid var(--line);
   scroll-margin-top: 1rem;
@@ -912,6 +908,51 @@ html:has(dialog[open]) { overflow: hidden }
   .viewer-copy { display: none }
   dialog img, .photo-frame { max-height: calc(100dvh - 80px) }
 }
+/* Im gestapelten Layout gehen Kopfzeile, Höhenlinien und Seitenhintergrund ineinander über. */
+@media (prefers-color-scheme: dark) and (max-width: 1029px) {
+  :root {
+    color-scheme: dark;
+    --canvas: #0b1c34;
+    --ink: #f1f7ff;
+    --text: #c3d4ec;
+    --blue: #8ec6fe;
+    --mist: #132b49;
+    --line: #34506f;
+    background: var(--canvas);
+  }
+  ::selection { background: #245997 }
+  :focus-visible, :is(.view, .step) input:focus-visible + label { outline-color: var(--blue) }
+  .terrain {
+    background: linear-gradient(var(--canvas), #12345e 56%, #205ba4);
+    mask-image: linear-gradient(transparent, black 62%, transparent);
+  }
+  .terrain::before { opacity: .46 }
+  .terrain::after { content: none }
+  .languages, .skip, .menu:not([hidden]) + nav, .secondary,
+  .step label > span:first-child, .controls select, .formats {
+    background: var(--mist);
+    border-color: var(--line);
+  }
+  .languages [aria-current], .view input:checked + label, .formats label:has(:checked) {
+    background: #21456f;
+    color: var(--ink);
+  }
+  .primary, .step input:checked + label > span:first-child,
+  .screen:hover svg, .crop:hover svg { background: #145fe4 }
+  .primary:hover { background: #125ad9 }
+  .window .screen { box-shadow: 0 0 0 1px var(--line), 0 0 0 5px #8ec6fe26, 0 12px 28px #04132a66 }
+  .screen svg, .crop svg, .search-input {
+    background: var(--canvas);
+    color: var(--ink);
+    border-color: var(--line);
+  }
+  .examples button { color: var(--blue) }
+  .search-input input::placeholder { color: var(--text) }
+  .downloads::before { opacity: .25 }
+  dialog { color: var(--canvas); background: var(--canvas) }
+  .viewer-actions button:hover { color: var(--ink) }
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root { scroll-behavior: auto }
   .button, .paper { transition: none }
