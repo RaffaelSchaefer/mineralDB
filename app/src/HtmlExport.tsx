@@ -25,6 +25,7 @@ import {
   type HtmlRow,
 } from "./htmlFields";
 import { locale, t } from "./i18n";
+import "./wizard.css";
 import "./htmlExport.css";
 
 type Props = {
@@ -501,13 +502,15 @@ export default function HtmlExport({ ids, meta, close, notify }: Props) {
 
   return (
     <dialog
-      className={"confirm htmlExport" + (step === 3 ? " htmlReview" : "")}
+      className={
+        "confirm wizard htmlExport" + (step === 3 ? " htmlReview" : "")
+      }
       ref={dialog}
       aria-labelledby="htmlTitle"
       aria-describedby="htmlCount"
       onCancel={(event) => (saving ? event.preventDefault() : close())}
     >
-      <div className="htmlHeader">
+      <div className="wizardHeader">
         <div>
           <span>
             {t("HTML-Export", "HTML export")} · {t("Schritt", "Step")}{" "}
@@ -733,11 +736,11 @@ export default function HtmlExport({ ids, meta, close, notify }: Props) {
           )
         ))}
       {problem && (
-        <div className="htmlError" role="alert">
+        <div className="wizardError" role="alert">
           {problem}
         </div>
       )}
-      <div className="tools htmlActions">
+      <div className="tools wizardActions">
         <Button disabled={saving} appearance="subtle" onClick={close}>
           {t("Abbrechen", "Cancel")}
         </Button>

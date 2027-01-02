@@ -228,3 +228,17 @@ test("data and photo actions depend on the collection and unmatched files", () =
     ),
   );
 });
+
+test("spreadsheet import is searchable in both languages for empty collections only", () => {
+  for (const query of [
+    "CSV",
+    "XLSX",
+    "ODS",
+    "Excel import",
+    "Spalten zuordnen",
+    "column mapping",
+  ]) {
+    assert.ok(ids(query, "Fotos", empty).includes("import"), query);
+    assert.ok(!ids(query, "Fotos", collection).includes("import"), query);
+  }
+});

@@ -79,7 +79,7 @@ import { Specimen, Editor } from "./Specimen";
 import { Confirm } from "./shared";
 import Settings from "./Settings";
 import Welcome from "./Welcome";
-import OdsImport from "./OdsImport";
+import ImportWizard from "./ImportWizard";
 import Tutorial from "./Tutorial";
 import { getPrefs } from "./preferences";
 import type { Order } from "./labels/order";
@@ -154,7 +154,7 @@ function App() {
     [storedHistory, m],
   );
   const { page, filter, focus, id, anchor } = routes.current;
-  const setup = m?.count === 0 && (m.onboarding || manualImport);
+  const setup = m?.count === 0 && m.onboarding;
   const results = useResults(
     filter,
     version,
@@ -549,7 +549,7 @@ function App() {
           label={busy || t("Sammlung wird geladen …", "Loading collection…")}
         />
       );
-    if (setup && m.onboarding)
+    if (setup)
       return (
         <Welcome
           language={prefs.language}
@@ -560,31 +560,6 @@ function App() {
             if (action === "restore")
               notify(t("Sammlung wiederhergestellt.", "Collection restored."));
             refresh();
-          }}
-        />
-      );
-    if (setup)
-      return (
-        <OdsImport
-          savedFolder={m.folder}
-          finish={(summary, warning) => {
-            setManualImport(false);
-            if (summary) {
-              keepOrder(undefined);
-              display(
-                start({
-                  page: "Sammlung",
-                  filter: initial,
-                  focus: null,
-                  scroll: 0,
-                }),
-              );
-              message({
-                text: summary,
-                intent: warning ? "warning" : "success",
-              });
-              refresh();
-            }
           }}
         />
       );
@@ -985,6 +960,30 @@ function App() {
           </MessageBar>
         )}
         {render()}
+        {manualImport && m && (
+          <ImportWizard
+            savedFolder={m.folder}
+            finish={(summary, warning) => {
+              setManualImport(false);
+              if (summary) {
+                keepOrder(undefined);
+                display(
+                  start({
+                    page: "Sammlung",
+                    filter: initial,
+                    focus: null,
+                    scroll: 0,
+                  }),
+                );
+                message({
+                  text: summary,
+                  intent: warning ? "warning" : "success",
+                });
+                refresh();
+              }
+            }}
+          />
+        )}
       </main>
       {pending && (
         <Confirm

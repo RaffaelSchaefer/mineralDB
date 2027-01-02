@@ -22,7 +22,10 @@ regex = "1"
 cssparser = "0.38"
 unicode-normalization = "0.1"
 rust_xlsxwriter = { version = "0.106", features = ["constant_memory"] }
-# ODS-Import: alle vier Crates stehen über Tauri bereits in Cargo.lock.
+# Tabellenimport: Für die Fotoverweise in ODS lesen wir content.xml direkt.
+calamine = "0.40"
+csv = "1"
+encoding_rs = "0.8"
 zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 flate2 = "1"
 quick-xml = "0.42"
@@ -60,9 +63,6 @@ objc2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = ["NSPrintInfo", "NSPrintOperation", "objc2-core-foundation"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["NSData", "NSString", "block2"] }
 objc2-pdf-kit = { version = "0.3", default-features = false, features = ["PDFDocument", "PDFPage", "objc2-app-kit"] }
-
-[dev-dependencies]
-calamine = "0.40"
 
 [profile.dev]
 debug = 0

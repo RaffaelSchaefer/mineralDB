@@ -96,7 +96,14 @@ const importLabels = new Map([
   ["Fotolink2", "Photo link 2"],
 ]);
 function originalFields(original: Record<string, string>) {
-  if (language() === "de") return original;
+  // Frei gewählte Überschriften bleiben auch auf Englisch eindeutig.
+  if (
+    language() === "de" ||
+    !Array.from(importLabels.keys()).every((key) =>
+      Object.hasOwn(original, key),
+    )
+  )
+    return original;
   return Object.fromEntries(
     Object.entries(original).map(([key, value]) => [
       importLabels.get(key) ?? key,
