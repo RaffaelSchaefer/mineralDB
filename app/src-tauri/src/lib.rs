@@ -14,12 +14,14 @@ pub mod mcp;
 mod mcp_custom;
 mod mcp_labels;
 mod mcp_localities;
+mod mcp_render;
 mod mineral_edits;
 mod proposals;
 pub mod suggestions;
 pub mod trash;
 
 use anyhow::{ensure, Context, Result};
+use rmcp::schemars;
 use rusqlite::Connection;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -30,7 +32,9 @@ use std::{
 };
 
 /// Nur für den aktuellen Aufruf. Pfade der Datenbank und Eingaben bleiben sprachunabhängig.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, Deserialize, serde::Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "lowercase")]
+#[schemars(inline)]
 pub enum Language {
     #[default]
     De,
@@ -201,6 +205,9 @@ pub enum Request {
         acquisition: Option<bool>,
         custom_fields: Option<bool>,
     },
+    McpHtmlFolder {
+        clear: bool,
+    },
     /// Offene Vorschläge des Assistenten, nur ihre Namen.
     ProposalNames,
     Proposals,
@@ -361,6 +368,7 @@ impl Store {
                     "access": mcp::Access::of(&self.folder),
                     "acquisition": self.folder.join(mcp::ACQUISITION).is_file(),
                     "customFields": self.folder.join(mcp::CUSTOM_FIELDS).is_file(),
+                    "htmlExportFolder": mcp::html_folder(&self.folder),
                     "command": mcp::command(),
                 });
                 meta
@@ -507,6 +515,12 @@ impl Store {
             } => {
                 use mcp::Access;
                 let _grant = mcp::lock_grant(&self.folder)?;
+                let previous = Access::of(&self.folder);
+                // Beim Einschalten gibt es noch keine Sperrdatei. Eine verwaiste
+                // Freigabe muss deshalb vor dem ersten möglichen Aufruf weg sein.
+                if previous != Access::Suggest && access.is_some() {
+                    mark(&self.folder.join(mcp::HTML_FOLDER), false)?;
+                }
                 let [enabled, suggest, shared, custom] = [
                     mcp::ENABLED,
                     mcp::SUGGEST,
@@ -527,6 +541,11 @@ impl Store {
                     if let Some(allowed) = custom_fields {
                         mark(&custom, allowed)?;
                     }
+                    if previous == Access::Suggest
+                        && access.is_some_and(|next| next != Access::Suggest)
+                    {
+                        mark(&self.folder.join(mcp::HTML_FOLDER), false)?;
+                    }
                     Ok(())
                 };
                 let changed: Result<()> = change();
@@ -538,6 +557,20 @@ impl Store {
                     }
                 }
                 changed?;
+                Value::Null
+            }
+            McpHtmlFolder { clear } => {
+                if clear {
+                    mcp::set_html_folder(&self.folder, None)?;
+                } else if let Some(path) = dialog()
+                    .set_title(lang.t(
+                        "Ordner für HTML-Exporte freigeben",
+                        "Allow folder for HTML exports",
+                    ))
+                    .pick_folder()
+                {
+                    mcp::set_html_folder(&self.folder, Some(&path))?;
+                }
                 Value::Null
             }
             ProposalNames => json!(proposals::waiting(&self.folder)?),

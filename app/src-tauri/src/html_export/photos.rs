@@ -1,12 +1,17 @@
 use anyhow::{ensure, Result};
 use image::{codecs::jpeg::JpegEncoder, DynamicImage, ImageDecoder, ImageReader, Limits};
+use rmcp::schemars;
 use rusqlite::{params, Connection};
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
 
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[derive(
+    Clone, Copy, Debug, Default, Deserialize, serde::Serialize, PartialEq, Eq, schemars::JsonSchema,
+)]
 #[serde(rename_all = "camelCase")]
+#[schemars(inline)]
 pub(super) enum Mode {
+    #[default]
     First,
     Favorites,
     Visible,

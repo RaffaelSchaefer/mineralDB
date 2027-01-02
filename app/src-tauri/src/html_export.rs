@@ -1,5 +1,6 @@
 //! Ein Durchlauf erzeugt die bereinigten JPEGs für Vorschau, Größen und Ausgabe.
 //! Der Webview erhält weder Originalpfade noch Zugriff auf das Zielverzeichnis.
+pub(crate) mod agent;
 mod gallery;
 mod photos;
 mod style;
@@ -16,7 +17,7 @@ use std::{
     fs::{self, File},
     io::{self, BufWriter, Write},
     ops::Range,
-    path::Path,
+    path::{Path, PathBuf},
     sync::LazyLock,
 };
 use style::Style;
@@ -70,7 +71,7 @@ pub struct Options {
     count: usize,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, serde::Serialize)]
 pub struct Card {
     id: i64,
     title: String,
@@ -212,8 +213,17 @@ impl Export {
     }
 
     fn append(&mut self, db: &Connection, cards: Vec<Card>) -> Result<()> {
+        let paths = cards
+            .iter()
+            .map(|card| photos::select(db, card.id, self.options.mode))
+            .collect::<Result<Vec<_>>>()?;
+        self.append_selected(cards, paths)
+    }
+
+    fn append_selected(&mut self, cards: Vec<Card>, paths: Vec<Vec<PathBuf>>) -> Result<()> {
+        ensure!(cards.len() == paths.len());
         ensure!(self.entries.len() + cards.len() <= self.options.count);
-        for mut card in cards {
+        for (mut card, images) in cards.into_iter().zip(paths) {
             scrub(&mut card.title, &mut self.redacted);
             scrub(&mut card.subtitle, &mut self.redacted);
             scrub(&mut card.place, &mut self.redacted);
@@ -224,7 +234,7 @@ impl Export {
             card.details
                 .retain(|(label, value)| !label.is_empty() && !value.is_empty());
             let first = self.photos;
-            for path in photos::select(db, card.id, self.options.mode)? {
+            for path in images {
                 let Ok(bytes) =
                     photos::encode(&path, self.options.resolution, self.options.quality)
                 else {

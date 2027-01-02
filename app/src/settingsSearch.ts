@@ -41,6 +41,7 @@ export type Setting = {
     | "mcp"
     | "mcpAcquisition"
     | "mcpCustomFields"
+    | "mcpHtmlFolder"
     | "mcpConfig"
     | "mcpCommand"
     | "saveUnassigned"
@@ -62,7 +63,7 @@ type Group = {
 };
 type Context = Pick<Meta, "count" | "unassigned"> &
   Partial<Pick<Meta, "customFields">> &
-  Pick<Prefs, "mapEnabled"> & { mcp: boolean };
+  Pick<Prefs, "mapEnabled"> & { mcp: Meta["mcp"]["access"] };
 
 export const themes = () => ({
   light: t("Hell", "Light"),
@@ -86,16 +87,16 @@ export const mcpAccess = [
     value: "read",
     title: ["Nur lesen", "Read only"],
     hint: [
-      "Der Assistent kann Stufen, Fundorte, die Etikettenliste, Fotovorschauen und Etikettenvorschauen abrufen.",
-      "The assistant can view specimens, localities, the label list, photo previews and label previews.",
+      "Der Assistent kann Stufen, Fundorte, die Etikettenliste, Fotovorschauen und Etikettenvorschauen abrufen. Er kann HTML-Exporte vorab prüfen.",
+      "The assistant can view specimens, localities, the label list, photo previews and label previews. It can preview HTML exports.",
     ],
   },
   {
     value: "suggest",
     title: ["Lesen und vorschlagen", "Read and suggest"],
     hint: [
-      "Du prüfst neue Stufen, Änderungen an Stufen und Fundorten, Etikettendesigns und Druckaufträge in der App.",
-      "You review new specimens, changes to specimens and localities, label designs and print jobs in the app.",
+      "Du prüfst neue Stufen, Änderungen an Stufen und Fundorten, Etikettendesigns und Druckaufträge in der App. Einen Exportordner kannst du separat freigeben.",
+      "You review new specimens, changes to specimens and localities, label designs and print jobs in the app. You can authorize an export folder separately.",
     ],
   },
 ] satisfies { value: Meta["mcp"]["access"]; title: Text; hint: Text }[];
@@ -428,7 +429,7 @@ const groups: Section[] = [
       },
       {
         id: "mcpAcquisition",
-        available: ({ mcp }) => mcp,
+        available: ({ mcp }) => mcp !== "off",
         title: ["Erwerb und Wert einbeziehen", "Include acquisition and value"],
         hint: [
           "Gibt auch Erwerbsart, Quelle, Vorbesitz, Jahr, Preis und Wert frei.",
@@ -438,7 +439,7 @@ const groups: Section[] = [
       },
       {
         id: "mcpCustomFields",
-        available: ({ mcp }) => mcp,
+        available: ({ mcp }) => mcp !== "off",
         title: ["Eigene Felder einbeziehen", "Include custom fields"],
         hint: [
           "Gibt alle eigenen Felder mit Namen, Typen, Einheiten und Werten frei, auch ausgeblendete Spalten. Dazu können private Angaben wie der Aufbewahrungsort gehören.",
@@ -447,8 +448,19 @@ const groups: Section[] = [
         keywords: "MCP Claude KI AI Datenschutz privacy",
       },
       {
+        id: "mcpHtmlFolder",
+        available: ({ mcp }) => mcp === "suggest",
+        title: ["Ordner für HTML-Exporte", "HTML export folder"],
+        hint: [
+          "Im freigegebenen Ordner darf der Assistent ohne weitere Rückfrage HTML-Galerien mit sichtbaren Fotos speichern. Jeder Export erhält einen neuen Unterordner. Der Export lässt private Felder aus, lädt nichts hoch und überschreibt keine Dateien.",
+          "The assistant can save HTML galleries with visible photos in the authorized folder without asking again. Each export gets a new subfolder. Exports exclude private fields and never upload or overwrite files.",
+        ],
+        keywords:
+          "MCP KI AI Claude Webgalerie website Webseite Exportordner Ordner freigeben wechseln Freigabe aufheben allow change folder revoke access",
+      },
+      {
         id: "mcpConfig",
-        available: ({ mcp }) => mcp,
+        available: ({ mcp }) => mcp !== "off",
         title: [
           "Claude Desktop und andere Programme",
           "Claude Desktop and other programs",
@@ -462,7 +474,7 @@ const groups: Section[] = [
       },
       {
         id: "mcpCommand",
-        available: ({ mcp }) => mcp,
+        available: ({ mcp }) => mcp !== "off",
         title: ["Claude Code", "Claude Code"],
         hint: [
           "Führe diesen Befehl einmal im Terminal aus.",

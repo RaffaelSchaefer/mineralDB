@@ -4,6 +4,7 @@ import { allFields } from "../src/factFields.ts";
 import { htmlCard, htmlFields } from "../src/htmlFields.ts";
 import { setLanguage } from "../src/i18n.ts";
 import { listOrder } from "../src/navigation.ts";
+import { htmlCards } from "../src/publicHtml.ts";
 
 afterEach(() => setLanguage("de"));
 
@@ -155,4 +156,68 @@ test("three marked specimens or all twenty results keep Excel list order", () =>
   assert.deepEqual(cards(), ["19", "11", "2"]);
   selection.clear();
   assert.deepEqual(cards(), ids.map(String));
+});
+
+test("MCP cards only use explicitly selected public fields and bundled facts", () => {
+  const mineralEdits = {
+    "name:pyrit": { name: "Pyrit", note: "Privat", values: { formula: "Ag" } },
+  };
+  const input = {
+    language: "en",
+    fields: [
+      "formula",
+      "source",
+      "price",
+      "year",
+      "kind",
+      "value",
+      "provenance",
+      "coordinates",
+      "custom:8",
+      "custom:9",
+      "original",
+      "photo",
+    ],
+    rows: [{ ...row, mineralEdits }],
+    mineralEdits,
+    customFields: meta.customFields,
+    places: meta.places,
+  };
+  assert.deepEqual(JSON.parse(htmlCards(JSON.stringify(input))), [
+    {
+      id: 42,
+      title: "",
+      subtitle: "",
+      place: "",
+      details: [["Formula", "FeS₂"]],
+    },
+  ]);
+});
+
+test("without Intl the MCP renderer matches the app in both languages and keeps row order", () => {
+  const rows = [
+    row,
+    { ...row, id: 5, mineral: "Enneasartorit" },
+    { ...row, id: 12, mineral: "Unknown" },
+  ];
+  const nativeIntl = globalThis.Intl;
+  for (const language of ["en", "de"]) {
+    setLanguage(language);
+    const fields = htmlFields(meta).filter(
+      (field) => field.group === "basic" || field.group === "facts",
+    );
+    const expected = rows.map((r) => htmlCard(r, meta, fields));
+    const input = JSON.stringify({
+      language,
+      fields: fields.map((f) => f.key),
+      rows,
+    });
+    setLanguage(language === "de" ? "en" : "de");
+    try {
+      globalThis.Intl = undefined;
+      assert.deepEqual(JSON.parse(htmlCards(input)), expected);
+    } finally {
+      globalThis.Intl = nativeIntl;
+    }
+  }
 });

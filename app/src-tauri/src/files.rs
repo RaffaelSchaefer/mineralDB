@@ -89,6 +89,7 @@ pub fn restore(db: &mut Connection, path: &Path, folder: &Path) -> Result<PathBu
         mcp::SUGGEST,
         mcp::ACQUISITION,
         mcp::CUSTOM_FIELDS,
+        mcp::HTML_FOLDER,
     ] {
         crate::mark(&folder.join(flag), false)?;
     }

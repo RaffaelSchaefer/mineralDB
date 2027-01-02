@@ -221,6 +221,7 @@ export default function Settings({
     mcpCustomFields: meta.mcp.customFields,
   };
   const accessGroup = useRef<HTMLElement>(null);
+  const folderButton = useRef<HTMLButtonElement>(null);
   const priorAccess = useRef(device.mcp);
   useLayoutEffect(() => {
     if (view.focusMcp) {
@@ -235,10 +236,14 @@ export default function Settings({
       accessGroup.current?.scrollIntoView({ block: "nearest" });
     priorAccess.current = device.mcp;
   }, [device.mcp]);
-  async function setDevice(id: keyof typeof device, value: boolean | string) {
+  async function setDevice(
+    id: keyof typeof device | "mcpHtmlFolder",
+    value: boolean | string,
+  ) {
     setPending(id);
     try {
       if (id === "showHidden") await request(id, { show: value });
+      else if (id === "mcpHtmlFolder") await request(id, { clear: value });
       // Nur die geänderte Freigabe schicken. Die anderen können hier noch veraltet sein.
       else {
         const key = {
@@ -306,7 +311,7 @@ export default function Settings({
     customFields: meta.customFields,
     unassigned: meta.unassigned,
     mapEnabled: prefs.mapEnabled,
-    mcp: meta.mcp.access !== "off",
+    mcp: meta.mcp.access,
   });
   const resultCount = groups.reduce((n, group) => n + group.rows.length, 0);
 
@@ -516,6 +521,35 @@ export default function Settings({
             ))}
           </div>
         );
+      case "mcpHtmlFolder":
+        return (
+          <div className="mcpFolderActions">
+            <Button
+              ref={folderButton}
+              icon={<FolderOpen20Regular />}
+              aria-describedby="hint-mcpHtmlFolder mcpHtmlFolderStatus"
+              disabledFocusable={busy}
+              onClick={() => setDevice(id, false)}
+            >
+              {meta.mcp.htmlExportFolder
+                ? t("Ordner wechseln", "Change folder")
+                : t("Ordner freigeben", "Allow folder")}
+            </Button>
+            {meta.mcp.htmlExportFolder && (
+              <Button
+                appearance="subtle"
+                aria-describedby="mcpHtmlFolderStatus"
+                disabledFocusable={busy}
+                onClick={() => {
+                  folderButton.current?.focus();
+                  void setDevice(id, true);
+                }}
+              >
+                {t("Freigabe aufheben", "Revoke access")}
+              </Button>
+            )}
+          </div>
+        );
       case "showHidden":
       case "mcpAcquisition":
       case "mcpCustomFields":
@@ -595,6 +629,16 @@ export default function Settings({
               <p className="folderName">
                 {meta.folder ??
                   t("Noch kein Ordner gewählt.", "No folder selected.")}
+              </p>
+            )}
+            {id === "mcpHtmlFolder" && (
+              <p
+                className="folderName"
+                id="mcpHtmlFolderStatus"
+                aria-live="polite"
+              >
+                {meta.mcp.htmlExportFolder ??
+                  t("Kein Ordner freigegeben.", "No folder authorized.")}
               </p>
             )}
             <p id={"hint-" + id}>

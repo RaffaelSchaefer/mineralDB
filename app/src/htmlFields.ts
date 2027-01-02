@@ -1,15 +1,13 @@
 import { amount, type Meta, type Row } from "./api.ts";
 import { formatCoordinates } from "./coordinates.ts";
 import { formatCustomValue } from "./customFields.ts";
-import { allFields, fieldLabel, type FactField } from "./factFields.ts";
-import { locale, t } from "./i18n.ts";
-import { mineralInfo } from "./mineralInfo.ts";
+import { t } from "./i18n.ts";
 import {
-  acquisitionKind,
-  customKey,
-  searchFieldLabel,
-  type CustomKey,
-} from "./search.ts";
+  publicHtmlCard,
+  publicHtmlFields,
+  type PublicHtmlField,
+} from "./publicHtml.ts";
+import { acquisitionKind, customKey, type CustomKey } from "./search.ts";
 
 export type HtmlRow = Omit<
   Row,
@@ -19,14 +17,6 @@ export type HtmlRow = Omit<
   provenance: string;
 };
 
-const basic = [
-  "code",
-  "mineral",
-  "place",
-  "country",
-  "companions",
-  "form",
-] as const;
 const personal = [
   ["kind", "Erwerbsart", "Acquisition type"],
   ["source", "Quelle", "Source"],
@@ -38,27 +28,16 @@ const personal = [
 ] as const;
 type PrivateKey = (typeof personal)[number][0];
 
-export type HtmlField = { label: string; selected: boolean } & (
-  | { group: "basic"; key: (typeof basic)[number] }
-  | { group: "facts"; key: FactField }
-  | { group: "private"; key: PrivateKey }
-  | { group: "custom"; key: CustomKey }
-);
+export type HtmlField =
+  | PublicHtmlField
+  | ({ label: string; selected: boolean } & (
+      | { group: "private"; key: PrivateKey }
+      | { group: "custom"; key: CustomKey }
+    ));
 
 export function htmlFields(meta: Meta): HtmlField[] {
   return [
-    ...basic.map((key) => ({
-      group: "basic" as const,
-      key,
-      label: key === "code" ? t("Nummer", "Number") : searchFieldLabel(key),
-      selected: true,
-    })),
-    ...allFields.map((key) => ({
-      group: "facts" as const,
-      key,
-      label: fieldLabel(key),
-      selected: key === "formula" || key === "system",
-    })),
+    ...publicHtmlFields(),
     ...personal.map(([key, de, en]) => ({
       group: "private" as const,
       key,
@@ -91,47 +70,22 @@ function privateValue(key: PrivateKey, row: HtmlRow, meta: Meta) {
   }
 }
 
-// Nur explizit gewählte Werte weitergeben, auch bei Überschriften und Berechnungen.
 export function htmlCard(row: HtmlRow, meta: Meta, fields: HtmlField[]) {
-  const details: [string, string][] = [];
-  let title = "";
-  let subtitle = "";
-  let place = "";
-  const facts = fields.flatMap((f) => (f.group === "facts" ? [f.key] : []));
-  const info = facts.length
-    ? mineralInfo(row.mineral, facts, meta.mineralEdits)
-    : undefined;
-  const properties = info?.groups.flat();
+  const card = publicHtmlCard(
+    row,
+    fields.filter((f) => f.group === "basic" || f.group === "facts"),
+    meta.mineralEdits,
+  );
   for (const { key, label, group } of fields) {
-    if (group === "facts") {
-      const fact = properties?.find((f) => f.field === key);
-      if (fact) details.push([fact.label, fact.value]);
-      if (key === "composition" && info?.chemistry) {
-        const percent = new Intl.NumberFormat(locale(), {
-          style: "percent",
-          maximumSignificantDigits: 4,
-        });
-        const shares = info.chemistry.elements.map(
-          ({ symbol, massPercent }) =>
-            symbol + " " + percent.format(massPercent / 100),
-        );
-        details.push([
-          t("Zusammensetzung (Massenanteil)", "Composition (mass fraction)"),
-          shares.join(" · "),
-        ]);
-      }
-    } else if (group === "custom") {
+    if (group === "custom") {
       const field = meta.customFields.find((f) => customKey(f) === key);
       if (!field) continue;
       const value = formatCustomValue(field, row.customValues[field.id]);
-      if (value) details.push([label, value]);
+      if (value) card.details.push([label, value]);
     } else if (group === "private") {
       const value = privateValue(key, row, meta);
-      if (value) details.push([label, value]);
-    } else if (key === "mineral") title = row.mineral;
-    else if (key === "code") subtitle = row.code;
-    else if (key === "place") place = row.place;
-    else if (row[key]) details.push([label, row[key]]);
+      if (value) card.details.push([label, value]);
+    }
   }
-  return { id: row.id, title, subtitle, place, details };
+  return card;
 }

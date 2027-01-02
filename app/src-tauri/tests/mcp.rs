@@ -18,6 +18,8 @@ use tempfile::{tempdir, TempDir};
 
 #[path = "mcp/custom.rs"]
 mod custom;
+#[path = "mcp/html.rs"]
+mod html;
 #[path = "mcp/localities.rs"]
 mod localities;
 
@@ -202,7 +204,7 @@ fn the_switch_applies_immediately_and_never_creates_a_collection() -> Result<()>
     let mut client = Client::start(home.path())?;
     let tools = client.request("tools/list", json!({}))?;
     let tools = tools["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 14);
+    assert_eq!(tools.len(), 16);
     for tool in tools {
         let name = tool["name"].as_str().unwrap();
         let hints = &tool["annotations"];
@@ -210,7 +212,11 @@ fn the_switch_applies_immediately_and_never_creates_a_collection() -> Result<()>
             hints["readOnlyHint"],
             !matches!(
                 name,
-                "suggest_changes" | "suggest_locality_change" | "prepare_design" | "layout_print"
+                "suggest_changes"
+                    | "suggest_locality_change"
+                    | "prepare_design"
+                    | "layout_print"
+                    | "export_html"
             ),
             "{tool}"
         );
@@ -226,6 +232,7 @@ fn the_switch_applies_immediately_and_never_creates_a_collection() -> Result<()>
                 json!({"id":1, "expected_name":"Ort", "coordinates":{"lat":0,"lon":0}})
             }
             "get_photo" => json!({"photo_id": 1}),
+            "preview_html_export" | "export_html" => json!({"specimen_ids": [1]}),
             "prepare_design" => json!({"name": "Fluorit"}),
             "suggest_changes" => json!({"changes": [{"mineral": "Gold"}]}),
             _ => json!({}),

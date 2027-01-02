@@ -179,11 +179,11 @@ OpenFreeMap liefert beim Öffnen online die Grundkarte. Daraus kann der Anbieter
 
 ## KI-Assistenten
 
-Ein KI-Assistent wie Claude kann deine Sammlung auf Wunsch durchsuchen und Fragen dazu beantworten, etwa „Welche Fluorite aus dem Schwarzwald habe ich?“. Wenn du es erlaubst, kann er auch neue Stufen und Änderungen vorschlagen, Etiketten gestalten und Druckbögen vorbereiten. Die App bringt dafür einen lokalen Server für das [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) mit.
+Ein KI-Assistent wie Claude kann deine Sammlung auf Wunsch durchsuchen und Fragen dazu beantworten, etwa „Welche Fluorite aus dem Schwarzwald habe ich?“. Wenn du es erlaubst, kann er auch neue Stufen und Änderungen vorschlagen, Etiketten gestalten, Druckbögen vorbereiten und [Webgalerien als HTML speichern](#webgalerien-mit-einem-ki-assistenten). Die App bringt dafür einen lokalen Server für das [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) mit.
 
 1. Wähle unter **Einstellungen → Experimente → KI-Assistenten** den **Zugriff auf die Sammlung**. Er ist anfangs ausgeschaltet.
-   - **Nur lesen:** Der Assistent beantwortet Fragen und zeigt dir Vorschauen von Fotos und Etiketten.
-   - **Lesen und vorschlagen:** Er kann zusätzlich neue Stufen, Änderungen an Stufen und Fundorten, Etikettendesigns und Druckaufträge vorschlagen.
+   - **Nur lesen:** Der Assistent beantwortet Fragen, zeigt dir Vorschauen von Fotos und Etiketten und kann einen HTML-Export vorab prüfen.
+   - **Lesen und vorschlagen:** Er kann zusätzlich neue Stufen, Änderungen an Stufen und Fundorten, Etikettendesigns und Druckaufträge vorschlagen. Zum Speichern von Webgalerien braucht er außerdem deine Ordnerfreigabe.
 2. Verbinde den Assistenten.
    - **Claude Desktop:** Klicke auf **Eintrag kopieren**. Öffne in Claude **Einstellungen → Entwickler → Konfiguration bearbeiten**, füge den Eintrag in die Datei ein und starte Claude neu. Enthält die Datei schon `mcpServers`, ergänze darin nur `crystal-journey`.
    - **Claude Code:** Klicke auf **Befehl kopieren** und führe ihn einmal im Terminal aus.
@@ -225,9 +225,40 @@ Solange der Entwurf unter **KI-Vorschläge** liegt, kann der Assistent seine `de
 - macOS kann beim ersten Foto fragen, ob der Assistent auf den Fotoordner zugreifen darf. Ohne diese Erlaubnis sieht er keine Fotos.
 - Hast du unter Linux `XDG_DATA_HOME` selbst gesetzt, ergänze die Variable im Eintrag unter `env`. Viele Programme geben sie sonst nicht weiter, und der Zugriff gilt als ausgeschaltet.
 
-Der Assistent startet dasselbe Programm mit `--mcp` und spricht über stdin und stdout mit ihm ([`mcp.rs`](app/src-tauri/src/mcp.rs)). Die Datenbank wird dabei nur lesend geöffnet. Vorschläge landen als einzelne Dateien im Ordner `KI-Eingang` neben der Datenbank, in die Sammlung schreibt sie erst die App ([`proposals.rs`](app/src-tauri/src/proposals.rs)). Die leeren Dateien `KI-Zugriff.erlaubt`, `KI-Vorschlag.erlaubt`, `KI-Erwerb.erlaubt` und `KI-Eigene-Felder.erlaubt` im selben Datenordner steuern die Freigaben. Freigaben und offene Vorschläge gehören nicht zur Sicherung.
+Der Assistent startet dasselbe Programm mit `--mcp` und spricht über stdin und stdout mit ihm ([`mcp.rs`](app/src-tauri/src/mcp.rs)). Die Datenbank wird dabei nur lesend geöffnet. Vorschläge landen als einzelne Dateien im Ordner `KI-Eingang` neben der Datenbank, in die Sammlung schreibt sie erst die App ([`proposals.rs`](app/src-tauri/src/proposals.rs)). Die leeren Dateien `KI-Zugriff.erlaubt`, `KI-Vorschlag.erlaubt`, `KI-Erwerb.erlaubt` und `KI-Eigene-Felder.erlaubt` im selben Datenordner steuern die Freigaben. Nur bei einer Ordnerfreigabe enthält `KI-HTML-Ordner.json` dort das Ziel für HTML-Exporte. Freigaben und offene Vorschläge gehören nicht zur Sicherung.
 
 Bei jeder Wiederherstellung schaltet die App den KI-Zugriff und alle einzelnen Freigaben aus. Offene Vorschläge verschiebt sie neben die automatische Sicherheitskopie in den gleichnamigen Ordner mit der Endung `.KI-Eingang`. Sie können die wiederhergestellte Sammlung nicht verändern. Wenn du sie mit einem Assistenten bearbeiten möchtest, gib sie in den Einstellungen erneut frei.
+
+### Webgalerien mit einem KI-Assistenten
+
+„Zeig mir, wie groß eine Galerie meiner Fluorite aus der Grube Clara mit je einem Foto wäre. Speichere sie anschließend als einzelne HTML-Datei.“
+
+1. Der Assistent sucht die Stufen mit `search_specimens`. Für `preview_html_export` genügt **Nur lesen**. Du erhältst eine Textvorschau der ersten drei Stufen, die Anzahl der Fotos, Hinweise auf fehlende Bilder und erkannte Pfade sowie beide Dateigrößen. Dabei entsteht noch keine dauerhafte Datei.
+2. Zum Speichern wählst du unter **Einstellungen → Experimente → KI-Assistenten** die Option **Lesen und vorschlagen**. Klicke bei **Ordner für HTML-Exporte** auf **Ordner freigeben**. Wähle einen Ordner, in dem deine verbundenen Assistenten ohne weitere Rückfrage speichern dürfen.
+3. `export_html` erstellt bei jedem Aufruf einen neuen Unterordner mit `index.html`. Öffne die Datei im Browser. Bei verlinkten Bildern gib den ganzen Unterordner weiter. **Freigabe aufheben**, der Wechsel zu **Nur lesen** oder **Aus** und eine Wiederherstellung entziehen die Erlaubnis. Bereits erstellte Galerien bleiben erhalten.
+
+Beide Werkzeuge akzeptieren dieselben Angaben. Hier sind zwei Beispiel-IDs aus einer Testsammlung.
+
+```json
+{
+  "specimen_ids": [2, 1],
+  "title": "Fluorite aus der Grube Clara",
+  "fields": ["code", "mineral", "place", "formula", "system"],
+  "photos": "first",
+  "resolution": 1600,
+  "quality": 85,
+  "style": "fluent",
+  "embedded": true,
+  "language": "de"
+}
+```
+
+- Nur `specimen_ids` ist erforderlich. Gib 1 bis 100 verschiedene IDs in der gewünschten Reihenfolge an. Die Reihenfolge und der Inhalt richten sich nach dem jeweiligen Aufruf. Der Assistent übernimmt keine Häkchen aus dem App-Fenster.
+- `style` unterstützt `fluent`, `plain` für Tabellen ohne CSS und `custom` mit einem zusätzlichen Feld `css`. Für Fotos gibt es `first`, `favorites`, `visible` und `none`. Die längste Bildkante darf 320 bis 3840 Pixel betragen, die JPEG-Qualität 40 bis 100. Mit `"embedded": false` liegen die Bildkopien neben der Seite in einem eigenen Ordner.
+- Der Export verwendet nur ausgewählte Grunddaten, mitgelieferte Kenndaten und sichtbare Fotos. Erwerb, Wert, Vorbesitz, eigene Felder, genaue Koordinaten und lokale Änderungen an Kenndaten bleiben selbst bei weitergehenden Leserechten außen vor. Prüfe Freitexte, Titel, `description`, CSS einschließlich Kommentaren und sichtbare Bildinhalte vor dem Teilen.
+- Beide Werkzeuge verarbeiten Bilder lokal und übermitteln dem Assistenten keine Bilddaten oder absoluten Pfade. `can_export` zeigt die Ordnerfreigabe an. Nach dem Speichern nennt `relative_path` die Datei relativ zu diesem Ordner. Es erfolgt kein Upload.
+
+**English** · Use `search_specimens` to select 1–100 distinct IDs in order. With **Read only**, `preview_html_export` returns a text sample, photo counts and both file sizes. To save, select **Settings → Experiments → AI assistants → Read and suggest → HTML export folder → Allow folder**. Connected assistants can then run `export_html` with the same arguments without asking again. Use `"language": "en"` for English labels. Each call creates a new subfolder with `index.html`. Keep the folder together for linked images. Only public fields, built-in facts and visible photos are available. Review free text, CSS and images before sharing. Neither tool uploads files or returns image data or absolute paths. **Revoke access** stops new exports and keeps existing files.
 
 ## Lokale Daten
 
