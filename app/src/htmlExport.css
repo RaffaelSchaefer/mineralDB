@@ -65,6 +65,24 @@
 .htmlChecks .fui-Label {
   overflow-wrap: anywhere;
 }
+.htmlBody .htmlStyle {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 14px;
+}
+.htmlStyle .fui-RadioGroup {
+  flex-wrap: wrap;
+  column-gap: 12px;
+}
+.htmlStyle .fui-Field,
+.htmlExport .htmlStyle p {
+  margin-top: 8px;
+}
+.htmlStyle textarea {
+  font:
+    13px/1.5 ui-monospace,
+    Consolas,
+    monospace;
+}
 .htmlQuality {
   display: grid;
   gap: 16px;

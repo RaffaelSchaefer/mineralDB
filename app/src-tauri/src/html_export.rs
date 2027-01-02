@@ -2,6 +2,7 @@
 //! Der Webview erhält weder Originalpfade noch Zugriff auf das Zielverzeichnis.
 mod gallery;
 mod photos;
+mod style;
 #[cfg(test)]
 mod tests;
 
@@ -18,6 +19,7 @@ use std::{
     path::Path,
     sync::LazyLock,
 };
+use style::Style;
 use tempfile::{Builder, TempDir};
 
 #[derive(Deserialize)]
@@ -27,6 +29,9 @@ use tempfile::{Builder, TempDir};
     rename_all_fields = "camelCase"
 )]
 pub enum Action {
+    CheckCss {
+        css: String,
+    },
     Rows {
         ids: Vec<i64>,
         fields: Vec<String>,
@@ -56,6 +61,8 @@ pub enum Action {
 pub struct Options {
     title: String,
     description: String,
+    #[serde(default)]
+    style: Style,
     facts: bool,
     mode: photos::Mode,
     resolution: u32,
@@ -142,20 +149,24 @@ fn rows(db: &Connection, ids: &[i64], fields: &[String], lang: Language) -> Resu
     Ok(Value::Array(list))
 }
 
-// Auch in Freitext können eingefügte Pfade stehen. Die ganze Zeile weglassen,
-// damit bei Leerzeichen im Dateinamen keine Teile des Pfades übrig bleiben.
-fn scrub(text: &mut String, redacted: &mut bool) {
+fn has_path(text: &str) -> bool {
     static PATH: LazyLock<regex::Regex> = LazyLock::new(|| {
         regex::Regex::new(
             r#"(?i)(?:file|smb):[/\\]|\b[a-z]:[/\\]|\\\\|(?:^|[\s"'(>=])//\S|(?:^|[\s"'(>=:])(?:~|\.{1,2})?[/\\][^/\\>\s]"#,
         )
         .unwrap()
     });
-    if text.lines().any(|line| PATH.is_match(line)) {
+    PATH.is_match(text)
+}
+
+// Auch in Freitext können eingefügte Pfade stehen. Die ganze Zeile weglassen,
+// damit bei Leerzeichen im Dateinamen keine Teile des Pfades übrig bleiben.
+fn scrub(text: &mut String, redacted: &mut bool) {
+    if text.lines().any(has_path) {
         *redacted = true;
         *text = text
             .lines()
-            .filter(|line| !PATH.is_match(line))
+            .filter(|line| !has_path(line))
             .collect::<Vec<_>>()
             .join("\n");
     }
@@ -163,6 +174,9 @@ fn scrub(text: &mut String, redacted: &mut bool) {
 
 impl Export {
     fn new(mut options: Options, lang: Language) -> Result<Self> {
+        if let Style::Custom(css) = &options.style {
+            style::check_css(css, lang)?;
+        }
         ensure!(
             options.count > 0
                 && (320..=3840).contains(&options.resolution)
@@ -237,10 +251,25 @@ impl Export {
         gallery::start(out, self.lang, conf, preview_dark)?;
         for index in range {
             let (card, images) = &self.entries[index];
-            gallery::card(out, self.lang, card, index + 1, images.len(), |out, i| {
-                let name = image_name(images.start + i);
-                source(out, &name, &self.cache.path().join(&name))
-            })?;
+            gallery::card(
+                out,
+                self.lang,
+                card,
+                index + 1,
+                images.len(),
+                &conf.style,
+                |out, i| {
+                    let name = image_name(images.start + i);
+                    let path = self.cache.path().join(&name);
+                    source(out, &name, &path)?;
+                    // Die kleine Vorschaudatei soll im Browser genauso viel Platz
+                    // einnehmen wie der Export, auch ohne Größenregeln im CSS.
+                    if preview_dark.is_some() && !matches!(conf.style, Style::Fluent) {
+                        return Ok(Some(image::image_dimensions(&path)?.0));
+                    }
+                    Ok(None)
+                },
+            )?;
         }
         gallery::end(out, self.lang, conf.facts)?;
         Ok(())
@@ -360,6 +389,10 @@ impl Action {
             "Please regenerate the preview.",
         );
         match self {
+            CheckCss { css } => {
+                style::check_css(&css, lang)?;
+                Ok(Value::Bool(true))
+            }
             Rows { ids, fields } => rows(db, &ids, &fields, lang),
             Begin { options } => {
                 let job = Export::new(options, lang)?;

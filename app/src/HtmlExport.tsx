@@ -36,6 +36,8 @@ type Props = {
 type Options = {
   title: string;
   description: string;
+  style: "fluent" | "custom" | "plain";
+  css: string;
   mode: "first" | "favorites" | "visible" | "none";
   resolution: number;
   quality: number;
@@ -77,10 +79,12 @@ function usePreparation(
         void request("htmlExport", { step: "discard", token }).catch(() => {});
     }
     async function prepare(settings: Options) {
+      const { style, css, ...content } = settings;
       token = await request<string>("htmlExport", {
         step: "begin",
         options: {
-          ...settings,
+          ...content,
+          style: style === "custom" ? { kind: style, css } : { kind: style },
           count: ids.length,
           facts: fields.some((f) => f.group === "facts"),
         },
@@ -220,6 +224,89 @@ function Photos({
   );
 }
 
+const exampleCss = `body { margin: auto; padding: 1.5rem; max-width: 62rem;
+  font: 1rem/1.5 system-ui; color: #263d39; background: #faf9f5;
+  overflow-wrap: anywhere; }
+h1, h2 { font-family: Georgia, serif; margin: .5rem 0; }
+h1 { font-size: clamp(1.5rem, 7vw, 2rem); hyphens: auto; }
+header p { display: inline; margin-right: 1rem; }
+main { margin: 1.5rem 0; display: grid; gap: 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); }
+article { display: flex; flex-direction: column; }
+figure { order: -1; margin: 0; }
+img { max-width: 100%; height: auto; }
+.place { color: #20685c; margin: 0; }
+dl div { display: flex; justify-content: space-between;
+  padding: .3rem 0; border-top: 1px solid #c9d6d3; }
+dd { margin-left: .5rem; text-align: right; }
+small, footer { font: .875rem/1.5 system-ui; color: #52635f; }`;
+
+function GalleryStyle({
+  options,
+  change,
+  error,
+}: {
+  options: Options;
+  change: (patch: Partial<Options>) => void;
+  error?: string;
+}) {
+  const { style, css } = options;
+  return (
+    <fieldset className="htmlStyle">
+      <legend id="htmlStyleLabel">{t("Gestaltung", "Gallery style")}</legend>
+      <RadioGroup
+        layout="horizontal"
+        aria-labelledby="htmlStyleLabel"
+        value={style}
+        onChange={(_, d) => change({ style: d.value as Options["style"] })}
+      >
+        <Radio
+          value="fluent"
+          label={t("Fluent 2 (Standard)", "Fluent 2 (default)")}
+        />
+        <Radio value="custom" label={t("Eigenes CSS", "Custom CSS")} />
+        <Radio
+          value="plain"
+          label={t("Nur HTML (ohne CSS)", "Plain HTML (no CSS)")}
+        />
+      </RadioGroup>
+      {style === "custom" && (
+        <Field
+          label={t("CSS für die Galerie", "Gallery CSS")}
+          hint={t(
+            "Bearbeite das Beispiel oder füge dein CSS ein. Es ersetzt Fluent 2 in der HTML-Datei. Importe, url() und lokale Dateipfade sind gesperrt.",
+            "Edit the example or paste your CSS. It replaces Fluent 2 in the HTML file. Imports, url() and local file paths are blocked.",
+          )}
+          validationMessage={error}
+        >
+          <Textarea
+            value={css}
+            resize="vertical"
+            rows={10}
+            spellCheck={false}
+            autoCapitalize="off"
+            autoCorrect="off"
+            onChange={(_, d) => change({ css: d.value })}
+          />
+        </Field>
+      )}
+      {style === "plain" && (
+        <p>
+          {t(
+            "Der Browser verwendet seine Standarddarstellung.",
+            "The browser uses its default styles.",
+          )}
+          {options.mode !== "none" &&
+            t(
+              " Fotos erscheinen in der exportierten Größe und können breiter als der Bildschirm sein.",
+              " Photos appear at their exported size and may be wider than the screen.",
+            )}
+        </p>
+      )}
+    </fieldset>
+  );
+}
+
 function Format({
   embedded,
   setEmbedded,
@@ -293,6 +380,8 @@ export default function HtmlExport({ ids, meta, close, notify }: Props) {
   const [options, setOptions] = useState<Options>({
     title: t("Mein Mineralienkabinett", "My mineral cabinet"),
     description: "",
+    style: "fluent",
+    css: exampleCss,
     mode: "first",
     resolution: 1600,
     quality: 85,
@@ -303,6 +392,13 @@ export default function HtmlExport({ ids, meta, close, notify }: Props) {
   const [offset, setOffset] = useState(0);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
+  const editingCss = step === 2 && options.style === "custom";
+  const cssCheck = useQuery<boolean>(
+    "htmlExport",
+    editingCss ? { step: "checkCss", css: options.css } : null,
+    0,
+    180,
+  );
   const { ready, progress, error } = usePreparation(
     ids,
     meta,
@@ -350,7 +446,7 @@ export default function HtmlExport({ ids, meta, close, notify }: Props) {
   const steps = [
     t("Inhalt auswählen", "Choose content"),
     t("Fotos auswählen", "Choose photos"),
-    t("Bildqualität und Einbindung", "Image quality and storage"),
+    t("Gestaltung und Bildformat", "Gallery style and image settings"),
     t("Prüfen und speichern", "Review and save"),
   ];
   useLayoutEffect(() => {
@@ -461,6 +557,11 @@ export default function HtmlExport({ ids, meta, close, notify }: Props) {
       )}
       {step === 2 && (
         <div className="htmlBody scroll">
+          <GalleryStyle
+            options={options}
+            change={change}
+            error={cssCheck.error}
+          />
           {noPhotos ? (
             <p>
               {t(
@@ -641,7 +742,11 @@ export default function HtmlExport({ ids, meta, close, notify }: Props) {
           </Button>
         )}
         {step < 3 ? (
-          <Button appearance="primary" onClick={() => next(step + 1)}>
+          <Button
+            appearance="primary"
+            disabled={editingCss && !cssCheck.data}
+            onClick={() => next(step + 1)}
+          >
             {t("Weiter", "Next")}
           </Button>
         ) : (

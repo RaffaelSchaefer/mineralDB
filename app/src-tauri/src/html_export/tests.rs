@@ -56,7 +56,7 @@ fn three_checked_or_twenty_matches_keep_excel_order_and_require_private_opt_in()
     Ok(())
 }
 
-fn prepared() -> Result<Export> {
+fn prepared(style: Style) -> Result<Export> {
     let db = collection()?;
     let originals = tempfile::tempdir()?;
     let path = originals.path().join("private-original.jpg");
@@ -76,7 +76,8 @@ fn prepared() -> Result<Export> {
         Options {
             title: "<script>alert(1) & 'Test'".into(),
             description: "Grüße\nfile:///private-folder/image.jpg".into(),
-            facts: false,
+            facts: true,
+            style,
             mode: photos::Mode::Visible,
             resolution: 320,
             quality: 80,
@@ -114,14 +115,36 @@ fn prepared() -> Result<Export> {
     Ok(job)
 }
 
-fn check_content(html: &str) {
+fn check_content(html: &str, style: &Style) {
     assert!(!html.contains("private-"));
     assert!(!html.contains("<script") && !html.contains("<img onerror"));
     assert!(html.contains("&lt;script&gt;") && html.contains("Grüße"));
     assert!(html.contains("Quartz&quot; onerror=&quot;bad"));
     assert!(html.contains("Mount &lt;East&gt; &amp; Hill"));
     assert_eq!(html.matches("class=\"place\"").count(), 1);
-    assert!(html.contains("Exhibition") && html.contains("Grid"));
+    assert!(html.contains("<h1>") && html.contains("<h2>") && html.contains("<dl>"));
+    assert_eq!(html.matches("<article>").count(), 2);
+    assert!(html.contains("Locality") && html.contains("Wikidata"));
+    if matches!(style, Style::Fluent) {
+        assert!(html.contains("Exhibition") && html.contains("Grid"));
+    } else {
+        for absent in [
+            "<fieldset",
+            "<button",
+            "popover",
+            "<svg",
+            " style=",
+            "stylesheet",
+        ] {
+            assert!(!html.contains(absent), "Unexpected {absent}");
+        }
+        if let Style::Custom(css) = style {
+            assert_eq!(html.matches("<style").count(), 1);
+            assert!(html.contains(&format!("<style>{css}</style>")));
+        } else {
+            assert!(!html.contains("<style"));
+        }
+    }
     let header = html.split_once("</header>").unwrap().0;
     assert!(header.contains("2 specimens"));
     assert!(!header.contains("data:image/"));
@@ -131,7 +154,6 @@ fn check_content(html: &str) {
 
 #[test]
 fn photo_controls_use_only_the_export_position_and_keep_each_source_once() -> Result<()> {
-    let mut html = Vec::new();
     let card = Card {
         id: 98765,
         title: "Fluorit".into(),
@@ -139,34 +161,75 @@ fn photo_controls_use_only_the_export_position_and_keep_each_source_once() -> Re
         place: String::new(),
         details: vec![],
     };
-    for (number, photos) in [(7, 2), (8, 0), (9, 1)] {
-        gallery::card(&mut html, Language::De, &card, number, photos, |out, i| {
-            write!(out, "images/{number}-{i}.jpg")?;
-            Ok(())
-        })?;
-    }
-    let html = String::from_utf8(html)?;
+    let render = |style: &Style| -> Result<String> {
+        let mut html = Vec::new();
+        for (number, photos) in [(7, 2), (8, 0), (9, 1)] {
+            gallery::card(
+                &mut html,
+                Language::De,
+                &card,
+                number,
+                photos,
+                style,
+                |out, i| {
+                    write!(out, "images/{number}-{i}.jpg")?;
+                    Ok(None)
+                },
+            )?;
+        }
+        Ok(String::from_utf8(html)?)
+    };
+    let html = render(&Style::Fluent)?;
     assert!(!html.contains("98765") && !html.contains("photo-8"));
     assert!(html.contains("2 Fotos") && html.contains("Schließen"));
     for number in [7, 9] {
         assert!(html.contains(&format!("id=\"photo-{number}\"")));
         assert!(html.contains(&format!("popovertarget=\"photo-{number}\"")));
     }
-    for image in ["7-0", "7-1", "9-0"] {
-        assert_eq!(html.matches(&format!("images/{image}.jpg")).count(), 1);
+    let plain = render(&Style::Plain)?;
+    assert_eq!(
+        plain,
+        render(&Style::Custom("img { max-width: 100% }".into()))?
+    );
+    assert!(!plain.contains("popover") && !plain.contains("hidden"));
+    for output in [html, plain] {
+        for image in ["7-0", "7-1", "9-0"] {
+            assert_eq!(output.matches(&format!("images/{image}.jpg")).count(), 1);
+        }
     }
     Ok(())
 }
 
 #[test]
 fn both_variants_survive_relocation_without_cache_or_originals() -> Result<()> {
-    let job = prepared()?;
+    check_relocation(Style::Fluent)
+}
+
+#[test]
+fn plain_html_has_no_css_in_preview_or_moved_exports() -> Result<()> {
+    check_relocation(Style::Plain)
+}
+
+#[test]
+fn custom_html_includes_only_the_authored_css_in_preview_and_moved_exports() -> Result<()> {
+    check_relocation(Style::Custom(
+        "article > figure img { max-width: 100%; }\n.place { color: teal; }".into(),
+    ))
+}
+
+fn check_relocation(style: Style) -> Result<()> {
+    let job = prepared(style)?;
     let summary = job.summary()?;
     assert_eq!(summary["photos"], 1);
     assert_eq!(summary["missing"], 1);
     assert_eq!(summary["without"], 1);
     assert_eq!(summary["redacted"], true);
-    check_content(&job.preview(0, false)?);
+    let preview = job.preview(0, false)?;
+    check_content(&preview, &job.options.style);
+    if !matches!(job.options.style, Style::Fluent) {
+        assert_eq!(job.preview(0, true)?, preview);
+        assert!(preview.contains(r#" width="320""#));
+    }
 
     let dir = tempfile::tempdir()?;
     for (name, embedded) in [("embedded", true), ("linked", false)] {
@@ -174,13 +237,15 @@ fn both_variants_survive_relocation_without_cache_or_originals() -> Result<()> {
         fs::create_dir(&target)?;
         job.save(&target.join("index.html"), embedded)?;
     }
-    drop(job);
+    let style = job.options.style;
+    drop(job.cache);
     let relative_photo = regex::Regex::new(r"^images-[a-zA-Z0-9]+/000001\.jpg$")?;
     for name in ["embedded", "linked"] {
         let moved = dir.path().join(format!("Moved – {name}"));
         fs::rename(dir.path().join(name), &moved)?;
         let html = fs::read_to_string(moved.join("index.html"))?;
-        check_content(&html);
+        check_content(&html, &style);
+        assert!(!html.contains(r#" width="320""#));
         let mut sources = html.split("<img src=\"").skip(1);
         let src = sources.next().unwrap().split('"').next().unwrap();
         assert!(sources.next().is_none());
@@ -209,7 +274,7 @@ fn both_variants_survive_relocation_without_cache_or_originals() -> Result<()> {
 
 #[test]
 fn save_preserves_existing_targets_and_cleans_up_after_copy_failure() -> Result<()> {
-    let job = prepared()?;
+    let job = prepared(Style::Fluent)?;
     let dir = tempfile::tempdir()?;
     let file = dir.path().join("existing.html");
     let folder = dir.path().join("folder.html");
@@ -294,4 +359,51 @@ Bild: /home/name/privat.jpg
     scrub(&mut text, &mut redacted);
     assert!(redacted);
     assert_eq!(text, "Quarz / Pyrit, Kristalle < 1 mm, 2,7 g/cm³\n<span>Text</span> & \"Anführungszeichen\"\nhttps://example.test/a/b");
+}
+
+#[test]
+fn custom_css_checks_escaped_and_nested_resources_before_creating_a_job() -> Result<()> {
+    let db = collection()?;
+    let mut state = None;
+    let check = |css: &str| Action::CheckCss { css: css.into() };
+    let valid = r#"/* Grün & Gold */
+@media (width < 700px) {
+  article > h2 { color: var(--color, rgb(20 30 40 / 80%)); }
+  .place::before { content: "◇ "; }
+}"#;
+    assert_eq!(check(valid).execute(&db, &mut state, Language::De)?, true);
+    for css in [
+        "   ",
+        "/* </StYlE ><script>alert(1)</script> */",
+        r#"h1::before { content: "</style>" }"#,
+        r#"@import "theme.css";"#,
+        r#"@\69mport "theme.css";"#,
+        r#"@media screen { article { --img: u\72l("external.jpg") } }"#,
+        ".place { background: URL(example.jpg) }",
+        r#"figure { background: -webkit-image-set("example.jpg" 2x) }"#,
+        r#"img { content: image-set("example.jpg" 1x) }"#,
+        r#"@font-face { src: src("font.woff2") }"#,
+        "/* /Users/private-person/Pictures */",
+        r#"/* C:\private-folder\theme.css */"#,
+        r#"body { --folder: "../private-folder" }"#,
+        "/*# sourceMappingURL=gallery.css.map */",
+        &"(".repeat(256),
+    ] {
+        assert!(
+            check(css).execute(&db, &mut state, Language::En).is_err(),
+            "{css}"
+        );
+        let begin: Action = serde_json::from_value(json!({
+            "step":"begin","options":{
+                "style":{"kind":"custom","css":css},"mode":"none","facts":false,
+                "count":1,"quality":85,"resolution":1600,"title":"Test","description":""
+            }
+        }))?;
+        assert!(
+            begin.execute(&db, &mut state, Language::De).is_err(),
+            "{css}"
+        );
+        assert!(state.is_none());
+    }
+    Ok(())
 }
