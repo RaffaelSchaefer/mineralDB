@@ -1,5 +1,11 @@
 # Crystal journey – Änderungen
 
+## 1.5.1 – 2. Januar 2027
+
+### Fehlerbehebungen
+
+- Unter Windows läuft der Etikettendruck jetzt in einem eigenen Prozess. Stürzt dieser ab, bleibt Crystal journey geöffnet. Prüfe vor einem erneuten Druck die Druckwarteschlange, damit du keinen Bogen doppelt bedruckst. Falls der Auftrag fehlt, kannst du über **PDF speichern** aus deinem PDF-Programm mit **100 %** drucken. ([#15](https://github.com/RaffaelSchaefer/mineralDB/issues/15))
+
 ## 1.5.0 – 2. Januar 2027
 
 Beim Update von 1.4.0 bleibt die Datenbankversion 10 unverändert.
