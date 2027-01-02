@@ -135,6 +135,11 @@ fn serve_mcp(identifier: &str) -> anyhow::Result<()> {
 }
 
 fn main() {
+    // Vor der Einzelinstanz starten, ohne WebView oder Sammlung zu öffnen.
+    #[cfg(target_os = "windows")]
+    if labels::print_worker::run_if_requested() {
+        return;
+    }
     let context = tauri::generate_context!();
     if std::env::args_os().any(|arg| arg == "--mcp") {
         if let Err(error) = serve_mcp(&context.config().identifier) {

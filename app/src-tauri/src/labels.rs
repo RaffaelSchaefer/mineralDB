@@ -7,6 +7,8 @@ use tauri::{ipc::InvokeBody, AppHandle};
 mod macos;
 #[cfg(any(test, target_os = "windows"))]
 mod print_size;
+#[cfg(any(test, target_os = "windows"))]
+pub(crate) mod print_worker;
 #[cfg(not(target_os = "macos"))]
 mod viewer;
 #[cfg(target_os = "windows")]
@@ -19,11 +21,16 @@ fn pdf_bytes(body: &InvokeBody) -> Result<Vec<u8>> {
         InvokeBody::Json(value) => Vec::<u8>::deserialize(value)
             .context("Die PDF-Datei konnte nicht übertragen werden.")?,
     };
+    validate_pdf(&bytes)?;
+    Ok(bytes)
+}
+
+fn validate_pdf(bytes: &[u8]) -> Result<()> {
     ensure!(
         bytes.starts_with(b"%PDF-") && bytes.trim_ascii_end().ends_with(b"%%EOF"),
         "Die PDF-Datei ist ungültig oder unvollständig."
     );
-    Ok(bytes)
+    Ok(())
 }
 
 #[tauri::command]
@@ -52,15 +59,8 @@ pub async fn label_pdf(
             #[cfg(target_os = "macos")]
             return macos::print(&app, bytes, lang);
             #[cfg(target_os = "windows")]
-            {
-                use tauri::Manager;
-                let owner = app
-                    .get_webview_window("main")
-                    .and_then(|window| window.hwnd().ok())
-                    .unwrap_or_default();
-                if let Some(result) = windows::print(owner, &bytes, lang)? {
-                    return Ok(result);
-                }
+            if let Some(result) = print_worker::print(&app, &bytes, lang)? {
+                return Ok(result);
             }
             #[cfg(not(target_os = "macos"))]
             return viewer::open(&app, &bytes, lang);
