@@ -154,9 +154,15 @@ fn has_path(text: &str) -> bool {
     static PATH: LazyLock<regex::Regex> = LazyLock::new(|| {
         // Doppelte Rückstriche kommen auch in Mineralformeln vor. Bei
         // UNC-Pfaden folgen ihnen ein Server und eine Freigabe.
-        regex::Regex::new(
-            r#"(?i)(?:file|smb):[/\\]|\b[a-z]:[/\\]|(?:^|\W)\\\\[^/\\\s]+[/\\]\S|(?:^|[\s"'(>=])//\S|(?:^|[\s"'(>=:])(?:~|\.{1,2})?[/\\][^/\\>\s]"#,
-        )
+        regex::Regex::new(concat!(
+            r"(?i)(?:file|smb):[/\\]|\b[a-z]:[/\\]|(?:^|\W)\\\\[^/\\\s]+[/\\]\S",
+            // Öffnende Klammern und Anführungszeichen. Kein Doppelpunkt
+            // vor //, damit Links wie https://example.org erhalten bleiben.
+            r#"|(?:^|[\s"'\p{Ps}\p{Pi}\p{Pf}<>=])//\S"#,
+            r#"|(?:^|[\s"'\p{Ps}\p{Pi}\p{Pf}>=:])(?:~|\.{1,2})?[/\\][^/\\>\s]"#,
+            // Nach < einen weiteren Trenner verlangen, um </span> zu erhalten.
+            r"|<(?:~|\.{1,2})?[/\\][^<>\r\n/\\]+[/\\]",
+        ))
         .unwrap()
     });
     PATH.is_match(text)

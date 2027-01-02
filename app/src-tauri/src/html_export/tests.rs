@@ -381,6 +381,12 @@ https://example.test/a/b
 C:\Users\name\Foto 1.jpg
 file:///Users/name/file.png
 Bild: /home/name/privat.jpg
+[/Users/name/privat.jpg]
+{/home/name/privat.jpg}
+</Users/name/privat.jpg>
+„/Users/name/privat.jpg“
+‘/home/name/privat.jpg’
+«//server/privat/test.png»
 \\server\privat\test.png
 Bild: \\server\private Bilder\Foto 1.jpg
 Quelle="\\server\share"

@@ -55,7 +55,13 @@ export function publicHtmlCard(
   for (const { key, label, group } of fields) {
     if (group === "facts") {
       const fact = properties?.find((f) => f.field === key);
-      if (fact) details.push([fact.label, fact.value]);
+      if (fact) {
+        const { value, mineralClass } = fact;
+        details.push([
+          fact.label,
+          mineralClass ? value + " – " + mineralClass : value,
+        ]);
+      }
       if (key === "composition" && info?.chemistry) {
         const percent = chemistryFormat("percent");
         const shares = info.chemistry.elements.map(

@@ -145,6 +145,21 @@ test("each property can be selected without exposing the name, unselected values
   );
 });
 
+test("class names only accompany explicitly selected classifications", () => {
+  const quartz = { ...row, mineral: "Quarz" };
+  const details = (...keys) => htmlCard(quartz, meta, choose(...keys)).details;
+  assert.deepEqual(details("mineralClass"), []);
+  assert.deepEqual(details("strunz"), [["Strunz 9", "4.DA.05"]]);
+  assert.deepEqual(details("strunz", "dana", "mineralClass"), [
+    ["Strunz 9", "4.DA.05 – Oxide"],
+    ["Dana 8", "75.01.03.01 – Gerüstsilikate"],
+  ]);
+  setLanguage("en");
+  assert.deepEqual(details("strunz", "mineralClass"), [
+    ["Strunz 9", "4.DA.05 – Oxides"],
+  ]);
+});
+
 test("three marked specimens or all twenty results keep Excel list order", () => {
   const ids = Array.from({ length: 20 }, (_, i) => 20 - i);
   const selection = new Set([2, 19, 11]);

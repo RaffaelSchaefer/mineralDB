@@ -17,6 +17,7 @@ import {
   Save20Regular,
 } from "@fluentui/react-icons";
 import { number, request, useQuery, type Meta, type Notice } from "./api";
+import { classificationHint } from "./factFields";
 import {
   htmlCard,
   htmlFields,
@@ -137,6 +138,9 @@ function FieldSelection({
     private: t("Private Angaben", "Private information"),
     custom: t("Eigene Felder", "Custom fields"),
   };
+  const hint = classificationHint(
+    fields.flatMap((f) => (f.group === "facts" && f.selected ? [f.key] : [])),
+  );
   return Object.entries(groups).map(([group, label]) => {
     const choices = fields.filter((f) => f.group === group);
     if (!choices.length) return null;
@@ -153,6 +157,7 @@ function FieldSelection({
             />
           ))}
         </div>
+        {group === "facts" && hint && <output>{hint}</output>}
       </fieldset>
     );
   });
