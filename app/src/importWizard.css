@@ -204,14 +204,14 @@
   padding: 0 var(--inset) 12px;
   scroll-padding: 50px 0 12px;
 }
-.mapRow {
+.mapRow,
+.mapSeparator .fui-Field {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto minmax(
-      17.5em,
-      1.85fr
-    );
+  grid-template-columns: repeat(2, minmax(0, 1fr)) 16px minmax(17.5em, 1.85fr);
   align-items: center;
   gap: 10px;
+}
+.mapRow {
   padding-block: 9px;
 }
 .mapRow > svg {
@@ -261,15 +261,13 @@
   padding: 0 0 12px;
 }
 .mapSeparator .fui-Field {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 14px;
   min-width: 0;
-  justify-content: flex-end;
+  width: 100%;
 }
-.mapSeparator .fui-Field > :is(.fui-Select, .fui-Input) {
-  width: 18em;
+.mapSeparator .fui-Label {
+  grid-column: 1 / -2;
+  justify-self: end;
+  text-align: right;
 }
 .importAside {
   background: var(--panel);
@@ -490,8 +488,9 @@
   display: none;
 }
 @media (min-width: 916px) and (max-width: 1060px) {
-  .size2 .mapRow {
-    grid-template-columns: minmax(0, 1fr) auto minmax(16em, 1.3fr);
+  .size2 .mapRow,
+  .size2 .mapSeparator .fui-Field {
+    grid-template-columns: minmax(0, 1fr) 16px minmax(16em, 1.3fr);
     gap: 4px 10px;
   }
   .size2 .mapRow > svg {
@@ -611,10 +610,14 @@
   .mapTarget {
     grid-column: 1/-1;
   }
-  .mapSeparator .fui-Field,
-  .mapSeparator .fui-Field > :is(.fui-Select, .fui-Input) {
-    width: 100%;
-    justify-content: flex-start;
+  .mapSeparator .fui-Field {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .mapSeparator .fui-Label {
+    grid-column: auto;
+    justify-self: start;
+    text-align: left;
   }
   .importControls > .fui-Field {
     flex-basis: 100%;
