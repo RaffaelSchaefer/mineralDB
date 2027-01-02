@@ -1,8 +1,6 @@
-import { fieldGroups } from "./factFields.ts";
+import { editableFields } from "./factFields.ts";
 import { t } from "./i18n.ts";
 import type { EditableFact, MineralValues } from "./mineralEdits.ts";
-
-export const editableFields = [...fieldGroups[0][1], ...fieldGroups[1][1]];
 
 function normalize(field: EditableFact, input: string) {
   const value = input.trim();

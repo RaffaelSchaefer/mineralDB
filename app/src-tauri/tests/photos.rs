@@ -125,6 +125,79 @@ fn favorites_are_first_and_hidden_images_follow_the_device_setting() -> Result<(
 }
 
 #[test]
+fn label_photos_use_only_visible_favorites_even_in_management_mode() -> Result<()> {
+    let dir = tempdir()?;
+    let mut db = open(&dir.path().join("Mineralien.sqlite"))?;
+    let paths = ["red.png", "green.png", "blue.png"]
+        .map(|name| dir.path().join(name).to_string_lossy().into_owned());
+    for (channel, path) in paths.iter().enumerate() {
+        let mut color = [0u8; 3];
+        color[channel] = 255;
+        image::RgbImage::from_pixel(32, 16, image::Rgb(color)).save(path)?;
+    }
+    let a = save(&mut db, None, sample("A"), false, &paths)?;
+    let b = save(&mut db, None, sample("B"), false, &[])?;
+    let mut store = Store::new(dir.path().into())?;
+    store.execute(Request::ShowHidden { show: true })?;
+    let selected = || -> Result<_> {
+        let path = store.label_photo_path(a)?.unwrap();
+        let image = image::load_from_memory(&files::label_image(&path)?)?.into_rgb8();
+        assert_eq!(image.dimensions(), (32, 16));
+        Ok(image.get_pixel(0, 0).0)
+    };
+    assert!(selected()?[0] > 250);
+    db.execute("UPDATE photo SET favorite=1 WHERE path<>?", [&paths[0]])?;
+    assert!(selected()?[1] > 250);
+    db.execute("UPDATE photo SET hidden=1 WHERE path=?", [&paths[1]])?;
+    assert!(selected()?[2] > 250);
+    fs::remove_file(&paths[2])?;
+    assert!(selected().is_err()); // Kein stiller Wechsel zum nächsten Foto.
+    fs::write(&paths[2], b"unreadable")?;
+    assert!(selected().is_err());
+    db.execute("UPDATE photo SET hidden=1 WHERE favorite=1", [])?;
+    assert!(selected()?[0] > 250);
+    assert_eq!(store.label_photo_path(b)?, None);
+    let rows = crystal_journey::label_data::rows(&db, &[a, b])?;
+    assert!(!rows.to_string().contains(".png"));
+    assert!(rows[0].get("photo").is_none());
+    db.execute("UPDATE photo SET hidden=1", [])?;
+    assert_eq!(store.label_photo_path(a)?, None);
+    db.execute("UPDATE photo SET hidden=0", [])?;
+    trash::move_to_trash(&db, a)?;
+    assert_eq!(store.label_photo_path(a)?, None);
+    Ok(())
+}
+
+#[test]
+fn label_photos_are_oriented_bounded_metadata_free_copies() -> Result<()> {
+    use image::{codecs::jpeg::JpegEncoder, ImageEncoder};
+    let dir = tempdir()?;
+    let path = dir.path().join("private.jpg");
+    let mut original = Vec::new();
+    let mut encoder = JpegEncoder::new(&mut original);
+    // TIFF-Header und ein EXIF-Eintrag, Ausrichtung 6 = 90° im Uhrzeigersinn.
+    encoder.set_exif_metadata(vec![
+        73, 73, 42, 0, 8, 0, 0, 0, 1, 0, 18, 1, 3, 0, 1, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0,
+    ])?;
+    encoder.encode_image(&image::RgbImage::new(1500, 150))?;
+    fs::write(&path, &original)?;
+    let bytes = files::label_image(&path)?;
+    assert_eq!(image::guess_format(&bytes)?, image::ImageFormat::Jpeg);
+    assert_eq!(
+        image::load_from_memory(&bytes)?.into_rgb8().dimensions(),
+        (120, 1200)
+    );
+    assert!(!bytes.windows(4).any(|chunk| chunk == b"Exif"));
+    assert_eq!(fs::read(path)?, original);
+
+    let transparent = dir.path().join("transparent.png");
+    image::RgbaImage::from_pixel(8, 8, image::Rgba([255, 0, 0, 0])).save(&transparent)?;
+    let image = image::load_from_memory(&files::label_image(&transparent)?)?.into_rgb8();
+    assert_eq!(image.get_pixel(0, 0).0, [255; 3]);
+    Ok(())
+}
+
+#[test]
 fn old_backups_start_visible_and_new_backups_preserve_photo_flags() -> Result<()> {
     let dir = tempdir()?;
     let old = dir.path().join("v3.sqlite");

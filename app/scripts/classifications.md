@@ -48,6 +48,36 @@ mit der Versionsgeschichte für den Autorennachweis. Beispiele sind
 [Gold](https://de.wikipedia.org/wiki/Gold). Artikeltexte und Abbildungen
 werden nicht mitgeliefert.
 
+## Mineralienklassen in den Kenndaten
+
+Die [zweisprachige Zuordnung](../src/mineralClass.ts) arbeitet offline mit
+der jeweils angezeigten Kennung. Sie ergänzt nur die gewählten Systeme in
+den Kenndaten. Editor und Etiketten behalten die ursprünglichen Zeichenfolgen.
+Die Auswahl `mineralClass` gehört zu den lokalen `prefs.factFields`.
+
+- Bei **Lapis** bestimmt die römische Zahl vor dem Schrägstrich die Klasse
+  I bis IX. Auch die Gruppe `VII/B.11` reicht zur Zuordnung aus.
+- Bei **Strunz 9** gilt die Zahl vor dem ersten Punkt (1 bis 10). Die
+  Kurzbezeichnungen folgen wie bei Lapis den Klassenüberschriften der oben
+  verlinkten Verzeichnisse. So umfasst Lapis V auch Borate, die bei Strunz 9
+  eine eigene Klasse 6 bilden.
+- Bei **Dana 8** bezeichnet der erste Block die Abteilung. Die Kurzbezeichnungen
+  folgen den chemischen Familien und bei Silikaten dem Strukturtyp in
+  [WebMineral, New Dana Classification](https://webmineral.com/danaclass.shtml)
+  nach _Dana’s New Mineralogy_ (8. Auflage, 1997). Maßgeblich sind die
+  nummerierten Abteilungen 01 bis 78. So gehören 16a und 16b zu den Carbonaten,
+  21 bis 23 zu den Iodaten, 47 zu den Vanadium-Oxysalzen und 48 bis 49 zu den
+  Molybdaten und Wolframaten. Die Gerüstsilikate umfassen 75 bis 77, während
+  78 die unklassifizierten Silikate enthält. [Quarz](https://webmineral.com/data/Quartz.shtml)
+  gehört mit `75.01.03.01` zu den Gerüstsilikaten und mit `4.DA.05` bei Strunz
+  zu den Oxiden.
+
+Eine eigene Angabe ersetzt die Katalogkennung, auch wenn sie sich keiner
+Klasse zuordnen lässt. Die App prüft das Format der gesamten Angabe und den
+Klassenbereich. Sie prüft nicht, ob die einzelne Mineralnummer vergeben ist.
+Freitext, mehrere Kennungen und unbekannte Klassen bleiben ohne Zusatz.
+Nach dem Zurücksetzen folgt die Anzeige wieder dem Katalog.
+
 ## Zuordnung und Grenzen
 
 - Infoboxen werden über `pageprops.wikibase_item` zugeordnet. Bei Verzeichnissen
@@ -76,7 +106,7 @@ mit Node.js ausführen.
 
 ```sh
 node scripts/classifications.mjs /tmp/mdb-codes
-node --experimental-strip-types --test tests/classifications.test.mjs
+node --experimental-strip-types --test tests/classifications.test.mjs tests/mineral-class.test.mjs
 ```
 
 Der optionale Ordner speichert die öffentlichen Antworten im JSON-Format.

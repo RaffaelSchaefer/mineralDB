@@ -16,7 +16,12 @@ import {
 } from "@fluentui/react-icons";
 import CompositionChart from "./CompositionChart";
 import FactFieldPicker from "./FactFieldPicker";
-import { fieldLabel, type FactField } from "./factFields";
+import {
+  classificationHint,
+  editableFields,
+  fieldLabel,
+  type FactField,
+} from "./factFields";
 import { propertyText } from "./propertyText";
 import {
   dates as referenceDates,
@@ -24,7 +29,6 @@ import {
   mineralReference,
 } from "./mineralInfo";
 import { catalogueName, type EditableFact } from "./mineralEdits";
-import { editableFields } from "./mineralDraft";
 import { MineralEditor } from "./MineralEditor";
 import type { Meta, Notice } from "./api";
 
@@ -407,7 +411,7 @@ export default function MineralFacts({
       )}
       {groups.map((group) => (
         <dl key={group[0].field}>
-          {group.map(({ field, label, value }) => {
+          {group.map(({ field, label, value, mineralClass }) => {
             const own = editableFields.find(
               (k) => k === field && edit?.values[k],
             );
@@ -415,6 +419,7 @@ export default function MineralFacts({
               <div
                 key={field}
                 className={
+                  mineralClass ||
                   field === "cell" ||
                   (field === "formula" && value.length > 10) ||
                   value.length > 34
@@ -442,7 +447,7 @@ export default function MineralFacts({
                 </dt>
                 <FactValue
                   field={field}
-                  value={value}
+                  value={mineralClass ? value + " – " + mineralClass : value}
                   system={mineral.values.system}
                 />
               </div>
@@ -453,12 +458,13 @@ export default function MineralFacts({
       {data && <CompositionPanel data={data} />}
       {info && !groups.length && !data && (
         <p>
-          {fields.length
-            ? t(
-                "Für dieses Mineral sind die ausgewählten Werte nicht hinterlegt.",
-                "The selected properties are unavailable for this mineral.",
-              )
-            : t("Keine Felder ausgewählt.", "No fields selected.")}{" "}
+          {classificationHint(fields) ??
+            (fields.length
+              ? t(
+                  "Für dieses Mineral sind die ausgewählten Werte nicht hinterlegt.",
+                  "The selected properties are unavailable for this mineral.",
+                )
+              : t("Keine Felder ausgewählt.", "No fields selected."))}{" "}
           {t(
             "Über „Felder“ kannst du die Anzeige für alle Stufen ändern.",
             "Use “Fields” to change the display for all specimens.",

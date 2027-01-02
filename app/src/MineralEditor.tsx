@@ -16,7 +16,13 @@ import {
 import { type Meta, type Notice, request } from "./api";
 import { specimens } from "./PlaceResults";
 import { Crystal, crystalSystems } from "./Crystal";
-import { fieldGroups, fieldLabel, type FactField } from "./factFields";
+import {
+  classificationFields,
+  editableFields,
+  fieldGroups,
+  fieldLabel,
+  type FactField,
+} from "./factFields";
 import { language, locale, t } from "./i18n";
 import {
   affectedMinerals,
@@ -24,7 +30,7 @@ import {
   type EditableFact,
   type MineralValues,
 } from "./mineralEdits";
-import { editableFields, mineralDraft } from "./mineralDraft";
+import { mineralDraft } from "./mineralDraft";
 import { mineralReference, type MineralReference } from "./mineralInfo";
 import { propertyText } from "./propertyText";
 import { composition } from "./composition";
@@ -91,7 +97,7 @@ export function MineralEditor({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [expanded, expand] = useState(
-    !!initialField && fieldGroups[1][1].some((k) => k === initialField),
+    !!initialField && classificationFields.some((k) => k === initialField),
   );
   const title = entry ? catalogueName(entry, language() === "en") : name;
   const candidate = matches.length === 1 ? matches[0] : undefined;
@@ -368,7 +374,7 @@ export function MineralEditor({
               <ChevronRight16Regular />
             </summary>
             <div className="editFacts codes">
-              {fieldGroups[1][1].map(field)}
+              {classificationFields.map(field)}
             </div>
           </details>
           <Field

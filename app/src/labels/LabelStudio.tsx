@@ -40,6 +40,7 @@ import {
   defaultCaption,
   drawLabel,
   presets,
+  usesPhoto,
   type Specimen,
 } from "./design";
 import { loadFonts, type Metrics } from "./fonts";
@@ -228,12 +229,14 @@ function Studio({
       ),
     [library, fields],
   );
-  const { data: preview } = useLabelRows(
+  const { data: preview, photos } = useLabelRows(
     !printing && !edited && jobReady ? [job.ids[activeIndex]] : null,
     galleryFields,
+    library.some((draft) => usesPhoto(draft.design)),
   );
   const previewEntry =
-    preview?.[0] && localSpecimen(preview[0], galleryFields, mineralEdits);
+    preview?.[0] &&
+    localSpecimen(preview[0], galleryFields, mineralEdits, photos?.[0]);
   const thumbnailEntry =
     previewEntry ?? (jobReady ? sample() : localSample(galleryFields));
   const nameIssue =

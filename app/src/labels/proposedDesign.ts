@@ -43,6 +43,8 @@ export function proposedDesign(
   );
   // Nur sichtbare Felder übernehmen. Der Import ergänzt die übrigen ausgeblendet.
   const visible = items.map((item): Item => {
+    // Stufenfotos sind ausschließlich im lokalen Designer verfügbar.
+    if (item.field === "photo") throw new Error("Unsupported proposal field");
     const base = defaults.get(item.field) ?? textItem();
     return {
       field: item.field,
