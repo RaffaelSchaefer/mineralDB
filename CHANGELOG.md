@@ -1,5 +1,28 @@
 # Crystal journey – Änderungen
 
+## 1.5.0 – 2. Januar 2027
+
+Beim Update von 1.4.0 bleibt die Datenbankversion 10 unverändert.
+
+### Sammlung als HTML-Galerie exportieren <!-- en: Export your collection as an HTML gallery -->
+
+- Mit **Auswahl als HTML** oder **Treffer als HTML** exportierst du Stufen in derselben Reihenfolge wie bei Excel. Wähle Felder, Fotos, Auflösung und Bildqualität. Die Vorschau zeigt dir, wie groß die Galerie mit eingebetteten Fotos oder mit einem separaten Bildordner wird.
+- Die Galerie lässt sich offline öffnen oder auf deiner Webseite einbinden. Du kannst das Standarddesign verwenden, eigenes CSS einfügen oder reines HTML speichern. Crystal journey lädt nichts hoch.
+- Private Angaben und eigene Felder sind anfangs abgewählt. Ausgeblendete Fotos bleiben ausgeschlossen. Die App erstellt Bildkopien ohne EXIF- und GPS-Daten und lässt deine Originale unverändert. Prüfe vor dem Teilen auch Freitexte und Bildinhalte.
+
+### Stufenfotos auf Etiketten drucken <!-- en: Print specimen photos on labels -->
+
+- Mit **Feld hinzufügen → Stufenfoto** setzt der Etikettendesigner für jede Stufe den ersten sichtbaren Fotofavoriten ein. Ohne Favoriten erscheint das erste sichtbare Foto. Wähle **Einpassen** für das ganze Bild oder **Ausfüllen** für einen randfüllenden Ausschnitt.
+- Die Druckprüfung weist auf unlesbare Fotodateien hin. Im PDF sind die Fotos enthalten. Beim Weitergeben der Designvorlage als JSON bleiben die Stufenfotos und ihre Dateipfade privat.
+
+### Mineralienklassen anzeigen <!-- en: Show mineral classes -->
+
+- Unter **Kenndaten → Felder → Systematik** ergänzt **Mineralienklasse anzeigen** die Kennungen von Lapis, Strunz 9 und Dana 8 um die jeweiligen Klassennamen. Bei Quarz siehst du zum Beispiel „Oxide“ nach Strunz und „Gerüstsilikate“ nach Dana. Eigene Korrekturen werden berücksichtigt.
+
+### Webgalerien mit KI-Assistenten erstellen <!-- en: Create web galleries with AI assistants -->
+
+- Ein verbundener Assistent kann über MCP eine Galerie vorab prüfen. Zum Speichern braucht er **Lesen und vorschlagen** und einen separat freigegebenen Ordner. Dort kann er bis zum Widerruf ohne weitere Rückfrage neue Galerien anlegen. Private und eigene Felder sowie eigene Kenndatenänderungen bleiben beim MCP-Export ausgeschlossen.
+
 ## 1.4.0 – 29. Dezember 2026
 
 **Datenbankversion 10** speichert eigene Kenndaten in der Sammlung. Beim ersten Öffnen einer älteren Sammlung erstellt die App im Datenordner eine Sicherung im bisherigen Format. Bewahre sie für einen möglichen Wechsel zurück auf.
