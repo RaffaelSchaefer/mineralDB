@@ -287,6 +287,21 @@ impl Store {
     pub fn photo_path(&self, id: i64) -> Result<PathBuf> {
         catalog::photo_path(&self.db, id)
     }
+    /// Für den lokalen Etikettendruck gilt die Reihenfolge der Galerie, aber
+    /// niemals deren gerätebezogene Einstellung zum Anzeigen versteckter Fotos.
+    pub fn label_photo_path(&self, specimen_id: i64) -> Result<Option<PathBuf>> {
+        use rusqlite::OptionalExtension;
+        let path = self
+            .db
+            .query_row(
+                "SELECT path FROM active_photo WHERE specimen_id=? AND hidden=0
+                 ORDER BY favorite DESC,id LIMIT 1",
+                [specimen_id],
+                |r| r.get::<_, String>(0),
+            )
+            .optional()?;
+        Ok(path.map(PathBuf::from))
+    }
     /// Übernimmt die native Dateiauswahl. Der Webview erhält nur die Zusammenfassung.
     pub fn select_table(&mut self, path: &Path) -> Result<Value> {
         self.table = None;

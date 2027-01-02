@@ -342,7 +342,7 @@ pub fn export_in(db: &Connection, path: &Path, ids: &[i64], lang: Language) -> R
     })
 }
 
-pub fn image(path: &Path, thumb: bool) -> Result<Vec<u8>> {
+fn decode_photo(path: &Path) -> Result<image::DynamicImage> {
     use image::{ImageDecoder, ImageFormat, ImageReader};
     let reader = ImageReader::open(path)
         .context("Fotodatei nicht gefunden oder nicht lesbar")?
@@ -357,10 +357,38 @@ pub fn image(path: &Path, thumb: bool) -> Result<Vec<u8>> {
     let orientation = decoder.orientation()?;
     let mut img = image::DynamicImage::from_decoder(decoder)?;
     img.apply_orientation(orientation);
+    Ok(img)
+}
+
+pub fn image(path: &Path, thumb: bool) -> Result<Vec<u8>> {
+    let img = decode_photo(path)?;
     let max = if thumb { 480 } else { 2200 };
     let mut out = Cursor::new(Vec::new());
     img.thumbnail(max, max)
         .to_rgb8()
-        .write_to(&mut out, ImageFormat::Jpeg)?;
+        .write_to(&mut out, image::ImageFormat::Jpeg)?;
     Ok(out.into_inner())
+}
+
+/// Dieselbe JPEG-Kopie für Vorschau und Druck, ohne Metadaten des Originals.
+pub fn label_image(path: &Path) -> Result<Vec<u8>> {
+    use image::{codecs::jpeg::JpegEncoder, Pixel, Rgba};
+    let mut img = decode_photo(path)?;
+    if img.color().has_alpha() {
+        // Vor dem Verkleinern auf Weiß setzen, damit unsichtbare Farbwerte
+        // transparenter Pixel nicht in die sichtbaren Ränder einfließen.
+        let mut pixels = img.into_rgba8();
+        for pixel in pixels.pixels_mut() {
+            let mut white = Rgba([255; 4]);
+            white.blend(pixel);
+            *pixel = white;
+        }
+        img = pixels.into();
+    }
+    if img.width().max(img.height()) > 1200 {
+        img = img.thumbnail(1200, 1200);
+    }
+    let mut jpeg = Vec::new();
+    JpegEncoder::new_with_quality(&mut jpeg, 90).encode_image(&img.into_rgb8())?;
+    Ok(jpeg)
 }

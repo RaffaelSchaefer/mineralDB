@@ -1,17 +1,66 @@
 import { language, localizeError, t } from "../i18n.ts";
 import { invoke } from "@tauri-apps/api/core";
+import { useEffect, useState } from "react";
 import { number, request, useQuery } from "../api.ts";
 import type { MineralEdits } from "../mineralEdits";
 import { labelQuery, localSpecimen, type LocalLabelRow } from "./specimen.ts";
 import { usedFields, type LabelFields } from "./customText.ts";
 import { inspectJob, type Prepared } from "./preflight.ts";
-import type { Template, Specimen } from "./design";
+import { usesPhoto, type Template, type Specimen } from "./design.ts";
 import type { Metrics } from "./fonts";
 import type { SheetLayout } from "./sheet";
 
-export function useLabelRows(ids: number[] | null, fields: LabelFields) {
+// Große Originale nur paarweise dekodieren. Bilder bleiben beim jeweiligen
+// Auftrag, unabhängig von Design, Bibliothek und allgemeinen Etikettendaten.
+async function loadPhotos(
+  entries: LocalLabelRow[],
+  signal: AbortSignal,
+  progress?: (n: number) => void,
+) {
+  const photos: Specimen["photo"][] = [];
+  for (let i = 0; i < entries.length && !signal.aborted; i += 2) {
+    await Promise.all(
+      entries.slice(i, i + 2).map(async ({ id }, j) => {
+        try {
+          photos[i + j] =
+            (await invoke<string | null>("label_photo", { id })) ?? undefined;
+        } catch {
+          photos[i + j] = null;
+        }
+      }),
+    );
+    if (!signal.aborted) progress?.(photos.length);
+  }
+  return photos;
+}
+
+export function useLabelRows(
+  ids: number[] | null,
+  fields: LabelFields,
+  withPhotos: boolean,
+) {
   const { action, params } = labelQuery(ids ?? [], fields);
-  return useQuery<LocalLabelRow[]>(action, ids ? params : null);
+  const { data, error } = useQuery<LocalLabelRow[]>(
+    action,
+    ids ? params : null,
+  );
+  const [loaded, setLoaded] = useState<{
+    rows: LocalLabelRow[];
+    photos: Specimen["photo"][];
+  }>();
+  // Beim Blättern nie die Bilder der zuletzt angezeigten Stufen einsetzen.
+  const photos =
+    withPhotos && loaded?.rows === data ? loaded?.photos : undefined;
+  if (loaded && !photos) setLoaded(undefined);
+  useEffect(() => {
+    if (!data || !withPhotos) return;
+    const controller = new AbortController();
+    void loadPhotos(data, controller.signal).then((images) => {
+      if (!controller.signal.aborted) setLoaded({ rows: data, photos: images });
+    });
+    return () => controller.abort();
+  }, [data, withPhotos]);
+  return { data: withPhotos && !photos ? undefined : data, error, photos };
 }
 
 export async function prepare(
@@ -26,6 +75,15 @@ export async function prepare(
 ) {
   const rows: Specimen[] = [];
   const selected = fields && usedFields([template.design], fields);
+  // KI-Druckvorschläge haben keinen lokalen Feldkatalog.
+  const withPhotos = fields !== undefined && usesPhoto(template.design);
+  const loaded = (n: number) =>
+    status(
+      t(
+        `${number(n)} von ${number(ids.length)} ${ids.length === 1 ? "Stufe" : "Stufen"} geladen`,
+        `Loaded ${number(n)} of ${number(ids.length)} ${ids.length === 1 ? "specimen" : "specimens"}`,
+      ),
+    );
   // Die Sammlung kann mehrere Zehntausend Treffer enthalten. Nur die tatsächlich
   // druckbaren Felder behalten und die Reihenfolge der Abfrage prüfen.
   for (let i = 0; i < ids.length; i += 1000) {
@@ -43,15 +101,16 @@ export async function prepare(
           "The collection has changed. Reopen the editor.",
         ),
       );
+    const photos = withPhotos
+      ? await loadPhotos(entries, signal, (n) => loaded(i + n))
+      : undefined;
+    signal.throwIfAborted();
     rows.push(
-      ...entries.map((row) => localSpecimen(row, selected, mineralEdits)),
-    );
-    status(
-      t(
-        `${number(rows.length)} von ${number(ids.length)} ${ids.length === 1 ? "Stufe" : "Stufen"} geladen`,
-        `Loaded ${number(rows.length)} of ${number(ids.length)} ${ids.length === 1 ? "specimen" : "specimens"}`,
+      ...entries.map((row, j) =>
+        localSpecimen(row, selected, mineralEdits, photos?.[j]),
       ),
     );
+    if (!withPhotos) loaded(rows.length);
   }
   return inspectJob(rows, template, layout, metrics, signal, (n) =>
     status(
