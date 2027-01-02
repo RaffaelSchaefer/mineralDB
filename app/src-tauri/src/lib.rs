@@ -248,6 +248,7 @@ pub enum Request {
         #[serde(default)]
         index_photos: bool,
     },
+    CancelImport,
     DismissImport,
     Backup,
     Restore,
@@ -725,8 +726,9 @@ impl Store {
                 }
                 result
             }
-            DismissImport => {
-                if pending.try_exists()? {
+            CancelImport | DismissImport => {
+                // Ein abgebrochener Import lässt die Ersteinrichtung offen.
+                if matches!(req, DismissImport) && pending.try_exists()? {
                     fs::remove_file(pending)
                         .context("Die Einrichtung konnte nicht abgeschlossen werden.")?;
                 }

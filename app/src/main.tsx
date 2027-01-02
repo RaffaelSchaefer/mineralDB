@@ -553,6 +553,7 @@ function App() {
       return (
         <Welcome
           language={prefs.language}
+          startImport={startImport}
           changeLanguage={(language) => changePrefs({ ...prefs, language })}
           finish={(action) => {
             if (action === "add") edit(true);

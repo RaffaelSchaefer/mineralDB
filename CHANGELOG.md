@@ -1,5 +1,19 @@
 # Crystal journey – Änderungen
 
+## 1.6.1 – 2. Januar 2027
+
+Beim Update von 1.5.1 bleibt die Datenbankversion 10 unverändert.
+
+### Excel, ODS und CSV direkt beim ersten Start importieren <!-- en: Import Excel, ODS and CSV files on first launch -->
+
+- Wähle auf dem Willkommensbildschirm **Tabelle importieren**. Solange deine Sammlung leer ist, kannst du den Assistenten auch unter **Einstellungen → Daten & Sicherung** öffnen.
+- Mit **Abbrechen** oder **Esc** kehrst du zum Willkommensbildschirm zurück. Die Einrichtung bleibt auch nach einem Neustart offen.
+
+### Spalten zuordnen und Stufen in der Vorschau prüfen <!-- en: Map columns and preview specimens before importing -->
+
+- Ordne die Spalten frei zu, fasse etwa Grube, Ort und Land zum Fundort zusammen und wähle Euro oder DM. Das bisherige 13-Spalten-Format erkennt die App automatisch. ([#23](https://github.com/RaffaelSchaefer/mineralDB/issues/23))
+- In der Vorschau kannst du Zeilen mit fehlendem Mineral, doppelter Nummer oder unlesbarem Betrag einzeln prüfen. Auch ausgelassene Spalten bleiben an der Stufe unter **Originaldaten des Imports** erhalten.
+
 ## 1.6.0 – 2. Januar 2027
 
 Beim Update von 1.5.1 bleibt die Datenbankversion 10 unverändert.

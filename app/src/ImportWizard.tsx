@@ -341,7 +341,7 @@ export default function ImportWizard({ savedFolder, finish }: Props) {
     if (busy || (!cancel && !ready)) return;
     working(
       cancel
-        ? t("Sammlung wird geöffnet …", "Opening collection…")
+        ? t("Import wird abgebrochen …", "Cancelling import…")
         : indexPhotos
           ? t("Import und Fotoindex laufen …", "Importing and matching photos…")
           : t("Sammlung wird importiert …", "Importing collection…"),
@@ -349,7 +349,7 @@ export default function ImportWizard({ savedFolder, finish }: Props) {
     setError("");
     try {
       if (cancel) {
-        await rawRequest("dismissImport");
+        await rawRequest("cancelImport");
         finish();
       } else {
         const result = await rawRequest<Imported>("import", {

@@ -8,6 +8,7 @@ import {
 } from "@fluentui/react-components";
 import {
   Add24Regular,
+  ArrowImport24Regular,
   BookOpen24Regular,
   History24Regular,
   LocalLanguage20Regular,
@@ -22,10 +23,16 @@ type Start = "add" | "tour" | "collection" | "restore";
 type Props = {
   language: Language;
   changeLanguage: (language: Language) => void;
+  startImport: () => void;
   finish: (action: Start) => void;
 };
 
-export default function Welcome({ language, changeLanguage, finish }: Props) {
+export default function Welcome({
+  language,
+  changeLanguage,
+  startImport,
+  finish,
+}: Props) {
   const [pending, setPending] = useState<Start>();
   const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState("");
@@ -54,6 +61,7 @@ export default function Welcome({ language, changeLanguage, finish }: Props) {
   const actions = [
     {
       id: "add",
+      onClick: () => begin("add"),
       icon: <Add24Regular />,
       title: t("Erste Stufe anlegen", "Add first specimen"),
       hint: t(
@@ -62,7 +70,21 @@ export default function Welcome({ language, changeLanguage, finish }: Props) {
       ),
     },
     {
+      id: "import",
+      onClick: () => {
+        setError("");
+        startImport();
+      },
+      icon: <ArrowImport24Regular />,
+      title: t("Tabelle importieren", "Import spreadsheet"),
+      hint: t(
+        "Übernimm deine Sammlung aus Excel, ODS oder CSV.",
+        "Import your collection from Excel, ODS or CSV.",
+      ),
+    },
+    {
       id: "tour",
+      onClick: () => begin("tour"),
       icon: <BookOpen24Regular />,
       title: t("Rundgang starten", "Take a tour"),
       hint: t(
@@ -72,6 +94,7 @@ export default function Welcome({ language, changeLanguage, finish }: Props) {
     },
     {
       id: "restore",
+      onClick: () => setConfirm(true),
       icon: <History24Regular />,
       title: t("Sammlung aus Sicherung öffnen", "Restore from a backup"),
       hint: t(
@@ -102,7 +125,7 @@ export default function Welcome({ language, changeLanguage, finish }: Props) {
           </div>
         </div>
         <div className="welcome-actions">
-          {actions.map(({ id, icon, title, hint }) => (
+          {actions.map(({ id, icon, title, hint, onClick }) => (
             <CompoundButton
               key={id}
               appearance={id === "add" ? "primary" : "secondary"}
@@ -111,7 +134,7 @@ export default function Welcome({ language, changeLanguage, finish }: Props) {
               aria-describedby={id + "-hint"}
               secondaryContent={{ id: id + "-hint", children: hint }}
               disabledFocusable={busy}
-              onClick={() => (id === "restore" ? setConfirm(true) : begin(id))}
+              onClick={onClick}
             >
               {title}
             </CompoundButton>

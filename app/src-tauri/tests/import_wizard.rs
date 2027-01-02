@@ -283,9 +283,12 @@ fn cancel_and_write_error_leave_no_specimens_or_places() -> Result<()> {
     )
     .is_err());
     check(&mut store, suggestions(&table), "EUR", ", ")?;
-    store.execute(Request::DismissImport)?;
+    request(&mut store, json!({"action":"cancelImport"}))?;
     assert!(import(&mut store, false).is_err());
     assert_eq!(store.execute(Request::Meta)?["count"], 0);
+    drop(store);
+    let mut store = Store::new(dir.path().into())?;
+    assert_eq!(store.execute(Request::Meta)?["onboarding"], true);
 
     let table = store.select_table(&path)?;
     let db = rusqlite::Connection::open(dir.path().join("Mineralien.sqlite"))?;
@@ -295,6 +298,7 @@ fn cancel_and_write_error_leave_no_specimens_or_places() -> Result<()> {
     )?;
     check(&mut store, suggestions(&table), "EUR", ", ")?;
     assert!(import(&mut store, false).is_err());
+    assert_eq!(store.execute(Request::Meta)?["onboarding"], true);
     assert_eq!(store.execute(Request::Meta)?["count"], 0);
     assert_eq!(
         db.query_row("SELECT count(*) FROM place", [], |row| row.get::<_, i64>(0))?,
@@ -302,6 +306,7 @@ fn cancel_and_write_error_leave_no_specimens_or_places() -> Result<()> {
     );
     db.execute_batch("DROP TRIGGER fail_second")?;
     assert_eq!(import(&mut store, false)?["specimens"], 2);
+    assert_eq!(store.execute(Request::Meta)?["onboarding"], false);
     Ok(())
 }
 
