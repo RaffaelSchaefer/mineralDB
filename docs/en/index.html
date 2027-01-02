@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Crystal journey – Mineral collection software for Windows, macOS and Linux</title>
-  <meta name="description" content="Catalogue minerals, link photos, map localities and print labels for your collection. A free desktop app for Windows, macOS and Linux in English and German.">
+  <meta name="description" content="Manage your minerals offline, print photo labels and share selected specimens as an HTML gallery. Free for Windows, macOS and Linux.">
   <meta name="theme-color" content="#ffffff">
   <link rel="canonical" href="https://raffaelschaefer.github.io/mineralDB/en/">
   <link rel="alternate" hreflang="de" href="https://raffaelschaefer.github.io/mineralDB/">
@@ -15,12 +15,12 @@
   <meta property="og:locale:alternate" content="de_DE">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Crystal journey – Mineral collection software for Windows, macOS and Linux">
-  <meta property="og:description" content="Catalogue minerals, link photos, map localities and print labels for your collection. A free desktop app for Windows, macOS and Linux in English and German.">
-  <meta property="og:image" content="https://raffaelschaefer.github.io/mineralDB/screenshots/en/details.webp?v=1.4.0">
+  <meta property="og:description" content="Manage your minerals offline, print photo labels and share selected specimens as an HTML gallery. Free for Windows, macOS and Linux.">
+  <meta property="og:image" content="https://raffaelschaefer.github.io/mineralDB/screenshots/en/details.webp?v=1.5.0">
   <meta property="og:image:alt" content="Crystal journey showing a specimen record with a titanite photo by Klaus Schäfer">
   <link rel="icon" href="../assets/crystal-journey.svg" type="image/svg+xml">
   <link rel="preload" as="font" type="font/woff2" href="../assets/manrope.woff2" crossorigin>
-  <link rel="stylesheet" href="../site.css?v=11">
+  <link rel="stylesheet" href="../site.css?v=13">
   <script defer src="../site.js?v=10"></script>
 </head>
 <body>
@@ -128,7 +128,7 @@
       <div class="wrap hero">
         <div class="intro">
           <h1 id="hero-title">Your minerals at a glance.</h1>
-          <p>Catalogue specimens, map localities and print labels.<br> Crystal&nbsp;journey keeps your collection on your own computer.</p>
+          <p>Catalogue specimens, map localities and print labels.<br> Keep your collection offline and share selected pieces as an <a href="#html-export">HTML gallery</a>.</p>
           <div class="actions">
             <a class="button primary" href="#download">
               <svg aria-hidden="true"><use href="#download-icon"/></svg><span class="long">Download for free</span><span class="short">Download</span>
@@ -154,9 +154,9 @@
             <input id="details" aria-describedby="details-text" type="radio" name="ansicht" checked>
             <label for="details"><svg aria-hidden="true"><use href="#gem"/></svg>Details</label>
             <div class="window">
-              <a class="screen" href="../screenshots/en/details.webp?v=1.4.0" aria-label="Enlarge screenshot – Look up and edit mineral properties">
-                <img src="../screenshots/en/details.webp?v=1.4.0" width="2560" height="1600" fetchpriority="high" alt="Titanite from Bellerberg with a photomicrograph, weight, length and the “Edit values” button under mineral properties">
-                <span class="tour-copy" hidden>In this sample collection, titanite M-2043 weighs 8.6 g and is stored in drawer 3, slot A1. From version 1.4.0, choose “Edit values” to change the properties of all titanite specimens in your collection.</span>
+              <a class="screen" href="../screenshots/en/details.webp?v=1.5.0" aria-label="Enlarge screenshot – Look up and edit mineral properties">
+                <img src="../screenshots/en/details.webp?v=1.5.0" width="2560" height="1600" fetchpriority="high" alt="Titanite M-2043 from Bellerberg with a photomicrograph, weight and the Lapis mineral class Silicates">
+                <span class="tour-copy" hidden>Titanite belongs to the silicates in the Lapis classification. Under Mineral properties, open Fields to choose Lapis, Strunz 9 or Dana 8 and show the class name alongside the code.</span>
                 <svg aria-hidden="true"><use href="#expand"/></svg>
               </a>
               <a class="paper" href="#etikett" aria-label="Try the label for M-2043">
@@ -169,9 +169,9 @@
             <input id="collection" aria-describedby="collection-text" type="radio" name="ansicht">
             <label for="collection"><svg aria-hidden="true"><use href="#search"/></svg>Collection</label>
             <div class="window">
-              <a class="screen" href="../screenshots/en/collection.webp?v=1.3" aria-label="Enlarge screenshot – Search your collection">
-                <img src="../screenshots/en/collection.webp?v=1.3" width="2560" height="1600" loading="lazy" alt="Four selected specimens from Bellerberg with a custom column showing weight in grams">
-                <span class="tour-copy" hidden>In version 1.3.0 and later, choose “Columns” to show weight. You can export the four selected specimens from Bellerberg to Excel or add them to the label list.</span>
+              <a class="screen" href="../screenshots/en/collection.webp?v=1.5.0" aria-label="Enlarge screenshot – Search your collection">
+                <img src="../screenshots/en/collection.webp?v=1.5.0" width="2560" height="1600" loading="lazy" alt="Four selected specimens from Bellerberg with the “Selection to Excel” and “Selection to HTML” buttons">
+                <span class="tour-copy" hidden>Export the four selected specimens from Bellerberg as an HTML gallery or Excel spreadsheet, or add them to the label list. Clear the selection to export all matching records.</span>
                 <svg aria-hidden="true"><use href="#expand"/></svg>
               </a>
               <label class="hotspot" for="details" aria-hidden="true" title="Open titanite"></label>
@@ -181,8 +181,8 @@
             <input id="photos" aria-describedby="photos-text" type="radio" name="ansicht">
             <label for="photos"><svg aria-hidden="true"><use href="#images"/></svg>Photos</label>
             <div class="window">
-              <a class="screen" href="../screenshots/en/photos.webp" aria-label="Enlarge screenshot – Organise photos">
-                <img src="../screenshots/en/photos.webp" width="2484" height="2046" loading="lazy" alt="Photos of titanite, mullite, wollastonite and quartz from Bellerberg">
+              <a class="screen" href="../screenshots/en/photos.webp?v=1.5.0" aria-label="Enlarge screenshot – Organise photos">
+                <img src="../screenshots/en/photos.webp?v=1.5.0" width="2560" height="1600" loading="lazy" alt="Photos of titanite, mullite, wollastonite and quartz from Bellerberg">
                 <span class="tour-copy" hidden>Use the star to choose a favourite photo for the gallery. Hide other shots without making changes to the original files in your photo folder.</span>
                 <svg aria-hidden="true"><use href="#expand"/></svg>
               </a>
@@ -205,9 +205,9 @@
             <input id="labels" aria-describedby="labels-text" type="radio" name="ansicht">
             <label for="labels"><svg aria-hidden="true"><use href="#tag"/></svg>Labels</label>
             <div class="window">
-              <a class="screen" href="../screenshots/en/labels.webp?v=1.3.1" aria-label="Enlarge screenshot – Design labels">
-                <img src="../screenshots/en/labels.webp?v=1.3.1" width="2560" height="1600" loading="lazy" alt="Titanite label with weight and acquisition date. The editor combines length, width and height into one line reading 24 × 16 × 12 mm.">
-                <span class="tour-copy" hidden>From version 1.3.1, add custom fields to your labels. Combine length, width and height in a single line and show the unit just once.</span>
+              <a class="screen" href="../screenshots/en/labels.webp?v=1.5.0" aria-label="Enlarge screenshot – Design labels">
+                <img src="../screenshots/en/labels.webp?v=1.5.0" width="2560" height="1600" loading="lazy" alt="Label editor with the titanite photo selected and the Fill and Fit options">
+                <span class="tour-copy" hidden>The specimen photo field uses the first visible favourite or, if there is none, the first visible photo. Choose Fit for the whole photo or Fill to crop it to the frame.</span>
                 <svg aria-hidden="true"><use href="#expand"/></svg>
               </a>
               <label class="hotspot" for="print" aria-hidden="true" title="View print preview"></label>
@@ -217,9 +217,9 @@
             <input id="print" aria-describedby="print-text" type="radio" name="ansicht">
             <label for="print"><svg aria-hidden="true"><use href="#printer"/></svg>Print</label>
             <div class="window">
-              <a class="screen" href="../screenshots/en/print.webp?v=1.1" aria-label="Enlarge screenshot – Print or save as PDF">
-                <img src="../screenshots/en/print.webp?v=1.1" width="2560" height="1600" loading="lazy" alt="Print preview of ten labels in two sizes on a landscape A5 sheet. The list on the left shows the size for each specimen.">
-                <span class="tour-copy" hidden>Preview a sheet with mixed box sizes. Save paper, opt for straight cuts or use pre-cut sheets.</span>
+              <a class="screen" href="../screenshots/en/print.webp?v=1.5.0" aria-label="Enlarge screenshot – Print or save as PDF">
+                <img src="../screenshots/en/print.webp?v=1.5.0" width="2560" height="1600" loading="lazy" alt="Print preview of four photo labels on a landscape A6 sheet for titanite, mullite, wollastonite and quartz">
+                <span class="tour-copy" hidden>One design covers four specimens from Bellerberg. Each label shows the matching photo, formula, crystal system and Strunz and Lapis codes. The PDF includes the photos.</span>
                 <svg aria-hidden="true"><use href="#expand"/></svg>
               </a>
               <label class="hotspot" for="labels" aria-hidden="true" title="Label editor"></label>
@@ -239,9 +239,9 @@
       <div class="catalogue">
         <div class="feature-copy">
           <h2 id="catalogue-title">Start with a name.</h2>
-          <p id="details-text">Enter the mineral name to start a record. Crystal journey looks up its properties in a directory of 6,787 entries, even offline. From version 1.4.0, you can <a href="#mineral-properties">add or correct values</a>.</p>
+          <p id="details-text">Enter a mineral name to look up its properties in 6,787 offline records. You can <a href="#mineral-properties">add or correct values</a> and display the mineral class according to Lapis, Strunz 9 or Dana 8.</p>
           <span id="details-name" class="sr-only">Look up and edit mineral properties</span>
-          <a class="excerpt link" data-screen="details" href="../screenshots/en/details.webp?v=1.4.0"><svg aria-hidden="true"><use href="#expand"/></svg>View specimen record</a>
+          <a class="excerpt link" data-screen="details" href="../screenshots/en/details.webp?v=1.5.0"><svg aria-hidden="true"><use href="#expand"/></svg>View specimen record</a>
         </div>
         <div class="lookup" data-catalogue="../assets/minerals.json">
           <div class="search-input" hidden>
@@ -272,12 +272,12 @@
       </div>
       <div class="tools">
         <article class="feature">
-          <a class="excerpt crop" data-screen="collection" href="../screenshots/en/collection.webp?v=1.3" aria-label="Enlarge screenshot – Find a specimen">
-            <img src="../screenshots/en/collection.webp?v=1.3" width="2560" height="1600" loading="lazy" alt="">
+          <a class="excerpt crop" data-screen="collection" href="../screenshots/en/collection.webp?v=1.5.0" aria-label="Enlarge screenshot – Find a specimen">
+            <img src="../screenshots/en/collection.webp?v=1.5.0" width="2560" height="1600" loading="lazy" alt="">
             <svg aria-hidden="true"><use href="#expand"/></svg>
           </a>
           <h3 id="collection-name">Find a specimen</h3>
-          <p id="collection-text">Search by number, mineral or locality. Starting with version 1.3.0, you can also search <a href="#custom-fields">custom fields</a> such as weight and use them as columns or filters.</p>
+          <p id="collection-text">Search by number, mineral or locality. You can also search <a href="#custom-fields">custom fields</a> such as weight and use them as columns or filters.</p>
         </article>
         <article class="feature">
           <a class="excerpt crop" data-screen="map" href="../screenshots/en/map.webp" aria-label="Enlarge screenshot – Map localities, OpenFreeMap © OpenMapTiles © OpenStreetMap">
@@ -288,8 +288,8 @@
           <p id="map-text">Check suggested coordinates or place your own markers. Select a point on the map to see every specimen from the same locality.</p>
         </article>
         <article class="feature">
-          <a class="excerpt crop" data-screen="photos" href="../screenshots/en/photos.webp" aria-label="Enlarge screenshot – Organise photos">
-            <img src="../screenshots/en/photos.webp" width="2484" height="2046" loading="lazy" alt="">
+          <a class="excerpt crop" data-screen="photos" href="../screenshots/en/photos.webp?v=1.5.0" aria-label="Enlarge screenshot – Organise photos">
+            <img src="../screenshots/en/photos.webp?v=1.5.0" width="2560" height="1600" loading="lazy" alt="">
             <svg aria-hidden="true"><use href="#expand"/></svg>
           </a>
           <h3 id="photos-name">Organise photos</h3>
@@ -301,13 +301,13 @@
     <section class="wrap lab" id="etikett" aria-labelledby="label-title">
       <div class="feature-copy">
         <h2 id="label-title">A label for every specimen box.</h2>
-        <p id="labels-text">Try all four templates with the titanite from Bellerberg. Position text, logos and QR codes to the millimetre. From version 1.3.1, the app can fill in dimensions and weight for each specimen.</p>
-        <p id="print-text">Mix sizes on one sheet. Preview the page with cut marks before printing, or save it as a PDF.</p>
+        <p id="labels-text">Try the four templates with the titanite from Bellerberg. Arrange text, a logo, a QR code and measurements in the label editor. Add the specimen photo field to use the right picture on each label automatically.</p>
+        <p id="print-text">Enter box sizes in millimetres and combine them on one sheet. Save it as a PDF or print at 100% to keep the dimensions accurate.</p>
         <div class="lab-links">
           <span class="sr-only" id="labels-name">Design labels</span>
-          <a class="excerpt link" data-screen="labels" href="../screenshots/en/labels.webp?v=1.3.1"><svg aria-hidden="true"><use href="#expand"/></svg>Label editor</a>
+          <a class="excerpt link" data-screen="labels" href="../screenshots/en/labels.webp?v=1.5.0"><svg aria-hidden="true"><use href="#expand"/></svg>Label editor</a>
           <span class="sr-only" id="print-name">Print or save as PDF</span>
-          <a class="excerpt link" data-screen="print" href="../screenshots/en/print.webp?v=1.1"><svg aria-hidden="true"><use href="#expand"/></svg>Print preview</a>
+          <a class="excerpt link" data-screen="print" href="../screenshots/en/print.webp?v=1.5.0"><svg aria-hidden="true"><use href="#expand"/></svg>Print preview</a>
         </div>
         <a class="button secondary sheet" href="../assets/labels/en/samples.pdf" download="Crystal-journey-en-A4.pdf">
           <svg aria-hidden="true"><use href="#download-icon"/></svg>Sample sheet (PDF)
@@ -342,6 +342,33 @@
       </div>
     </section>
 
+    <section class="wrap catalogue web-export" id="html-export" aria-labelledby="gallery-title">
+      <div class="feature-copy">
+        <h2 id="gallery-title">Your collection as a web gallery.</h2>
+        <p>Select specimens in the list or use all search results, just as you would for Excel. In the <a href="#export-guide">HTML export</a> wizard, choose the fields, photos and image quality.</p>
+        <p>Save a single HTML file with embedded photos or keep the images in a separate folder. Open the gallery offline in a browser or upload it to your own website.</p>
+        <a class="button primary sheet" href="gallery.html">Open sample gallery<svg aria-hidden="true"><use href="#external"/></svg></a>
+      </div>
+      <a class="gallery-preview" href="gallery.html" aria-label="Open the sample gallery of four specimens from Bellerberg">
+        <figure>
+          <img src="../assets/titanit.webp" loading="lazy" alt="">
+          <figcaption>Titanite <span>M-2043</span></figcaption>
+        </figure>
+        <figure>
+          <img src="../assets/mullit.webp" loading="lazy" alt="">
+          <figcaption>Mullite <span>M-2044</span></figcaption>
+        </figure>
+        <figure>
+          <img src="../assets/wollastonit.webp" loading="lazy" alt="">
+          <figcaption>Wollastonite <span>M-2045</span></figcaption>
+        </figure>
+        <figure>
+          <img src="../assets/quarz.webp" loading="lazy" alt="">
+          <figcaption>Quartz <span>M-2046</span></figcaption>
+        </figure>
+      </a>
+    </section>
+
     <section class="wrap local" aria-labelledby="local-title">
       <h2 id="local-title">Your collection stays with you.</h2>
       <div class="benefits">
@@ -363,14 +390,14 @@
           <svg aria-hidden="true"><use href="#settings"/></svg>
           <div>
             <h3>Make it your own</h3>
-            <p>Choose English or German, adjust the text size and colour scheme, and hide features you rarely use. A guided tour helps you get started.</p>
+            <p>Choose English or German on the welcome screen. Change the language, text size and colour scheme under Settings → General → Appearance.</p>
           </div>
         </div>
         <div class="benefit">
           <svg aria-hidden="true"><use href="#assistant"/></svg>
           <div>
             <h3>Connect an AI assistant</h3>
-            <p>From version 1.2, ask an assistant such as Claude about your finds and review suggested edits. Access is off by default. Requested data goes to the provider. <a href="#ki">Learn more</a></p>
+            <p id="ki">Access is off by default. If you enable it, the provider receives the data the assistant requests. You review suggested changes in the app. <a href="https://github.com/RaffaelSchaefer/mineralDB#ki-assistenten">Setup guide (German)</a></p>
           </div>
         </div>
       </div>
@@ -382,30 +409,30 @@
         <h2 id="download-title">Download Crystal journey</h2>
         <p>Free for Windows, macOS and Linux. The app and its guided tour are available in English and German.</p>
         <a class="link" href="https://github.com/RaffaelSchaefer/mineralDB/releases/latest">
-          <span id="release" class="version">Version 1.3.1</span> on GitHub <svg aria-hidden="true"><use href="#external"/></svg>
+          <span id="release" class="version">Version 1.5.0</span> on GitHub <svg aria-hidden="true"><use href="#external"/></svg>
         </a>
       </div>
       <div class="wrap installers">
         <div class="installer">
           <svg aria-hidden="true"><use href="#windows"/></svg>
-          <div><h3>Windows</h3><p>x64 <span>EXE</span> <span id="windows-size">17.4 MB</span></p></div>
-          <a class="button primary" id="windows-link" aria-label="Download Crystal journey for Windows" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.3.1/Crystal-journey_1.3.1_x64-setup.exe">
+          <div><h3>Windows</h3><p>x64 <span>EXE</span> <span id="windows-size">17.7 MB</span></p></div>
+          <a class="button primary" id="windows-link" aria-label="Download Crystal journey for Windows" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.5.0/Crystal-journey_1.5.0_x64-setup.exe">
             <svg aria-hidden="true"><use href="#download-icon"/></svg>Download
           </a>
           <p>Open the EXE file and follow the setup wizard. Windows SmartScreen may show a warning because the installer is unsigned.</p>
         </div>
         <div class="installer">
           <svg aria-hidden="true"><use href="#apple"/></svg>
-          <div><h3>macOS</h3><p>Apple Silicon <span>DMG</span> <span id="mac-size">21.6 MB</span></p></div>
-          <a class="button primary" id="mac-link" aria-label="Download Crystal journey for macOS" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.3.1/Crystal-journey_1.3.1_aarch64.dmg">
+          <div><h3>macOS</h3><p>Apple Silicon <span>DMG</span> <span id="mac-size">22.2 MB</span></p></div>
+          <a class="button primary" id="mac-link" aria-label="Download Crystal journey for macOS" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.5.0/Crystal-journey_1.5.0_aarch64.dmg">
             <svg aria-hidden="true"><use href="#download-icon"/></svg>Download
           </a>
           <p>Open the DMG file and drag the app into Applications. Apple has not notarised the app, so macOS may block the first launch.</p>
         </div>
         <div class="installer">
           <svg aria-hidden="true"><use href="#linux"/></svg>
-          <div><h3>Linux</h3><p>x86_64 <span>AppImage</span> <span id="linux-size">101.3 MB</span></p></div>
-          <a class="button primary" id="linux-link" aria-label="Download Crystal journey for Linux as an AppImage" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.3.1/Crystal-journey_1.3.1_amd64.AppImage">
+          <div><h3>Linux</h3><p>x86_64 <span>AppImage</span> <span id="linux-size">101.9 MB</span></p></div>
+          <a class="button primary" id="linux-link" aria-label="Download Crystal journey for Linux as an AppImage" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.5.0/Crystal-journey_1.5.0_amd64.AppImage">
             <svg aria-hidden="true"><use href="#download-icon"/></svg>Download
           </a>
           <p>Mark the AppImage as executable in its file properties. Double-click it to start Crystal journey or <a href="#linux-start">run it in a terminal</a>.</p>
@@ -422,67 +449,50 @@
       </div>
       <div>
         <details>
-          <summary>Are updates automatic?</summary>
-          <p>Crystal journey checks for a new version on startup. You choose when to install it. Starting with version 1.4.0, you can preview the next update. Hover over “Update” in the sidebar or press Tab to focus it.</p>
-          <p>This example uses the <a href="https://github.com/RaffaelSchaefer/mineralDB/blob/main/CHANGELOG.md">release notes (German)</a> for 1.4.0.</p>
-          <a class="field-preview" href="../screenshots/en/update.webp" aria-label="Enlarge the example update preview">
-            <img src="../screenshots/en/update.webp" width="2560" height="1600" loading="lazy" alt="Blue update banner and sidebar preview listing two new features and one bug fix">
-          </a>
-        </details>
-        <details>
-          <summary>How do I add my first specimen?</summary>
-          <p>Choose “Add first specimen” on the welcome screen and enter a mineral name. All other fields are optional. Choose “Take a tour” to explore the app first. Your collection starts empty.</p>
-        </details>
-        <details>
-          <summary>How do I change the language?</summary>
-          <p>Select English or German on the welcome screen or under “Settings → General → Appearance → Language”. If the app is in German, look for “Einstellungen → Allgemein → Sprache”. Your entries and custom label text stay as you wrote them.</p>
-        </details>
-        <details>
-          <summary>Will the labels fit my boxes?</summary>
-          <p>Enter the width and height in millimetres or use the 25 × 25, 40 × 30 or 55 × 37 mm presets. You can mix sizes on one sheet. Print at 100% to keep the dimensions accurate.</p>
-        </details>
-        <details>
-          <summary>Can I import a spreadsheet?</summary>
-          <p>An empty collection can import an ODS file with a specific set of 13 columns. Choose “Skip” on the welcome screen, then “Settings → Data &amp; backup → Import ODS” to see the required format. Matching photos by file name is optional.</p>
+          <summary>How do I start a collection?</summary>
+          <p>Choose “Add first specimen” and enter the mineral name. All other fields are optional.</p>
+          <p>Already have a spreadsheet? Choose “Skip” on first launch. Settings → Data &amp; backup → Import ODS lists the 13 required columns. You can import into an empty collection.</p>
         </details>
         <details id="mineral-properties">
-          <summary>How do I edit mineral properties?</summary>
-          <p>Open a specimen and choose “Mineral properties → Edit values”. You can adjust the density, for example, and cite a source. The editor shows how many specimens the change affects before you save. Your values survive updates and appear on labels that use those properties.</p>
-          <p>For ambiguous names such as “Fluorapophyllite”, your values apply only to that name. The properties of “Fluorapophyllite-(K)” stay unchanged.</p>
-          <a class="field-preview" href="../screenshots/en/properties.webp" aria-label="Enlarge the mineral properties editor">
-            <img src="../screenshots/en/properties.webp" width="2560" height="1600" loading="lazy" alt="Titanite properties with the density rounded to 3.42 g/cm³, the catalogue value and a note">
-          </a>
-        </details>
-        <details id="custom-fields">
-          <summary>How can I add measurements and weight to specimens I’ve already imported?</summary>
-          <p>In version 1.3.0 and later, go to “Settings → Custom fields” and choose a field such as length in mm or weight in g. Open an existing specimen and select “Edit”. There’s no need to import the collection again.</p>
-          <p>You can rename fields without losing their values. SQLite backups include all custom fields and values. AI assistants can only access them if you turn on “Include custom fields” separately.</p>
-          <a class="field-preview" href="../screenshots/en/custom-fields.webp" aria-label="Enlarge the custom field settings">
-            <img src="../screenshots/en/custom-fields.webp" width="2560" height="1600" loading="lazy" alt="Custom field templates and four fields for weight, length, storage location and acquisition date">
-          </a>
-        </details>
-        <details>
-          <summary>Can I use Crystal journey offline?</summary>
-          <p>Yes. Specimens, photos, search, mineral properties, label printing and locality matching all work offline. The background map, external links and updates require an internet connection.</p>
-        </details>
-        <details>
-          <summary>Can I ask an AI assistant about my collection?</summary>
-          <p id="ki">Yes, from version 1.2.0. Choose the access under “Settings → Experiments → AI assistants” and connect an assistant such as Claude Desktop. It can look up specimens and localities and show you photo and label previews. With your permission it can also suggest new specimens and changes, design labels and prepare print jobs. You start printing yourself. Only what you accept in the app enters your collection. Whatever it looks up is sent to its provider. Acquisition details and values have a separate switch. Starting with version 1.3.0, the assistant can also find localities with missing coordinates and suggest GPS positions. You can approve a position or atlas link change once for all specimens from that locality. The <a href="https://github.com/RaffaelSchaefer/mineralDB#ki-assistenten">setup guide</a> is in German.</p>
+          <summary>How do I edit properties and add custom fields?</summary>
+          <p>Open Mineral properties → Edit values to correct a value such as density. You’ll see how many specimens the change affects before you save.</p>
+          <p id="custom-fields">For measurements or weight, add a field with a unit under Settings → Custom fields. Open the specimen and choose Edit. This also works for imported records.</p>
+          <div class="field-pair">
+            <a class="field-preview" href="../screenshots/en/properties.webp?v=1.5.0" aria-label="Enlarge the mineral properties editor">
+              <img src="../screenshots/en/properties.webp?v=1.5.0" width="2560" height="1600" loading="lazy" alt="Titanite properties with the density rounded to 3.42 g/cm³, the catalogue value and a note">
+            </a>
+            <a class="field-preview" href="../screenshots/en/custom-fields.webp" aria-label="Enlarge the custom field settings">
+              <img src="../screenshots/en/custom-fields.webp" width="2560" height="1600" loading="lazy" alt="Custom field templates and four fields for weight, length, storage location and acquisition date">
+            </a>
+          </div>
         </details>
         <details>
           <summary>How do I back up my collection and photos?</summary>
-          <p>Choose “Settings → Data &amp; backup → Back up now”. The backup includes your collection and the paths to the photos. Copy the photo files to a separate drive as well. Choose “Restore” to reload the database.</p>
+          <p>Choose Settings → Data &amp; backup → Back up now. The backup includes your records and the paths to your photos. Copy the photos separately to another drive.</p>
+          <p>Your collection works offline. Map tiles, external links and updates need an internet connection.</p>
+        </details>
+        <details id="export-guide">
+          <summary>What can others see in my HTML gallery?</summary>
+          <p>Choose “Selection to HTML” or “Results to HTML” to pick the specimens. Private details and custom fields are off by default. Hidden photos stay out of the gallery.</p>
+          <p>Crystal journey creates image copies without EXIF or GPS data and uploads nothing. Check free text and anything visible in the photos before sharing.</p>
+          <a class="field-preview" href="../screenshots/en/export-fields.webp?v=1.5.0" aria-label="Enlarge the HTML export field selection">
+            <img src="../screenshots/en/export-fields.webp?v=1.5.0" width="2560" height="1600" loading="lazy" alt="First step of HTML export for four specimens with title, description and fields to include">
+          </a>
         </details>
         <details>
-          <summary>How do I run the AppImage in a Linux terminal?</summary>
-          <p id="linux-start">Open a terminal in the folder where you saved the AppImage. Run these two commands in order.</p>
-          <pre id="linux-commands"><code>chmod +x Crystal-journey_1.3.1_amd64.AppImage</code>
-<code>./Crystal-journey_1.3.1_amd64.AppImage</code></pre>
+          <summary>How do I install updates?</summary>
+          <p>Crystal journey checks for updates on startup. Hover over Update in the sidebar or press Tab to focus it and preview the changes. You choose when to install the update.</p>
+          <a class="field-preview" href="../screenshots/en/update.webp?v=1.5.0" aria-label="Enlarge the example update preview">
+            <img src="../screenshots/en/update.webp?v=1.5.0" width="2560" height="1600" loading="lazy" alt="Update preview for version 1.5.0 listing HTML galleries, specimen photos on labels and mineral classes">
+          </a>
+        </details>
+        <details>
+          <summary>What if the app won’t start?</summary>
+          <p>Check that the file came from the <a href="https://github.com/RaffaelSchaefer/mineralDB/releases/latest">official GitHub releases</a>. See the <a href="https://github.com/RaffaelSchaefer/mineralDB#ausprobieren">installation guide (German)</a> for Windows and macOS warnings.</p>
+          <p id="linux-start">On Linux, open a terminal in the download folder and run these commands in order.</p>
+          <pre id="linux-commands"><code>chmod +x Crystal-journey_1.5.0_amd64.AppImage</code>
+<code>./Crystal-journey_1.5.0_amd64.AppImage</code></pre>
           <p>If you see a FUSE error, follow the <a href="https://docs.appimage.org/user-guide/troubleshooting/fuse.html">AppImage instructions for your distribution</a>.</p>
-        </details>
-        <details>
-          <summary>What if installation is blocked?</summary>
-          <p>Check that the file came from the <a href="https://github.com/RaffaelSchaefer/mineralDB/releases/latest">official GitHub releases</a>. Only open it if you trust the source. Windows may flag the unsigned installer in SmartScreen. On macOS, check Privacy &amp; Security in System Settings for details about a blocked app.</p>
         </details>
       </div>
     </section>
@@ -511,7 +521,7 @@
       </button>
     </div>
     <p class="viewer-copy" id="viewer-copy"></p>
-    <div class="photo-frame" tabindex="0"><img src="../screenshots/en/details.webp?v=1.4.0" loading="lazy" alt=""></div>
+    <div class="photo-frame" tabindex="0"><img src="../screenshots/en/details.webp?v=1.5.0" loading="lazy" alt=""></div>
   </dialog>
 </body>
 </html>

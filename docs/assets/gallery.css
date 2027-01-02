@@ -1,0 +1,481 @@
+/* Fluent-Webfarben und Schrift der App, auch ohne FluentProvider offline verfügbar. */
+:root {
+  color-scheme: light;
+  --canvas: #fafafa;
+  --surface: #fff;
+  --ink: #242424;
+  --secondary: #424242;
+  --muted: #616161;
+  --line: #e0e0e0;
+  --neutral: #f0f0f0;
+  --accent: #0f6cbd;
+  --badge: #ebf3fc;
+  --badge-ink: #115ea3;
+  --shadow: 0 0 2px #0000001f, 0 2px 4px #00000024;
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+body {
+  max-width: 76rem;
+  margin: auto;
+  padding: clamp(1rem, 3.125vw, 3rem);
+  background: var(--canvas);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  font-size: .875rem;
+  line-height: 1.43;
+}
+
+h1, h2, p, dl, dd, figure, fieldset {
+  margin: 0;
+}
+
+header, .heading, fieldset, label span, h2, .place {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+
+header {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+  margin-bottom: 1.5rem;
+}
+
+header > div {
+  min-width: 0;
+  flex: 1 1 24rem;
+}
+
+.heading, h2 {
+  flex-wrap: wrap;
+  column-gap: .75rem;
+}
+
+h1, h2 {
+  font-size: 1.5rem;
+  line-height: 1.33;
+  font-weight: 600;
+  letter-spacing: -.012em;
+}
+
+h1 {
+  hyphens: auto;
+}
+
+.heading span, small {
+  line-height: 1.25rem;
+  font-weight: 600;
+  letter-spacing: normal;
+}
+
+.heading span {
+  color: var(--secondary);
+  background: var(--neutral);
+  border-radius: 1rem;
+  font-size: .75rem;
+  padding: .125rem .375rem;
+}
+
+p, dd {
+  white-space: pre-wrap;
+}
+
+header p {
+  margin-top: .375rem;
+  max-width: 72ch;
+  color: var(--secondary);
+}
+
+svg {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+fieldset {
+  display: none;
+  padding: 0;
+  border: none;
+}
+
+.sr, input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+label span {
+  position: relative;
+  min-height: 44px;
+  padding-inline: .75rem;
+  border-radius: 4px;
+  color: var(--secondary);
+  cursor: pointer;
+}
+
+label:hover span {
+  background: var(--neutral);
+}
+
+input:checked + span {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+input:checked + span svg {
+  color: var(--accent);
+}
+
+input:checked + span::after {
+  content: "";
+  position: absolute;
+  inset: auto .75rem 0;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+:focus-visible, input:focus-visible + span {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+main {
+  display: grid;
+  gap: 1.5rem;
+}
+
+article {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  background: var(--surface);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+}
+
+article > div {
+  min-width: 0;
+  padding: 1.25rem;
+}
+
+h2 {
+  justify-content: space-between;
+}
+
+small {
+  font-size: .8125rem;
+  padding: .125rem .5rem;
+  border-radius: 4px;
+  color: var(--badge-ink);
+  background: var(--badge);
+}
+
+.place {
+  align-items: start;
+  color: var(--secondary);
+  margin-top: .5rem;
+}
+
+.place svg {
+  color: var(--muted);
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-top: .1em;
+}
+
+dl {
+  margin-top: 1.25rem;
+  max-width: 48rem;
+}
+
+dl div {
+  display: grid;
+  grid-template-columns: 39% 1fr;
+  gap: .75rem;
+  border-top: 1px solid var(--line);
+  padding-block: var(--row-padding, .625rem);
+}
+
+dl div:last-child {
+  padding-bottom: 0;
+}
+
+dt, footer {
+  color: var(--muted);
+}
+
+/* Das Bild bleibt beim Öffnen im selben Element. Der Rahmen reserviert
+   seinen Platz, auch wenn der Browser das Foto über die Seite legt. */
+figure {
+  --corners: 8px 8px 0 0;
+  align-self: start;
+  min-width: 0;
+}
+
+[popover], button {
+  display: block;
+  position: static;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  width: 100%;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+img {
+  display: block;
+  width: 100%;
+  background: #141414;
+  color: white;
+}
+
+button, button img {
+  border-radius: var(--corners);
+}
+
+.zoom, .count {
+  display: none;
+}
+
+/* Ältere Browser zeigen alle Aufnahmen direkt untereinander. */
+@supports selector(:popover-open) {
+  figure {
+    aspect-ratio: 4 / 3;
+  }
+
+  button {
+    position: relative;
+    cursor: zoom-in;
+  }
+
+  button img {
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+  }
+
+  [popover]:not(:popover-open) > img,
+  [popover]:not(:popover-open) .collapse,
+  :popover-open .expand {
+    display: none;
+  }
+
+  .zoom, .count {
+    position: absolute;
+    bottom: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #000b;
+    color: white;
+    border-radius: 6px;
+  }
+
+  .zoom {
+    right: 12px;
+    width: 40px;
+    height: 40px;
+  }
+
+  .zoom svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .count {
+    left: 12px;
+    max-width: calc(100% - 92px);
+    padding: 6px 10px;
+    font-weight: 600;
+  }
+
+  button:is(:hover, :focus-visible) .zoom {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--shadow);
+  }
+
+  [popover]:popover-open {
+    position: fixed;
+    inset: 0;
+    height: 100%;
+    background: #141414;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  :popover-open button {
+    cursor: zoom-out;
+    outline: none;
+  }
+
+  :popover-open img {
+    aspect-ratio: auto;
+    height: 100vh;
+    height: 100dvh;
+    object-fit: contain;
+    border-radius: 0;
+  }
+
+  :popover-open:has(.count) img {
+    height: 85vh;
+    height: 85dvh;
+    margin-bottom: 1rem;
+  }
+
+  :popover-open :is(.zoom, .count) {
+    position: fixed;
+    top: 12px;
+    bottom: auto;
+  }
+
+  :popover-open button:focus-visible .zoom {
+    outline: 3px solid white;
+    outline-offset: 3px;
+  }
+
+  /* Die Tastaturnavigation bleibt während der Großansicht beim Foto. */
+  body:has(:popover-open) :is(fieldset, footer a, [popover]:not(:popover-open) button) {
+    visibility: hidden;
+  }
+}
+
+footer {
+  margin-top: 2rem;
+  font-size: .8125rem;
+}
+
+a {
+  color: var(--accent);
+  text-underline-offset: .2em;
+}
+
+@media (max-width: 22.5rem) {
+  .heading {
+    gap: .5rem;
+  }
+
+  h1 {
+    font-size: 1.25rem;
+  }
+}
+
+@media (min-width: 45rem) {
+  h1 {
+    font-size: 1.75rem;
+    line-height: 1.29;
+  }
+
+  header p {
+    font-size: 1rem;
+  }
+
+  article {
+    grid-template-columns: 52% 1fr;
+  }
+
+  article > div {
+    align-self: center;
+    padding: clamp(1.25rem, 2.5vw, 2rem);
+  }
+
+  article > div:first-child {
+    grid-column: 1 / -1;
+  }
+
+  figure {
+    --corners: 6px;
+    margin: 1rem 0 1rem 1rem;
+    position: sticky;
+    top: 1rem;
+  }
+
+  @supports selector(:has(input)) {
+    fieldset {
+      display: flex;
+    }
+
+    body:has(#grid:checked) main {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+    }
+
+    body:has(#grid:checked) article {
+      grid-template-columns: 100%;
+      font-size: .875rem;
+      --row-padding: .625rem;
+    }
+
+    body:has(#grid:checked) figure {
+      --corners: 8px 8px 0 0;
+      margin: 0;
+      position: static;
+    }
+
+    body:has(#grid:checked) article > div {
+      align-self: start;
+      padding: 1.25rem;
+    }
+
+    body:has(#grid:checked) h2 {
+      font-size: 1.25rem;
+    }
+  }
+}
+
+@media (min-width: 64rem) {
+  h1 {
+    font-size: 2rem;
+    line-height: 1.25;
+  }
+
+  article {
+    font-size: 1rem;
+    --row-padding: .75rem;
+  }
+
+  h2 {
+    font-size: 1.75rem;
+    line-height: 1.29;
+  }
+}
+
+@media (forced-colors: active) {
+  article, input:checked + span {
+    outline: 1px solid CanvasText;
+  }
+
+  input:checked + span::after {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --canvas: #1f1f1f;
+    --surface: #292929;
+    --ink: #fff;
+    --secondary: #d6d6d6;
+    --muted: #adadad;
+    --line: #525252;
+    --neutral: #383838;
+    --accent: #479ef5;
+    --badge: #082338;
+    --badge-ink: #62abf5;
+    --shadow: 0 0 2px #0000003d, 0 2px 4px #00000047;
+  }
+}

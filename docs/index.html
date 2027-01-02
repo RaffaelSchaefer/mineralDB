@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Crystal journey – Deine Mineraliensammlung für Windows, macOS und Linux</title>
-  <meta name="description" content="Erfasse Mineralien, verknüpfe Fotos und drucke Etiketten für deine Sammlung. Kostenlose Desktop-App für Windows, macOS und Linux auf Deutsch und Englisch.">
+  <meta name="description" content="Verwalte deine Mineralien lokal, drucke Etiketten mit Fotos und teile ausgewählte Stufen als HTML-Galerie. Kostenlos für Windows, macOS und Linux.">
   <meta name="theme-color" content="#ffffff">
   <link rel="canonical" href="https://raffaelschaefer.github.io/mineralDB/">
   <link rel="alternate" hreflang="de" href="https://raffaelschaefer.github.io/mineralDB/">
@@ -15,12 +15,12 @@
   <meta property="og:locale:alternate" content="en_GB">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Crystal journey – Deine Mineraliensammlung für Windows, macOS und Linux">
-  <meta property="og:description" content="Erfasse Mineralien, verknüpfe Fotos und drucke Etiketten für deine Sammlung. Kostenlose Desktop-App für Windows, macOS und Linux auf Deutsch und Englisch.">
-  <meta property="og:image" content="https://raffaelschaefer.github.io/mineralDB/screenshots/de/details.webp?v=1.4.0">
+  <meta property="og:description" content="Verwalte deine Mineralien lokal, drucke Etiketten mit Fotos und teile ausgewählte Stufen als HTML-Galerie. Kostenlos für Windows, macOS und Linux.">
+  <meta property="og:image" content="https://raffaelschaefer.github.io/mineralDB/screenshots/de/details.webp?v=1.5.0">
   <meta property="og:image:alt" content="Stufenansicht von Crystal journey mit einem Titanitfoto von Klaus Schäfer">
   <link rel="icon" href="assets/crystal-journey.svg" type="image/svg+xml">
   <link rel="preload" as="font" type="font/woff2" href="assets/manrope.woff2" crossorigin>
-  <link rel="stylesheet" href="site.css?v=11">
+  <link rel="stylesheet" href="site.css?v=13">
   <script defer src="site.js?v=10"></script>
 </head>
 <body>
@@ -128,7 +128,7 @@
       <div class="wrap hero">
         <div class="intro">
           <h1 id="hero-title">Deine Mineralien im Überblick.</h1>
-          <p>Erfasse Stufen, kartiere Fundorte und drucke Etiketten.<br> Mit Crystal&nbsp;journey bleibt deine Sammlung auf deinem Rechner.</p>
+          <p>Erfasse Stufen, kartiere Fundorte und drucke Etiketten.<br> Deine Sammlung bleibt lokal. Du wählst, was du als <a href="#html-export">HTML-Galerie</a> teilst.</p>
           <div class="actions">
             <a class="button primary" href="#download">
               <svg aria-hidden="true"><use href="#download-icon"/></svg><span class="long">Kostenlos laden</span><span class="short">Gratis laden</span>
@@ -154,9 +154,9 @@
             <input id="details" aria-describedby="details-text" type="radio" name="ansicht" checked>
             <label for="details"><svg aria-hidden="true"><use href="#gem"/></svg>Details</label>
             <div class="window">
-              <a class="screen" href="screenshots/de/details.webp?v=1.4.0" aria-label="Kenndaten nachschlagen und bearbeiten – Ansicht vergrößern">
-                <img src="screenshots/de/details.webp?v=1.4.0" width="2560" height="1600" fetchpriority="high" alt="Titanit vom Bellerberg mit Mikrofoto, Gewicht, Länge und der Schaltfläche „Werte ändern“ bei den Kenndaten">
-                <span class="tour-copy" hidden>In der Beispielsammlung wiegt der Titanit M-2043 8,6 g und liegt in Schublade 3, Fach A1. Mit „Werte ändern“ kannst du ab Version 1.4.0 die Kenndaten für alle Titanite deiner Sammlung bearbeiten.</span>
+              <a class="screen" href="screenshots/de/details.webp?v=1.5.0" aria-label="Kenndaten nachschlagen und bearbeiten – Ansicht vergrößern">
+                <img src="screenshots/de/details.webp?v=1.5.0" width="2560" height="1600" fetchpriority="high" alt="Titanit M-2043 vom Bellerberg mit Mikrofoto, Gewicht und der Mineralienklasse Silikate nach Lapis">
+                <span class="tour-copy" hidden>Beim Titanit steht neben der Lapis-Nummer die Klasse „Silikate“. Unter „Kenndaten → Felder → Systematik“ wählst du Lapis, Strunz 9 oder Dana 8 und aktivierst „Mineralienklasse anzeigen“.</span>
                 <svg aria-hidden="true"><use href="#expand"/></svg>
               </a>
               <a class="paper" href="#etikett" aria-label="Etikett von M-2043 ausprobieren">
@@ -169,9 +169,9 @@
             <input id="collection" aria-describedby="collection-text" type="radio" name="ansicht">
             <label for="collection"><svg aria-hidden="true"><use href="#search"/></svg>Sammlung</label>
             <div class="window">
-              <a class="screen" href="screenshots/de/collection.webp?v=1.3" aria-label="Sammlung durchsuchen – Ansicht vergrößern">
-                <img src="screenshots/de/collection.webp?v=1.3" width="2560" height="1600" loading="lazy" alt="Vier markierte Stufen vom Bellerberg mit einer eigenen Spalte für das Gewicht in Gramm">
-                <span class="tour-copy" hidden>Ab Version 1.3.0 blendest du das Gewicht über „Spalten“ ein. Die vier markierten Stufen vom Bellerberg kannst du als Excel-Datei speichern oder zur Etikettenliste hinzufügen.</span>
+              <a class="screen" href="screenshots/de/collection.webp?v=1.5.0" aria-label="Sammlung durchsuchen – Ansicht vergrößern">
+                <img src="screenshots/de/collection.webp?v=1.5.0" width="2560" height="1600" loading="lazy" alt="Vier markierte Stufen vom Bellerberg mit den Schaltflächen „Auswahl als Excel“ und „Auswahl als HTML“">
+                <span class="tour-copy" hidden>Die vier markierten Stufen vom Bellerberg kannst du als HTML-Galerie oder Excel-Tabelle speichern oder zur Etikettenliste hinzufügen. Ohne Markierung exportierst du alle Treffer.</span>
                 <svg aria-hidden="true"><use href="#expand"/></svg>
               </a>
               <label class="hotspot" for="details" aria-hidden="true" title="Titanit öffnen"></label>
@@ -181,8 +181,8 @@
             <input id="photos" aria-describedby="photos-text" type="radio" name="ansicht">
             <label for="photos"><svg aria-hidden="true"><use href="#images"/></svg>Fotos</label>
             <div class="window">
-              <a class="screen" href="screenshots/de/photos.webp" aria-label="Fotos zuordnen – Ansicht vergrößern">
-                <img src="screenshots/de/photos.webp" width="2484" height="2046" loading="lazy" alt="Titanit, Mullit, Wollastonit und Quarz vom Bellerberg in der Fotoansicht">
+              <a class="screen" href="screenshots/de/photos.webp?v=1.5.0" aria-label="Fotos zuordnen – Ansicht vergrößern">
+                <img src="screenshots/de/photos.webp?v=1.5.0" width="2560" height="1600" loading="lazy" alt="Titanit, Mullit, Wollastonit und Quarz vom Bellerberg in der Fotoansicht">
                 <span class="tour-copy" hidden>Mit dem Stern markierst du Favoriten für die Galerie. Weitere Fotos kannst du ausblenden, ohne die Originale in deinem Fotoordner zu verändern.</span>
                 <svg aria-hidden="true"><use href="#expand"/></svg>
               </a>
@@ -205,9 +205,9 @@
             <input id="labels" aria-describedby="labels-text" type="radio" name="ansicht">
             <label for="labels"><svg aria-hidden="true"><use href="#tag"/></svg>Etiketten</label>
             <div class="window">
-              <a class="screen" href="screenshots/de/labels.webp?v=1.3.1" aria-label="Etiketten gestalten – Ansicht vergrößern">
-                <img src="screenshots/de/labels.webp?v=1.3.1" width="2560" height="1600" loading="lazy" alt="Titanit-Etikett mit Gewicht und Erwerbsdatum. Der Editor fasst Länge, Breite und Höhe zu 24 × 16 × 12 mm zusammen.">
-                <span class="tour-copy" hidden>Ab Version 1.3.1 kannst du eigene Felder auf dem Etikett platzieren. Kombiniere Länge, Breite und Höhe in einer Zeile und zeige die Einheit nur einmal an.</span>
+              <a class="screen" href="screenshots/de/labels.webp?v=1.5.0" aria-label="Etiketten gestalten – Ansicht vergrößern">
+                <img src="screenshots/de/labels.webp?v=1.5.0" width="2560" height="1600" loading="lazy" alt="Etiketteneditor mit ausgewähltem Stufenfoto des Titanits und den Optionen „Ausfüllen“ und „Einpassen“">
+                <span class="tour-copy" hidden>Das Feld „Stufenfoto“ zeigt den ersten sichtbaren Favoriten, sonst das erste sichtbare Foto. „Einpassen“ zeigt das ganze Bild, „Ausfüllen“ einen randfüllenden Ausschnitt.</span>
                 <svg aria-hidden="true"><use href="#expand"/></svg>
               </a>
               <label class="hotspot" for="print" aria-hidden="true" title="Zur Druckvorschau"></label>
@@ -217,9 +217,9 @@
             <input id="print" aria-describedby="print-text" type="radio" name="ansicht">
             <label for="print"><svg aria-hidden="true"><use href="#printer"/></svg>Druck</label>
             <div class="window">
-              <a class="screen" href="screenshots/de/print.webp?v=1.1" aria-label="Druck und PDF-Export – Ansicht vergrößern">
-                <img src="screenshots/de/print.webp?v=1.1" width="2560" height="1600" loading="lazy" alt="Druckvorschau mit zehn Etiketten in zwei Größen auf einem A5-Querbogen. Links stehen die Maße für jede Stufe.">
-                <span class="tour-copy" hidden>Prüfe den fertigen Bogen mit unterschiedlichen Dosengrößen. Du kannst Papier sparen, gerade Schnittlinien wählen oder vorgestanzte Bögen nutzen.</span>
+              <a class="screen" href="screenshots/de/print.webp?v=1.5.0" aria-label="Druck und PDF-Export – Ansicht vergrößern">
+                <img src="screenshots/de/print.webp?v=1.5.0" width="2560" height="1600" loading="lazy" alt="Druckvorschau mit vier Fotoetiketten auf einem A6-Querbogen für Titanit, Mullit, Wollastonit und Quarz">
+                <span class="tour-copy" hidden>Ein Design, vier Stufen vom Bellerberg. Auf jedem Etikett stehen neben dem passenden Foto die Formel, das Kristallsystem und die Kennungen nach Strunz und Lapis. Das PDF enthält die Fotos.</span>
                 <svg aria-hidden="true"><use href="#expand"/></svg>
               </a>
               <label class="hotspot" for="labels" aria-hidden="true" title="Etiketteneditor"></label>
@@ -239,9 +239,9 @@
       <div class="catalogue">
         <div class="feature-copy">
           <h2 id="catalogue-title">Ein Name genügt.</h2>
-          <p id="details-text">Für die erste Stufe reicht der Mineralname. Crystal journey zeigt dir passende Kenndaten aus dem Offline-Verzeichnis mit 6.787 Einträgen. Ab Version 1.4.0 kannst du die Werte <a href="#mineral-properties">ergänzen oder korrigieren</a>.</p>
+          <p id="details-text">Gib den Mineralnamen ein. Crystal journey findet die Kenndaten in 6.787 Offline-Einträgen. Du kannst <a href="#mineral-properties">Werte ergänzen oder korrigieren</a> und die Mineralienklasse nach Lapis, Strunz 9 oder Dana 8 einblenden.</p>
           <span id="details-name" class="sr-only">Kenndaten nachschlagen und bearbeiten</span>
-          <a class="excerpt link" data-screen="details" href="screenshots/de/details.webp?v=1.4.0"><svg aria-hidden="true"><use href="#expand"/></svg>Stufenansicht öffnen</a>
+          <a class="excerpt link" data-screen="details" href="screenshots/de/details.webp?v=1.5.0"><svg aria-hidden="true"><use href="#expand"/></svg>Stufenansicht öffnen</a>
         </div>
         <div class="lookup" data-catalogue="assets/minerals.json">
           <div class="search-input" hidden>
@@ -272,12 +272,12 @@
       </div>
       <div class="tools">
         <article class="feature">
-          <a class="excerpt crop" data-screen="collection" href="screenshots/de/collection.webp?v=1.3" aria-label="App-Ansicht öffnen – Stufen wiederfinden">
-            <img src="screenshots/de/collection.webp?v=1.3" width="2560" height="1600" loading="lazy" alt="">
+          <a class="excerpt crop" data-screen="collection" href="screenshots/de/collection.webp?v=1.5.0" aria-label="App-Ansicht öffnen – Stufen wiederfinden">
+            <img src="screenshots/de/collection.webp?v=1.5.0" width="2560" height="1600" loading="lazy" alt="">
             <svg aria-hidden="true"><use href="#expand"/></svg>
           </a>
           <h3 id="collection-name">Stufen wiederfinden</h3>
-          <p id="collection-text">Suche nach Nummer, Mineral oder Fundort. Ab Version 1.3.0 kannst du auch <a href="#custom-fields">eigene Felder</a> wie „Gewicht“ durchsuchen und als Spalten oder Filter nutzen.</p>
+          <p id="collection-text">Suche nach Nummer, Mineral oder Fundort. Auch <a href="#custom-fields">eigene Felder</a> wie „Gewicht“ kannst du durchsuchen und als Spalten oder Filter nutzen.</p>
         </article>
         <article class="feature">
           <a class="excerpt crop" data-screen="map" href="screenshots/de/map.webp" aria-label="App-Ansicht öffnen – Fundorte kartieren, OpenFreeMap © OpenMapTiles © OpenStreetMap">
@@ -288,8 +288,8 @@
           <p id="map-text">Prüfe vorgeschlagene Koordinaten oder setze eigene Punkte. Ein Klick auf die Karte zeigt dir alle Stufen vom selben Fundort.</p>
         </article>
         <article class="feature">
-          <a class="excerpt crop" data-screen="photos" href="screenshots/de/photos.webp" aria-label="App-Ansicht öffnen – Fotos zuordnen">
-            <img src="screenshots/de/photos.webp" width="2484" height="2046" loading="lazy" alt="">
+          <a class="excerpt crop" data-screen="photos" href="screenshots/de/photos.webp?v=1.5.0" aria-label="App-Ansicht öffnen – Fotos zuordnen">
+            <img src="screenshots/de/photos.webp?v=1.5.0" width="2560" height="1600" loading="lazy" alt="">
             <svg aria-hidden="true"><use href="#expand"/></svg>
           </a>
           <h3 id="photos-name">Fotos zuordnen</h3>
@@ -301,13 +301,13 @@
     <section class="wrap lab" id="etikett" aria-labelledby="label-title">
       <div class="feature-copy">
         <h2 id="label-title">Für jede Dose das passende Etikett.</h2>
-        <p id="labels-text">Probiere die vier Vorlagen am Titanit vom Bellerberg aus. Platziere Text, Logo und QR-Code millimetergenau. Ab Version 1.3.1 kann die App Maße und Gewicht für jede Stufe einsetzen.</p>
-        <p id="print-text">Kombiniere mehrere Größen auf einem Bogen. Prüfe den Druck mit Schnittmarken in der Vorschau oder speichere den Bogen als PDF.</p>
+        <p id="labels-text">Probiere die vier Vorlagen am Titanit vom Bellerberg aus. Im Etiketteneditor kannst du Text, Logo, QR-Code und Maße platzieren. Mit dem Feld „Stufenfoto“ bekommt jedes Etikett automatisch das passende Bild.</p>
+        <p id="print-text">Gib deine Dosengrößen in Millimetern ein und kombiniere sie auf einem Bogen. Speichere ihn als PDF oder drucke ihn mit 100 %, damit die Maße stimmen.</p>
         <div class="lab-links">
           <span class="sr-only" id="labels-name">Etiketten gestalten</span>
-          <a class="excerpt link" data-screen="labels" href="screenshots/de/labels.webp?v=1.3.1"><svg aria-hidden="true"><use href="#expand"/></svg>Etiketteneditor</a>
+          <a class="excerpt link" data-screen="labels" href="screenshots/de/labels.webp?v=1.5.0"><svg aria-hidden="true"><use href="#expand"/></svg>Etiketteneditor</a>
           <span class="sr-only" id="print-name">Druck und PDF-Export</span>
-          <a class="excerpt link" data-screen="print" href="screenshots/de/print.webp?v=1.1"><svg aria-hidden="true"><use href="#expand"/></svg>Druckvorschau</a>
+          <a class="excerpt link" data-screen="print" href="screenshots/de/print.webp?v=1.5.0"><svg aria-hidden="true"><use href="#expand"/></svg>Druckvorschau</a>
         </div>
         <a class="button secondary sheet" href="assets/labels/de/samples.pdf" download="Crystal-journey-de-A4.pdf">
           <svg aria-hidden="true"><use href="#download-icon"/></svg>Musterbogen laden (PDF)
@@ -342,6 +342,33 @@
       </div>
     </section>
 
+    <section class="wrap catalogue web-export" id="html-export" aria-labelledby="gallery-title">
+      <div class="feature-copy">
+        <h2 id="gallery-title">Deine Sammlung als Webgalerie.</h2>
+        <p>Wie bei Excel kannst du markierte Stufen oder alle Suchtreffer exportieren. Im <a href="#export-guide">HTML-Export</a> wählst du die Felder, Fotos und Bildqualität für deine Galerie.</p>
+        <p>Speichere die Galerie als einzelne HTML-Datei mit eingebetteten Fotos oder mit einem separaten Bildordner. Öffne sie offline im Browser oder lade sie selbst auf deine Website hoch.</p>
+        <a class="button primary sheet" href="gallery.html">Beispielgalerie öffnen<svg aria-hidden="true"><use href="#external"/></svg></a>
+      </div>
+      <a class="gallery-preview" href="gallery.html" aria-label="Beispielgalerie mit vier Stufen vom Bellerberg öffnen">
+        <figure>
+          <img src="assets/titanit.webp" loading="lazy" alt="">
+          <figcaption>Titanit <span>M-2043</span></figcaption>
+        </figure>
+        <figure>
+          <img src="assets/mullit.webp" loading="lazy" alt="">
+          <figcaption>Mullit <span>M-2044</span></figcaption>
+        </figure>
+        <figure>
+          <img src="assets/wollastonit.webp" loading="lazy" alt="">
+          <figcaption>Wollastonit <span>M-2045</span></figcaption>
+        </figure>
+        <figure>
+          <img src="assets/quarz.webp" loading="lazy" alt="">
+          <figcaption>Quarz <span>M-2046</span></figcaption>
+        </figure>
+      </a>
+    </section>
+
     <section class="wrap local" aria-labelledby="local-title">
       <h2 id="local-title">Deine Sammlung bleibt bei dir.</h2>
       <div class="benefits">
@@ -363,14 +390,14 @@
           <svg aria-hidden="true"><use href="#settings"/></svg>
           <div>
             <h3>Die App anpassen</h3>
-            <p>Wähle Deutsch oder Englisch, ändere Schriftgröße und Farbschema und blende Funktionen aus, die du selten brauchst. Ein Rundgang hilft dir beim Einstieg.</p>
+            <p>Wähle beim ersten Start Deutsch oder Englisch. Unter „Einstellungen → Allgemein → Darstellung“ kannst du Sprache, Schriftgröße und Farbschema ändern.</p>
           </div>
         </div>
         <div class="benefit">
           <svg aria-hidden="true"><use href="#assistant"/></svg>
           <div>
             <h3>KI-Assistenten verbinden</h3>
-            <p>Ab Version 1.2 kannst du etwa Claude zu deinen Funden befragen und Änderungen prüfen. Der Zugriff ist standardmäßig aus. Abgefragte Daten gehen an den Anbieter. <a href="#ki">Mehr erfahren</a></p>
+            <p id="ki">Der Zugriff ist standardmäßig aus. Wenn du ihn freigibst, gehen abgefragte Daten an den Anbieter. Du prüfst vorgeschlagene Änderungen in der App. <a href="https://github.com/RaffaelSchaefer/mineralDB#ki-assistenten">KI einrichten</a></p>
           </div>
         </div>
       </div>
@@ -382,30 +409,30 @@
         <h2 id="download-title">Crystal journey herunterladen</h2>
         <p>Kostenlos für Windows, macOS und Linux. Die App und der geführte Rundgang sind auf Deutsch und Englisch verfügbar.</p>
         <a class="link" href="https://github.com/RaffaelSchaefer/mineralDB/releases/latest">
-          <span id="release" class="version">Version 1.3.1</span> auf GitHub <svg aria-hidden="true"><use href="#external"/></svg>
+          <span id="release" class="version">Version 1.5.0</span> auf GitHub <svg aria-hidden="true"><use href="#external"/></svg>
         </a>
       </div>
       <div class="wrap installers">
         <div class="installer">
           <svg aria-hidden="true"><use href="#windows"/></svg>
-          <div><h3>Windows</h3><p>x64 <span>EXE</span> <span id="windows-size">17,4 MB</span></p></div>
-          <a class="button primary" id="windows-link" aria-label="Crystal journey für Windows herunterladen" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.3.1/Crystal-journey_1.3.1_x64-setup.exe">
+          <div><h3>Windows</h3><p>x64 <span>EXE</span> <span id="windows-size">17,7 MB</span></p></div>
+          <a class="button primary" id="windows-link" aria-label="Crystal journey für Windows herunterladen" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.5.0/Crystal-journey_1.5.0_x64-setup.exe">
             <svg aria-hidden="true"><use href="#download-icon"/></svg>Herunterladen
           </a>
           <p>Öffne die EXE-Datei und folge dem Installationsassistenten. Der Installer ist unsigniert, daher kann Windows SmartScreen eine Warnung anzeigen.</p>
         </div>
         <div class="installer">
           <svg aria-hidden="true"><use href="#apple"/></svg>
-          <div><h3>macOS</h3><p>Apple Silicon <span>DMG</span> <span id="mac-size">21,6 MB</span></p></div>
-          <a class="button primary" id="mac-link" aria-label="Crystal journey für macOS herunterladen" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.3.1/Crystal-journey_1.3.1_aarch64.dmg">
+          <div><h3>macOS</h3><p>Apple Silicon <span>DMG</span> <span id="mac-size">22,2 MB</span></p></div>
+          <a class="button primary" id="mac-link" aria-label="Crystal journey für macOS herunterladen" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.5.0/Crystal-journey_1.5.0_aarch64.dmg">
             <svg aria-hidden="true"><use href="#download-icon"/></svg>Herunterladen
           </a>
           <p>Öffne die DMG-Datei und ziehe die App in „Programme“. Die App ist nicht von Apple notarisiert. macOS kann den ersten Start blockieren.</p>
         </div>
         <div class="installer">
           <svg aria-hidden="true"><use href="#linux"/></svg>
-          <div><h3>Linux</h3><p>x86_64 <span>AppImage</span> <span id="linux-size">101,3 MB</span></p></div>
-          <a class="button primary" id="linux-link" aria-label="Crystal journey für Linux als AppImage herunterladen" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.3.1/Crystal-journey_1.3.1_amd64.AppImage">
+          <div><h3>Linux</h3><p>x86_64 <span>AppImage</span> <span id="linux-size">101,9 MB</span></p></div>
+          <a class="button primary" id="linux-link" aria-label="Crystal journey für Linux als AppImage herunterladen" href="https://github.com/RaffaelSchaefer/mineralDB/releases/download/v1.5.0/Crystal-journey_1.5.0_amd64.AppImage">
             <svg aria-hidden="true"><use href="#download-icon"/></svg>Herunterladen
           </a>
           <p>Markiere das AppImage in den Dateieigenschaften als ausführbar. Starte es per Doppelklick oder <a href="#linux-start">im Terminal</a>.</p>
@@ -422,67 +449,50 @@
       </div>
       <div>
         <details>
-          <summary>Gibt es automatische Updates?</summary>
-          <p>Crystal journey sucht beim Start nach einer neuen Version. Du entscheidest, wann du sie installierst. Ab Version 1.4.0 zeigt dir die App vor dem nächsten Update eine Vorschau. Bewege dazu den Mauszeiger auf „Update“ in der Seitenleiste oder wähle den Eintrag mit der Tabulatortaste aus.</p>
-          <p>Das Beispiel zeigt die Neuerungen aus dem <a href="https://github.com/RaffaelSchaefer/mineralDB/blob/main/CHANGELOG.md">Änderungsprotokoll</a> für 1.4.0.</p>
-          <a class="field-preview" href="screenshots/de/update.webp" aria-label="Beispiel für die Update-Vorschau vergrößern">
-            <img src="screenshots/de/update.webp" width="2560" height="1600" loading="lazy" alt="Blauer Update-Hinweis und Vorschau in der Seitenleiste mit zwei Neuerungen und einem behobenen Fehler">
-          </a>
-        </details>
-        <details>
-          <summary>Wie lege ich meine erste Stufe an?</summary>
-          <p>Wähle beim ersten Start „Erste Stufe anlegen“ und gib den Mineralnamen ein. Alle weiteren Angaben sind optional. Mit „Rundgang starten“ kannst du die App zuerst kennenlernen. Die Sammlung ist am Anfang leer.</p>
-        </details>
-        <details>
-          <summary>Wie wechsle ich die Sprache?</summary>
-          <p>Wähle beim ersten Start oder unter „Einstellungen → Allgemein → Darstellung → Sprache“ Deutsch oder Englisch. Deine Einträge und eigenen Etikettentexte bleiben so, wie du sie eingegeben hast.</p>
-        </details>
-        <details>
-          <summary>Passen die Etiketten auch auf meine Dosen?</summary>
-          <p>Du kannst Breite und Höhe in Millimetern frei eingeben oder 25 × 25, 40 × 30 oder 55 × 37 mm wählen. Auch verschiedene Größen passen auf ein Blatt. Drucke mit 100 %, damit die Maße stimmen.</p>
-        </details>
-        <details>
-          <summary>Kann ich meine Tabelle importieren?</summary>
-          <p>Eine leere Sammlung kann eine ODS-Datei mit 13 festgelegten Spalten einlesen. Wähle beim ersten Start „Überspringen“ und dann „Einstellungen → Daten &amp; Sicherung → ODS importieren“. Dort siehst du die benötigten Spalten. Die automatische Fotozuordnung nach Dateinamen ist optional.</p>
+          <summary>Wie starte ich meine Sammlung?</summary>
+          <p>Wähle „Erste Stufe anlegen“ und gib den Mineralnamen ein. Alle weiteren Angaben sind optional.</p>
+          <p>Hast du schon eine Tabelle? Wähle beim ersten Start „Überspringen“. Unter „Einstellungen → Daten &amp; Sicherung → ODS importieren“ siehst du die 13 benötigten Spalten. Der Import setzt eine leere Sammlung voraus.</p>
         </details>
         <details id="mineral-properties">
-          <summary>Wie ändere ich die Kenndaten eines Minerals?</summary>
-          <p>Öffne eine Stufe und wähle „Kenndaten → Werte ändern“. Dort kannst du zum Beispiel die Dichte anpassen und eine Quelle angeben. Vor dem Speichern siehst du, wie viele Stufen betroffen sind. Deine Angaben bleiben bei Updates erhalten und erscheinen auch auf passenden Etiketten.</p>
-          <p>Bei einem mehrdeutigen Namen wie „Fluorapophyllit“ gelten deine Werte nur für diesen Namen. Die Kenndaten von „Fluorapophyllit-(K)“ bleiben unverändert.</p>
-          <a class="field-preview" href="screenshots/de/properties.webp" aria-label="Kenndaten-Editor vergrößern">
-            <img src="screenshots/de/properties.webp" width="2560" height="1600" loading="lazy" alt="Kenndaten für Titanit mit gerundeter Dichte von 3,42 g/cm³, Katalogwert und eigener Anmerkung">
+          <summary>Wie ergänze ich Kenndaten und eigene Felder?</summary>
+          <p>Unter „Kenndaten → Werte ändern“ korrigierst du etwa die Dichte eines Minerals. Vor dem Speichern siehst du, wie viele Stufen betroffen sind.</p>
+          <p id="custom-fields">Für Maße oder Gewicht einzelner Stufen legst du unter „Einstellungen → Eigene Felder“ ein Feld mit Einheit an. Öffne dann die Stufe und wähle „Bearbeiten“. Das geht auch nach einem Import.</p>
+          <div class="field-pair">
+            <a class="field-preview" href="screenshots/de/properties.webp?v=1.5.0" aria-label="Kenndaten-Editor vergrößern">
+              <img src="screenshots/de/properties.webp?v=1.5.0" width="2560" height="1600" loading="lazy" alt="Kenndaten für Titanit mit gerundeter Dichte von 3,42 g/cm³, Katalogwert und eigener Anmerkung">
+            </a>
+            <a class="field-preview" href="screenshots/de/custom-fields.webp" aria-label="Einstellungen für eigene Felder vergrößern">
+              <img src="screenshots/de/custom-fields.webp" width="2560" height="1600" loading="lazy" alt="Vorlagen für eigene Felder und vier angelegte Felder für Gewicht, Länge, Aufbewahrungsort und Erwerbsdatum">
+            </a>
+          </div>
+        </details>
+        <details>
+          <summary>Wie sichere ich Sammlung und Fotos?</summary>
+          <p>Wähle „Einstellungen → Daten &amp; Sicherung → Jetzt sichern“. Die Sicherung enthält deine Einträge und die Dateipfade zu den Fotos. Kopiere die Fotos selbst separat auf ein anderes Laufwerk.</p>
+          <p>Die Sammlung funktioniert offline. Für die Hintergrundkarte, externe Links und Updates brauchst du Internet.</p>
+        </details>
+        <details id="export-guide">
+          <summary>Was wird in der HTML-Galerie sichtbar?</summary>
+          <p>Mit „Auswahl als HTML“ oder „Treffer als HTML“ bestimmst du, welche Stufen du zeigst. Private Angaben und eigene Felder sind zunächst abgewählt. Ausgeblendete Fotos bleiben ausgeschlossen.</p>
+          <p>Crystal journey erstellt Fotokopien ohne EXIF- und GPS-Daten und lädt nichts hoch. Prüfe vor dem Teilen auch Freitexte und sichtbare Bildinhalte.</p>
+          <a class="field-preview" href="screenshots/de/export-fields.webp?v=1.5.0" aria-label="Feldauswahl im HTML-Export vergrößern">
+            <img src="screenshots/de/export-fields.webp?v=1.5.0" width="2560" height="1600" loading="lazy" alt="Erster Schritt im HTML-Export für vier Stufen mit Titel, Beschreibung und auswählbaren Datenfeldern">
           </a>
         </details>
-        <details id="custom-fields">
-          <summary>Wie ergänze ich Maße und Gewicht bei bereits importierten Stufen?</summary>
-          <p>Ab Version 1.3.0 wählst du unter „Einstellungen → Eigene Felder“ etwa „Länge“ in mm oder „Gewicht“ in g. Öffne eine vorhandene Stufe und wähle „Bearbeiten“. Ein erneuter Import ist dafür nicht nötig.</p>
-          <p>Du kannst Felder umbenennen, ohne Werte zu verlieren. Die SQLite-Sicherung enthält alle eigenen Felder und Werte. KI-Assistenten erhalten darauf nur mit der separaten Freigabe „Eigene Felder einbeziehen“ Zugriff.</p>
-          <a class="field-preview" href="screenshots/de/custom-fields.webp" aria-label="Einstellungen für eigene Felder vergrößern">
-            <img src="screenshots/de/custom-fields.webp" width="2560" height="1600" loading="lazy" alt="Vorlagen für eigene Felder und vier angelegte Felder für Gewicht, Länge, Aufbewahrungsort und Erwerbsdatum">
+        <details>
+          <summary>Wie installiere ich Updates?</summary>
+          <p>Crystal journey sucht beim Start nach Updates. Bewege den Mauszeiger auf „Update“ in der Seitenleiste oder wähle den Eintrag mit der Tabulatortaste, um die Neuerungen zu sehen. Du entscheidest, wann du das Update installierst.</p>
+          <a class="field-preview" href="screenshots/de/update.webp?v=1.5.0" aria-label="Beispiel für die Update-Vorschau vergrößern">
+            <img src="screenshots/de/update.webp?v=1.5.0" width="2560" height="1600" loading="lazy" alt="Update-Vorschau für Version 1.5.0 mit HTML-Galerie, Stufenfotos auf Etiketten und Mineralienklassen">
           </a>
         </details>
         <details>
-          <summary>Funktioniert Crystal journey ohne Internet?</summary>
-          <p>Ja. Stufen, Fotos, Suche, Kenndaten, Etikettendruck und Fundorterkennung funktionieren offline. Für die Hintergrundkarte, externe Links und Updates brauchst du eine Verbindung.</p>
-        </details>
-        <details>
-          <summary>Kann ich einen KI-Assistenten zu meiner Sammlung befragen?</summary>
-          <p id="ki">Ja, ab Version 1.2.0. Wähle unter „Einstellungen → Experimente → KI-Assistenten“ den Zugriff und verbinde zum Beispiel Claude Desktop. Der Assistent kann Stufen und Fundorte lesen und dir Vorschauen von Fotos und Etiketten zeigen. Wenn du es erlaubst, schlägt er auch neue Stufen und Änderungen vor und bereitet Etikettendesigns und Druckaufträge vor. Den Druck startest du selbst. In deine Sammlung kommt davon nur, was du in der App übernimmst. Was er abfragt, geht an seinen Anbieter. Erwerb und Wert gibst du getrennt frei. Ab Version 1.3.0 kann der Assistent auch Fundorte ohne Koordinaten finden und GPS-Daten vorschlagen. Änderungen an Position oder Atlas-Link bestätigst du einmal für alle Stufen am Fundort. Die <a href="https://github.com/RaffaelSchaefer/mineralDB#ki-assistenten">Anleitung</a> beschreibt die Einrichtung.</p>
-        </details>
-        <details>
-          <summary>Wie sichere ich meine Sammlung und Fotos?</summary>
-          <p>Wähle „Einstellungen → Daten &amp; Sicherung → Jetzt sichern“. Die Sicherung enthält deine Sammlung und die Dateipfade zu den Fotos. Kopiere die Fotos selbst separat auf ein anderes Laufwerk. Mit „Wiederherstellen“ kannst du die Datenbank wieder einlesen.</p>
-        </details>
-        <details>
-          <summary>Wie starte ich das AppImage im Linux-Terminal?</summary>
-          <p id="linux-start">Öffne ein Terminal im Ordner mit dem heruntergeladenen AppImage. Führe diese beiden Befehle nacheinander aus.</p>
-          <pre id="linux-commands"><code>chmod +x Crystal-journey_1.3.1_amd64.AppImage</code>
-<code>./Crystal-journey_1.3.1_amd64.AppImage</code></pre>
+          <summary>Was hilft bei Startproblemen?</summary>
+          <p>Prüfe, ob die Datei aus den <a href="https://github.com/RaffaelSchaefer/mineralDB/releases/latest">offiziellen GitHub-Releases</a> stammt. Die <a href="https://github.com/RaffaelSchaefer/mineralDB#ausprobieren">Installationshinweise</a> erklären die Warnungen unter Windows und macOS.</p>
+          <p id="linux-start">Unter Linux öffnest du ein Terminal im Downloadordner und führst diese Befehle nacheinander aus.</p>
+          <pre id="linux-commands"><code>chmod +x Crystal-journey_1.5.0_amd64.AppImage</code>
+<code>./Crystal-journey_1.5.0_amd64.AppImage</code></pre>
           <p>Bei einer FUSE-Fehlermeldung hilft die <a href="https://docs.appimage.org/user-guide/troubleshooting/fuse.html">AppImage-Anleitung für deine Distribution</a> (Englisch).</p>
-        </details>
-        <details>
-          <summary>Was tun, wenn die Installation blockiert wird?</summary>
-          <p>Prüfe zuerst, ob die Datei aus den <a href="https://github.com/RaffaelSchaefer/mineralDB/releases/latest">offiziellen GitHub-Releases</a> stammt. Öffne sie nur, wenn du der Quelle vertraust. Die <a href="https://github.com/RaffaelSchaefer/mineralDB#ausprobieren">Installationshinweise</a> erklären die Meldungen unter Windows und macOS.</p>
         </details>
       </div>
     </section>
@@ -511,7 +521,7 @@
       </button>
     </div>
     <p class="viewer-copy" id="viewer-copy"></p>
-    <div class="photo-frame" tabindex="0"><img src="screenshots/de/details.webp?v=1.4.0" loading="lazy" alt=""></div>
+    <div class="photo-frame" tabindex="0"><img src="screenshots/de/details.webp?v=1.5.0" loading="lazy" alt=""></div>
   </dialog>
 </body>
 </html>

@@ -111,6 +111,7 @@ h1 {
   max-width: 36em;
   text-wrap: balance;
 }
+.intro p a { white-space: nowrap }
 .actions, .platforms { justify-content: center }
 .actions { gap: 14px }
 .button {
@@ -236,7 +237,6 @@ h1 {
   justify-content: center;
 }
 .view input:checked ~ .window { display: flex }
-#photos ~ .window .screen { width: 75.88% }
 .screen {
   display: block;
   position: relative;
@@ -306,17 +306,16 @@ h1 {
     height: 21%;
   }
   .tour:has(#details:checked, #map:checked) .shortcuts { width: 16.4% }
-  .tour:has(#photos:checked) .shortcuts { width: 5.4%; left: 12.06%; top: 11.6%; height: 24.6% }
   .shortcuts label, .hotspot { display: block; cursor: pointer; border-radius: 6px }
   .shortcuts label:hover, .hotspot:hover { background: #1367ed15; box-shadow: inset 0 0 0 1px #1367ed66 }
   .hotspot { position: absolute }
   #details ~ .window .hotspot { inset: 21% 45% 74.5% 42% }
   html:lang(en) #details ~ .window .hotspot { inset-inline: 38.75% 49.5% }
   #collection ~ .window .hotspot { inset: 24% 1.5% 70% 10% }
-  #photos ~ .window .hotspot { inset: 21% 50% 42% 19% }
+  #photos ~ .window .hotspot { inset: 18.5% 71.7% 51% 6.1% }
   #map ~ .window .hotspot { inset: 38% 8% 57% 75% }
   #labels ~ .window .hotspot { inset: 4% 86% 88% 5% }
-  #print ~ .window .hotspot { inset: 4% 62% 88% 29% }
+  #print ~ .window .hotspot { inset: 15% 1% 80% 95% }
 }
 
 .paper { display: none }
@@ -446,7 +445,7 @@ h1 {
   padding: .2em .5em;
   font-size: .61rem;
 }
-.crop[data-screen="photos"] img { width: 110%; left: -9.5%; top: -6% }
+.crop[data-screen="photos"] img { width: 212%; left: -12%; top: -12% }
 
 /* Mit dem Etiketteneditor gesetzte Druckmuster im gleichen Maßstab */
 .lab {
@@ -457,6 +456,40 @@ h1 {
 }
 .lab-links { display: flex; flex-wrap: wrap; gap: 0 1.6em }
 .sheet { width: fit-content; max-width: 100%; margin-top: 1.65rem; font-size: .95rem; white-space: normal }
+.web-export {
+  padding-block: var(--space);
+  border-bottom: 1px solid var(--line);
+  scroll-margin-top: 1rem;
+}
+.gallery-preview {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(10px, 1.4vw, 20px);
+  border-radius: 16px;
+}
+.gallery-preview figure {
+  container-type: inline-size;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: inherit;
+  box-shadow: 0 4px 12px #11365b09;
+}
+.gallery-preview:hover figure { border-color: #99b7dc }
+.gallery-preview img { display: block; width: 100%; aspect-ratio: 1.65; object-fit: cover }
+.gallery-preview figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: .7em 1em;
+  gap: 0 .4em;
+  font-size: clamp(.9rem, 1.28vw, 1.1rem);
+  font-weight: 720;
+}
+.gallery-preview span { color: var(--text); font-size: .8em; font-weight: 550 }
+@container (max-width: 180px) {
+  .gallery-preview figcaption { flex-direction: column }
+}
 .label-demo { grid-column: 1; grid-row: 1; min-width: 0 }
 .proof {
   display: grid;
@@ -557,6 +590,7 @@ h1 {
   .tools { margin-top: 2.9rem; gap: 2.7rem }
   .feature h3 { font-size: 1.38rem; margin-block: 1em .45em }
   .crop { aspect-ratio: 1.85 }
+  .crop[data-screen="photos"] img { top: -27% }
   .crop small { font-size: .63rem }
   .crop svg { inset: auto 10px 10px auto; width: 38px; height: 38px; padding: 9px }
   .examples { gap: 0 1em }
@@ -646,7 +680,8 @@ summary::after {
 details[open] summary::after { background-size: 100% 2px, 0 0 }
 details:first-child summary { padding-top: .4em }
 details p { padding: 0 1em 1.6em 0; max-width: 68ch }
-#linux-start, #custom-fields { scroll-margin-top: 8rem }
+.faq [id] { scroll-margin-top: 5rem }
+.field-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem }
 .field-preview { display: block; margin-bottom: 1.6em; cursor: zoom-in }
 .field-preview img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px }
 .faq > div { min-width: 0 }
@@ -669,7 +704,7 @@ details p { padding: 0 1em 1.6em 0; max-width: 68ch }
 }
 summary {
   list-style: none;
-  padding-block: 1.3em;
+  padding-block: .9em;
   font-size: clamp(1.07rem, 1.3vw, 1.32rem);
   display: flex;
   align-items: center;
