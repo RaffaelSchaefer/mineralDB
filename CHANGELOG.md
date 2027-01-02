@@ -1,6 +1,8 @@
 # Crystal journey – Änderungen
 
-## Noch nicht veröffentlicht
+## 1.6.0 – 2. Januar 2027
+
+Beim Update von 1.5.1 bleibt die Datenbankversion 10 unverändert.
 
 ### Sammlungen aus Excel, ODS und CSV importieren <!-- en: Import collections from Excel, ODS and CSV -->
 
