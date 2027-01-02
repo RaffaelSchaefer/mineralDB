@@ -18,6 +18,8 @@ serde = { version = "1", features = ["derive"] }
 # GPS-Werte müssen den Weg über den KI-Eingang bitgenau überstehen.
 serde_json = { version = "1", features = ["float_roundtrip"] }
 regex = "1"
+# CSS-Tokens im HTML-Export prüfen. Über Tauri bereits in Cargo.lock.
+cssparser = "0.38"
 unicode-normalization = "0.1"
 rust_xlsxwriter = { version = "0.106", features = ["constant_memory"] }
 # ODS-Import: alle vier Crates stehen über Tauri bereits in Cargo.lock.

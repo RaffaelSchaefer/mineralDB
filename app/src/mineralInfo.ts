@@ -73,6 +73,35 @@ export function dates() {
   };
 }
 
+// Das eingebettete QuickJS für MCP hat kein Intl. Die chemischen Größen
+// verwenden dieselben Nachkommastellen bzw. signifikanten Ziffern wie die App.
+export function chemistryFormat(style: "decimal" | "percent") {
+  if (typeof Intl !== "undefined")
+    return new Intl.NumberFormat(
+      locale(),
+      style === "percent"
+        ? { style, maximumSignificantDigits: 4 }
+        : { maximumFractionDigits: 4 },
+    );
+  return {
+    format(value: number) {
+      const percent = style === "percent";
+      // Vor dem Runden dezimal verschieben, damit z. B. 540,62385
+      // durch Gleitkomma-Multiplikation nicht unter die Hälfte rutscht.
+      const rounded = percent
+        ? Number((value * 100).toPrecision(4))
+        : Math.round(Number(value + "e4")) / 10_000;
+      const [whole, fraction] = String(rounded).split(".");
+      const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, t(".", ","));
+      return (
+        grouped +
+        (fraction ? t(",", ".") + fraction : "") +
+        (percent ? t("\u00a0%", "%") : "")
+      );
+    },
+  };
+}
+
 export function mineralInfo(
   name: string,
   fields: readonly FactField[],
@@ -80,7 +109,7 @@ export function mineralInfo(
 ) {
   const mineral = mineralReference(name, edits);
   if (!mineral.entry && !mineral.edit) return;
-  const decimal = new Intl.NumberFormat(locale(), { maximumFractionDigits: 4 });
+  const decimal = chemistryFormat("decimal");
   const {
     book,
     extra,

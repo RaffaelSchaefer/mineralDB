@@ -12,7 +12,7 @@ const collection = {
   count: 12,
   unassigned: 3,
   mapEnabled: true,
-  mcp: false,
+  mcp: "off",
 };
 const empty = { ...collection, count: 0, unassigned: 0 };
 const withoutMap = { ...collection, mapEnabled: false };
@@ -48,6 +48,9 @@ test("search across tabs accepts German spellings, case and synonyms", () => {
   assert.deepEqual(ids("backup laden"), ["restore"]);
   assert.deepEqual(new Set(ids("Sicherung")), new Set(["backup", "restore"]));
   assert.ok(ids("etikett").includes("labelsEnabled"));
+  assert.deepEqual(ids("HTML"), ["htmlEnabled", "mcp"]);
+  for (const word of ["Webgalerie", "Base64", "website"])
+    assert.deepEqual(ids(word), ["htmlEnabled"], word);
   for (const word of ["Dosengröße", "Blattprofil", "previous owner", "QR-Code"])
     assert.deepEqual(ids(word), ["labelsEnabled"], word);
   for (const word of [
@@ -133,7 +136,7 @@ test("setup and acquisition appear only after allowing access for AI assistants"
     "mcpConfig",
     "mcpCommand",
   ];
-  const allowed = { ...collection, mcp: true };
+  const allowed = { ...collection, mcp: "read" };
   for (const query of [
     "MCP",
     "Claude",
@@ -153,8 +156,44 @@ test("setup and acquisition appear only after allowing access for AI assistants"
     assert.deepEqual(ids(query), ["mcp"], query);
 });
 
+test("the separate HTML export folder permission requires Read and suggest", (context) => {
+  context.after(() => setLanguage("de"));
+  const suggest = { ...collection, mcp: "suggest" };
+  for (const language of ["en", "de"]) {
+    setLanguage(language);
+    for (const query of [
+      "MCP HTML",
+      "Exportordner",
+      "AI export folder",
+      "Ordner freigeben",
+      "Change folder",
+    ]) {
+      assert.deepEqual(ids(query), ["mcp"], query);
+      assert.deepEqual(
+        ids(query, "Fotos", suggest),
+        ["mcp", "mcpHtmlFolder"],
+        query,
+      );
+    }
+    for (const query of ["Freigabe aufheben", "Revoke access"]) {
+      for (const mcp of ["off", "read"])
+        assert.deepEqual(
+          ids(query, "Experimente", { ...collection, mcp }),
+          [],
+          query,
+        );
+      assert.deepEqual(ids(query, "Fotos", suggest), ["mcpHtmlFolder"], query);
+    }
+    const [group] = settingsGroups("", "Experimente", suggest);
+    assert.equal(
+      group.rows.find((row) => row.id === "mcpHtmlFolder").title,
+      language === "en" ? "HTML export folder" : "Ordner für HTML-Exporte",
+    );
+  }
+});
+
 test("AI access descriptions and individual setup actions are searchable in either language", () => {
-  const allowed = { ...collection, mcp: true };
+  const allowed = { ...collection, mcp: "read" };
   for (const query of [
     "KI Fotovorschauen",
     "KI Etikettendesigns",

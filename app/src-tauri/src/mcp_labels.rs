@@ -1,51 +1,12 @@
 //! Designs und eigenständige Druckaufträge im KI-Eingang. Keine eigenen Druckregeln
 //! im Server: Sowohl die Vorschau als auch die Bogenplanung verwenden den Editor.
-use crate::{label_data, label_png, mcp::without_null, proposals, Language};
-use anyhow::{anyhow, bail, ensure, Context, Result};
+use crate::{label_data, label_png, mcp::without_null, mcp_render::editor, proposals, Language};
+use anyhow::{bail, ensure, Context, Result};
 use rmcp::schemars::{self, JsonSchema};
-use rquickjs::{CatchResultExt, Function, Object, Runtime};
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::{
-    collections::HashSet,
-    path::Path,
-    time::{Duration, Instant},
-};
-
-// Nur das bei der Übersetzung gebündelte Programm ausführen. Felder, Texte und
-// Stufendaten sind Argumente. Der Kontext hat weder Dateizugriff noch Netzwerk.
-fn editor(action: &str, input: Value) -> Result<Value> {
-    let runtime = Runtime::new()?;
-    runtime.set_memory_limit(64 * 1024 * 1024);
-    let deadline = Instant::now() + Duration::from_secs(5);
-    runtime.set_interrupt_handler(Some(Box::new(move || Instant::now() >= deadline)));
-    let context = rquickjs::Context::full(&runtime)?;
-    let result = context
-        .with(|ctx| -> Result<String> {
-            // Für die Prüfung der UTF-8-Länge von QR-Codes.
-            ctx.globals().set(
-                "utf8",
-                Function::new(ctx.clone(), |text: String| text.into_bytes())?,
-            )?;
-            ctx.eval::<(), _>("globalThis.TextEncoder = class { encode(s) { return utf8(s) } }")?;
-            ctx.eval::<(), _>(include_str!(concat!(env!("OUT_DIR"), "/labels.js")))
-                .catch(&ctx)
-                .map_err(|e| anyhow!("{e}"))?;
-            let labels: Object = ctx.globals().get("labels")?;
-            let function: Function = labels.get(action)?;
-            let measure = Function::new(ctx.clone(), label_png::measure)?;
-            function
-                .call((input.to_string(), measure))
-                .catch(&ctx)
-                .map_err(|e| anyhow!("{e}"))
-        })
-        .map_err(|error| {
-            eprintln!("Label {action}: {error:#}");
-            anyhow!("Could not process the label design.")
-        })?;
-    Ok(serde_json::from_str(&result)?)
-}
+use std::{collections::HashSet, path::Path};
 
 #[derive(Clone, Copy, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]

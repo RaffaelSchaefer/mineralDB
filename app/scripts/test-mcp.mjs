@@ -43,6 +43,8 @@ for (const name of [
   "prepare_design",
   "show_design",
   "layout_print",
+  "preview_html_export",
+  "export_html",
 ])
   assert.ok(
     tools.some((tool) => tool.name === name),

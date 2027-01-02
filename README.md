@@ -57,8 +57,33 @@ Bei leerer Sammlung erklärt der Rundgang, wie du Stufen anlegst, Fotos hinzufü
 - In den **Einstellungen** durchsucht **Strg+F** oder **⌘F** alle Bereiche. Gib zum Beispiel „Etiketten“, „Schriftgröße“ oder „Backup“ ein. Du kannst Einstellungen direkt im Suchergebnis ändern. Mit **Esc** im Suchfeld kehrst du zum vorherigen Bereich zurück.
 - **Updates.** Ist eine neue Version verfügbar, erscheint direkt über **Einstellungen** der Eintrag **Update**. Bewege den Mauszeiger darauf oder wähle ihn mit der Tabulatortaste aus, um die Neuerungen und die Zahl der behobenen Fehler zu sehen. Mit **Esc** schließt du die Vorschau. Ein Klick auf **Update** bringt dich zum blauen Hinweis, auch wenn du ihn schon geschlossen hast. Erst **Jetzt aktualisieren** startet die Installation.
 - Unten in der Seitenleiste findest du **Fehler melden** und **Funktionswunsch**. Beide öffnen den passenden GitHub-Entwurf im Standardbrowser. Bei Fehlern trägt die App ihre Version ein. Deine Sammlung bleibt lokal. Prüfe Text und Bilder vor dem Absenden auf private Angaben, denn das GitHub-Issue ist öffentlich.
-- Unter **Einstellungen → Funktionen** kannst du Fotogalerie, Fundstellenkarte, Etiketten und die Excel-Schaltfläche in der Sammlung einzeln ein- und ausschalten. Alle vier Funktionen sind anfangs aktiv. Deine Daten und Designs bleiben erhalten. Die vollständige Excel-Ausgabe unter **Einstellungen → Daten & Sicherung** bleibt verfügbar.
+- Unter **Einstellungen → Funktionen** kannst du Fotogalerie, Fundstellenkarte, Etiketten sowie die Schaltflächen für Excel und [HTML](#webgalerie-als-html) in der Sammlung einzeln ein- und ausschalten. Alle sind anfangs aktiv. Deine Daten und Designs bleiben erhalten. Die vollständige Excel-Ausgabe unter **Einstellungen → Daten & Sicherung** bleibt verfügbar.
 - Unter **Einstellungen → Allgemein** änderst du Farbschema, Schriftgröße und Währungsanzeige. Unter **Daten & Sicherung** kannst du deine Sammlung sichern und wiederherstellen. Die Wiederherstellung überprüft die gewählte Sicherung und legt vorher eine Sicherheitskopie neben der aktiven Datenbank an. Die Einstellung der Anzeige bleibt pro Gerät lokal. Strg bzw. ⌘ und Plus oder Minus ändern die Schriftgröße.
+
+## Webgalerie als HTML
+
+1. Suche und sortiere in **Sammlung** wie für Excel. **Auswahl als HTML** übernimmt die markierten Stufen in Listenreihenfolge. Ohne Häkchen exportiert **Treffer als HTML** alle Treffer, ohne Filter die ganze Sammlung. **Zurück** und **Abbrechen** lassen die Häkchen stehen.
+2. Gib Titel und Beschreibung ein und wähle die öffentlichen Felder. Erwerbsdaten, Wert, Vorbesitz, genaue Koordinaten und eigene Felder sind bei jedem Start abgewählt. Gewählte Kenndaten berücksichtigen deine Änderungen am Mineral. Die Bearbeitungsnotiz bleibt privat.
+3. Wähle das erste Favoritenfoto je Stufe, alle Favoriten, alle sichtbaren Fotos oder keine Fotos. Bei der ersten Option verwendet die App das erste sichtbare Foto, wenn du keinen Favoriten markiert hast. Ausgeblendete Fotos bleiben auch bei eingeschalteter Anzeige ausgeschlossen.
+4. Wähle unter **Gestaltung und Bildformat** das Design, bei Fotos auch die längste Bildseite, JPEG-Qualität und Einbindung. Kleine Bilder werden nicht vergrößert. Die App erzeugt neue JPEGs ohne EXIF- oder GPS-Daten und lässt die Originale unverändert. Transparente Bereiche erhalten einen weißen Hintergrund.
+5. Vergleiche beide Größen in der Vorschau und blättere durch die Stufen. Prüfe private Angaben, Freitexte, sichtbare Bildinhalte und Hinweise zu fehlenden Fotos. Zeilen mit erkannten Dateipfaden entfallen. Unlesbare Bilder und Bilder über 128 MiB Dateigröße, 16.384 Pixel je Seite oder 256 MiB dekodierter Bilddaten werden übersprungen.
+6. Wähle bei **Speichern …** einen neuen Dateinamen. Vorhandene Dateien bleiben erhalten. Öffne die HTML-Datei zum Prüfen direkt im Browser. Alle drei Varianten funktionieren offline.
+
+- **Fluent 2 (Standard)** passt sich an Bildschirm und Farbschema an. Auf breiten Bildschirmen kannst du bei mehreren Stufen zwischen **Ausstellung** und **Raster** wechseln. Auf dem Smartphone stehen Foto und Beschriftung untereinander. Öffne ein Foto per Klick oder mit **Tab** und **Enter**. Scrolle für weitere Aufnahmen derselben Stufe. Mit **Esc** kehrst du an die gleiche Stelle zurück. Ältere Browser ohne Popover-Unterstützung zeigen die Fotos untereinander.
+- **Eigenes CSS** ersetzt das Standarddesign. Bearbeite das Beispiel oder füge CSS ohne `<style>`-Tags ein. Jede Stufe ist ein `article` mit Überschrift `h2`, optionalem Fundort `.place`, Angaben in `dl` und Fotos in `figure`. Mit `img { max-width: 100%; height: auto; }` passen die Fotos auch auf schmale Bildschirme. Importe, Bildverweise wie `url()` und erkannte Dateipfade sind gesperrt. Dein CSS steht einschließlich Kommentaren in der HTML-Datei. Beim Zurückgehen bleibt der Entwurf erhalten, beim Schließen des Assistenten wird er verworfen.
+- **Nur HTML (ohne CSS)** zeigt die Angaben jeder Stufe in einer zweispaltigen Tabelle. Links stehen die Feldnamen, rechts die Werte. Die Datei enthält weder Stylesheets noch Inline-Stile. Der Browser zeigt alle gewählten Fotos direkt in der exportierten Größe. Große Bilder können breiter als der Bildschirm sein.
+
+**Eine HTML-Datei** enthält die Fotos als Base64. Zum Weitergeben reicht die Datei. **HTML mit Bildordner** verlinkt die JPEG-Kopien relativ. Kopiere den neu angelegten Ordner `images-…` unverändert neben die HTML-Datei. Diese Variante eignet sich besonders für viele Bilder.
+
+Die App lädt nichts hoch. Für eine eigene Website kannst du die Dateien später selbst auf deinen Webspace kopieren und die Galerie etwa mit `<a href="Mineralien.html">Mein Mineralienkabinett</a>` verlinken. Passe den Dateinamen an. Die Galerie braucht weder Crystal journey noch eine Datenbank.
+
+**English** · In **Collection**, use **Selection to HTML** for checked specimens or **Results to HTML** for all current matches in list order. Choose public fields and photos, then check the preview, privacy warnings and file sizes. **Single HTML file** embeds the photos. If you choose **HTML with image folder**, keep the new `images-…` folder next to the file when moving or uploading it. Open the HTML file directly in a browser to check it offline. Nothing is uploaded automatically.
+
+Choose a **Gallery style** in step 3, even when exporting without photos.
+
+- **Fluent 2 (default)** adapts to screen size and color scheme. Switch between **Exhibition** and **Grid** on wide screens. On phones the label follows the photo. Click a photo or press **Enter** to enlarge it, scroll for more views and press **Esc** to return. Older browsers without popover support show all photos inline.
+- **Custom CSS** replaces Fluent 2. Edit the example or paste CSS without `<style>` tags. Target `article`, `h2`, `.place`, `dl` and `figure img`. Imports, image references such as `url()` and detected file paths are blocked. The HTML file includes your CSS and its comments. Going back keeps the draft until you close the wizard.
+- **Plain HTML (no CSS)** shows each specimen’s details in a two-column table with field names on the left and values on the right. The file contains no stylesheets or inline styles. All selected photos appear at their exported size and may be wider than the screen.
 
 ## Eigene Felder
 
@@ -158,11 +183,11 @@ OpenFreeMap liefert beim Öffnen online die Grundkarte. Daraus kann der Anbieter
 
 ## KI-Assistenten
 
-Ein KI-Assistent wie Claude kann deine Sammlung auf Wunsch durchsuchen und Fragen dazu beantworten, etwa „Welche Fluorite aus dem Schwarzwald habe ich?“. Wenn du es erlaubst, kann er auch neue Stufen und Änderungen vorschlagen, Etiketten gestalten und Druckbögen vorbereiten. Die App bringt dafür einen lokalen Server für das [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) mit.
+Ein KI-Assistent wie Claude kann deine Sammlung auf Wunsch durchsuchen und Fragen dazu beantworten, etwa „Welche Fluorite aus dem Schwarzwald habe ich?“. Wenn du es erlaubst, kann er auch neue Stufen und Änderungen vorschlagen, Etiketten gestalten, Druckbögen vorbereiten und [Webgalerien als HTML speichern](#webgalerien-mit-einem-ki-assistenten). Die App bringt dafür einen lokalen Server für das [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) mit.
 
 1. Wähle unter **Einstellungen → Experimente → KI-Assistenten** den **Zugriff auf die Sammlung**. Er ist anfangs ausgeschaltet.
-   - **Nur lesen:** Der Assistent beantwortet Fragen und zeigt dir Vorschauen von Fotos und Etiketten.
-   - **Lesen und vorschlagen:** Er kann zusätzlich neue Stufen, Änderungen an Stufen und Fundorten, Etikettendesigns und Druckaufträge vorschlagen.
+   - **Nur lesen:** Der Assistent beantwortet Fragen, zeigt dir Vorschauen von Fotos und Etiketten und kann einen HTML-Export vorab prüfen.
+   - **Lesen und vorschlagen:** Er kann zusätzlich neue Stufen, Änderungen an Stufen und Fundorten, Etikettendesigns und Druckaufträge vorschlagen. Zum Speichern von Webgalerien braucht er außerdem deine Ordnerfreigabe.
 2. Verbinde den Assistenten.
    - **Claude Desktop:** Klicke auf **Eintrag kopieren**. Öffne in Claude **Einstellungen → Entwickler → Konfiguration bearbeiten**, füge den Eintrag in die Datei ein und starte Claude neu. Enthält die Datei schon `mcpServers`, ergänze darin nur `crystal-journey`.
    - **Claude Code:** Klicke auf **Befehl kopieren** und führe ihn einmal im Terminal aus.
@@ -204,9 +229,40 @@ Solange der Entwurf unter **KI-Vorschläge** liegt, kann der Assistent seine `de
 - macOS kann beim ersten Foto fragen, ob der Assistent auf den Fotoordner zugreifen darf. Ohne diese Erlaubnis sieht er keine Fotos.
 - Hast du unter Linux `XDG_DATA_HOME` selbst gesetzt, ergänze die Variable im Eintrag unter `env`. Viele Programme geben sie sonst nicht weiter, und der Zugriff gilt als ausgeschaltet.
 
-Der Assistent startet dasselbe Programm mit `--mcp` und spricht über stdin und stdout mit ihm ([`mcp.rs`](app/src-tauri/src/mcp.rs)). Die Datenbank wird dabei nur lesend geöffnet. Vorschläge landen als einzelne Dateien im Ordner `KI-Eingang` neben der Datenbank, in die Sammlung schreibt sie erst die App ([`proposals.rs`](app/src-tauri/src/proposals.rs)). Die leeren Dateien `KI-Zugriff.erlaubt`, `KI-Vorschlag.erlaubt`, `KI-Erwerb.erlaubt` und `KI-Eigene-Felder.erlaubt` im selben Datenordner steuern die Freigaben. Freigaben und offene Vorschläge gehören nicht zur Sicherung.
+Der Assistent startet dasselbe Programm mit `--mcp` und spricht über stdin und stdout mit ihm ([`mcp.rs`](app/src-tauri/src/mcp.rs)). Die Datenbank wird dabei nur lesend geöffnet. Vorschläge landen als einzelne Dateien im Ordner `KI-Eingang` neben der Datenbank, in die Sammlung schreibt sie erst die App ([`proposals.rs`](app/src-tauri/src/proposals.rs)). Die leeren Dateien `KI-Zugriff.erlaubt`, `KI-Vorschlag.erlaubt`, `KI-Erwerb.erlaubt` und `KI-Eigene-Felder.erlaubt` im selben Datenordner steuern die Freigaben. Nur bei einer Ordnerfreigabe enthält `KI-HTML-Ordner.json` dort das Ziel für HTML-Exporte. Freigaben und offene Vorschläge gehören nicht zur Sicherung.
 
 Bei jeder Wiederherstellung schaltet die App den KI-Zugriff und alle einzelnen Freigaben aus. Offene Vorschläge verschiebt sie neben die automatische Sicherheitskopie in den gleichnamigen Ordner mit der Endung `.KI-Eingang`. Sie können die wiederhergestellte Sammlung nicht verändern. Wenn du sie mit einem Assistenten bearbeiten möchtest, gib sie in den Einstellungen erneut frei.
+
+### Webgalerien mit einem KI-Assistenten
+
+„Zeig mir, wie groß eine Galerie meiner Fluorite aus der Grube Clara mit je einem Foto wäre. Speichere sie anschließend als einzelne HTML-Datei.“
+
+1. Der Assistent sucht die Stufen mit `search_specimens`. Für `preview_html_export` genügt **Nur lesen**. Du erhältst eine Textvorschau der ersten drei Stufen, die Anzahl der Fotos, Hinweise auf fehlende Bilder und erkannte Pfade sowie beide Dateigrößen. Dabei entsteht noch keine dauerhafte Datei.
+2. Zum Speichern wählst du unter **Einstellungen → Experimente → KI-Assistenten** die Option **Lesen und vorschlagen**. Klicke bei **Ordner für HTML-Exporte** auf **Ordner freigeben**. Wähle einen Ordner, in dem deine verbundenen Assistenten ohne weitere Rückfrage speichern dürfen.
+3. `export_html` erstellt bei jedem Aufruf einen neuen Unterordner mit `index.html`. Öffne die Datei im Browser. Bei verlinkten Bildern gib den ganzen Unterordner weiter. **Freigabe aufheben**, der Wechsel zu **Nur lesen** oder **Aus** und eine Wiederherstellung entziehen die Erlaubnis. Bereits erstellte Galerien bleiben erhalten.
+
+Beide Werkzeuge akzeptieren dieselben Angaben. Hier sind zwei Beispiel-IDs aus einer Testsammlung.
+
+```json
+{
+  "specimen_ids": [2, 1],
+  "title": "Fluorite aus der Grube Clara",
+  "fields": ["code", "mineral", "place", "formula", "system"],
+  "photos": "first",
+  "resolution": 1600,
+  "quality": 85,
+  "style": "fluent",
+  "embedded": true,
+  "language": "de"
+}
+```
+
+- Nur `specimen_ids` ist erforderlich. Gib 1 bis 100 verschiedene IDs in der gewünschten Reihenfolge an. Die Reihenfolge und der Inhalt richten sich nach dem jeweiligen Aufruf. Der Assistent übernimmt keine Häkchen aus dem App-Fenster.
+- `style` unterstützt `fluent`, `plain` für Tabellen ohne CSS und `custom` mit einem zusätzlichen Feld `css`. Für Fotos gibt es `first`, `favorites`, `visible` und `none`. Die längste Bildkante darf 320 bis 3840 Pixel betragen, die JPEG-Qualität 40 bis 100. Mit `"embedded": false` liegen die Bildkopien neben der Seite in einem eigenen Ordner.
+- Der Export verwendet nur ausgewählte Grunddaten, mitgelieferte Kenndaten und sichtbare Fotos. Erwerb, Wert, Vorbesitz, eigene Felder, genaue Koordinaten und lokale Änderungen an Kenndaten bleiben selbst bei weitergehenden Leserechten außen vor. Prüfe Freitexte, Titel, `description`, CSS einschließlich Kommentaren und sichtbare Bildinhalte vor dem Teilen.
+- Beide Werkzeuge verarbeiten Bilder lokal und übermitteln dem Assistenten keine Bilddaten oder absoluten Pfade. `can_export` zeigt die Ordnerfreigabe an. Nach dem Speichern nennt `relative_path` die Datei relativ zu diesem Ordner. Es erfolgt kein Upload.
+
+**English** · Use `search_specimens` to select 1–100 distinct IDs in order. With **Read only**, `preview_html_export` returns a text sample, photo counts and both file sizes. To save, select **Settings → Experiments → AI assistants → Read and suggest → HTML export folder → Allow folder**. Connected assistants can then run `export_html` with the same arguments without asking again. Use `"language": "en"` for English labels. Each call creates a new subfolder with `index.html`. Keep the folder together for linked images. Only public fields, built-in facts and visible photos are available. Review free text, CSS and images before sharing. Neither tool uploads files or returns image data or absolute paths. **Revoke access** stops new exports and keeps existing files.
 
 ## Lokale Daten
 

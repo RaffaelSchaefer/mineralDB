@@ -1,20 +1,21 @@
-// Bundle the same layout functions for the windowless --mcp process.
-// Only this build step needs Node. No assistant input is compiled or evaluated.
+// Bundle the windowless --mcp renderers separately so label requests never
+// have to load the mineral catalogue. No assistant input is compiled.
 import { writeFile } from "node:fs/promises";
 import { build } from "vite";
 
-const [result] = await build({
-  configFile: false,
-  logLevel: "error",
-  build: {
-    write: false,
-    minify: true,
-    target: "es2022",
-    lib: {
-      entry: "src/labels/mcp.ts",
-      name: "labels",
-      formats: ["iife"],
+async function bundle(entry, output) {
+  const [result] = await build({
+    configFile: false,
+    logLevel: "error",
+    build: {
+      write: false,
+      minify: true,
+      target: "es2022",
+      lib: { entry, name: "renderer", formats: ["iife"] },
     },
-  },
-});
-await writeFile(process.argv[2], result.output[0].code);
+  });
+  await writeFile(output, result.output[0].code);
+}
+
+await bundle("src/labels/mcp.ts", process.argv[2]);
+await bundle("src/publicHtml.ts", process.argv[3]);

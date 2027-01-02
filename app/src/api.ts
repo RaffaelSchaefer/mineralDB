@@ -34,6 +34,7 @@ export interface Meta {
     access: "off" | "read" | "suggest";
     acquisition: boolean;
     customFields: boolean;
+    htmlExportFolder: string | null;
     command: string;
   };
   count: number;
@@ -126,6 +127,7 @@ export type Features = {
   mapEnabled: boolean;
   labelsEnabled: boolean;
   excelEnabled: boolean;
+  htmlEnabled: boolean;
 };
 export type Prefs = Features & {
   language: Language;

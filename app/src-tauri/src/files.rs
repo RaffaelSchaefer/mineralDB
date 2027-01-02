@@ -9,7 +9,7 @@ use std::io::{Cursor, Write};
 use std::path::{Path, PathBuf};
 use tempfile::NamedTempFile;
 
-fn new_file(path: &Path) -> Result<NamedTempFile> {
+pub(crate) fn new_file(path: &Path) -> Result<NamedTempFile> {
     ensure!(
         !path.exists(),
         "Der Dateiname ist schon vergeben. Bitte einen neuen Namen wählen."
@@ -89,6 +89,7 @@ pub fn restore(db: &mut Connection, path: &Path, folder: &Path) -> Result<PathBu
         mcp::SUGGEST,
         mcp::ACQUISITION,
         mcp::CUSTOM_FIELDS,
+        mcp::HTML_FOLDER,
     ] {
         crate::mark(&folder.join(flag), false)?;
     }
