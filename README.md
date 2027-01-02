@@ -71,7 +71,7 @@ Bei leerer Sammlung erklärt der Rundgang, wie du Stufen anlegst, Fotos hinzufü
 
 - **Fluent 2 (Standard)** passt sich an Bildschirm und Farbschema an. Auf breiten Bildschirmen kannst du bei mehreren Stufen zwischen **Ausstellung** und **Raster** wechseln. Auf dem Smartphone stehen Foto und Beschriftung untereinander. Öffne ein Foto per Klick oder mit **Tab** und **Enter**. Scrolle für weitere Aufnahmen derselben Stufe. Mit **Esc** kehrst du an die gleiche Stelle zurück. Ältere Browser ohne Popover-Unterstützung zeigen die Fotos untereinander.
 - **Eigenes CSS** ersetzt das Standarddesign. Bearbeite das Beispiel oder füge CSS ohne `<style>`-Tags ein. Jede Stufe ist ein `article` mit Überschrift `h2`, optionalem Fundort `.place`, Angaben in `dl` und Fotos in `figure`. Mit `img { max-width: 100%; height: auto; }` passen die Fotos auch auf schmale Bildschirme. Importe, Bildverweise wie `url()` und erkannte Dateipfade sind gesperrt. Dein CSS steht einschließlich Kommentaren in der HTML-Datei. Beim Zurückgehen bleibt der Entwurf erhalten, beim Schließen des Assistenten wird er verworfen.
-- **Nur HTML (ohne CSS)** liefert dieselben HTML-Elemente ohne Stylesheet oder Inline-Stile. Der Browser zeigt alle gewählten Fotos direkt in der exportierten Größe. Große Bilder können breiter als der Bildschirm sein.
+- **Nur HTML (ohne CSS)** zeigt die Angaben jeder Stufe in einer zweispaltigen Tabelle. Links stehen die Feldnamen, rechts die Werte. Die Datei enthält weder Stylesheets noch Inline-Stile. Der Browser zeigt alle gewählten Fotos direkt in der exportierten Größe. Große Bilder können breiter als der Bildschirm sein.
 
 **Eine HTML-Datei** enthält die Fotos als Base64. Zum Weitergeben reicht die Datei. **HTML mit Bildordner** verlinkt die JPEG-Kopien relativ. Kopiere den neu angelegten Ordner `images-…` unverändert neben die HTML-Datei. Diese Variante eignet sich besonders für viele Bilder.
 
@@ -83,7 +83,7 @@ Choose a **Gallery style** in step 3, even when exporting without photos.
 
 - **Fluent 2 (default)** adapts to screen size and color scheme. Switch between **Exhibition** and **Grid** on wide screens. On phones the label follows the photo. Click a photo or press **Enter** to enlarge it, scroll for more views and press **Esc** to return. Older browsers without popover support show all photos inline.
 - **Custom CSS** replaces Fluent 2. Edit the example or paste CSS without `<style>` tags. Target `article`, `h2`, `.place`, `dl` and `figure img`. Imports, image references such as `url()` and detected file paths are blocked. The HTML file includes your CSS and its comments. Going back keeps the draft until you close the wizard.
-- **Plain HTML (no CSS)** uses the same elements with browser defaults. All selected photos appear at their exported size and may be wider than the screen.
+- **Plain HTML (no CSS)** shows each specimen’s details in a two-column table with field names on the left and values on the right. The file contains no stylesheets or inline styles. All selected photos appear at their exported size and may be wider than the screen.
 
 ## Eigene Felder
 

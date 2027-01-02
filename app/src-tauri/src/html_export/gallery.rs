@@ -211,7 +211,20 @@ pub(super) fn card<W: Write>(
             )?;
         }
     }
-    if !card.details.is_empty() {
+    if !card.details.is_empty() && matches!(style, Style::Plain) {
+        // Im CSS-freien Export übernehmen HTML-Attribute die Ausrichtung
+        // und den Abstand zwischen Feldnamen und Werten.
+        writeln!(out, r#"<table cellpadding="5"><tbody valign="top">"#)?;
+        for (label, value) in &card.details {
+            writeln!(
+                out,
+                r#"<tr><th scope="row" align="left">{}</th><td>{}</td></tr>"#,
+                escape(label),
+                escape(value).replace('\n', "<br>")
+            )?;
+        }
+        writeln!(out, "</tbody></table>")?;
+    } else if !card.details.is_empty() {
         write!(out, "<dl>")?;
         for (label, value) in &card.details {
             write!(

@@ -293,8 +293,8 @@ function GalleryStyle({
       {style === "plain" && (
         <p>
           {t(
-            "Der Browser verwendet seine Standarddarstellung.",
-            "The browser uses its default styles.",
+            "Feldnamen und Werte stehen nebeneinander in einer Tabelle ohne CSS.",
+            "Field names and values appear side by side in a table without CSS.",
           )}
           {options.mode !== "none" &&
             t(

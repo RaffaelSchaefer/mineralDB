@@ -107,7 +107,8 @@ fn prepared(style: Style) -> Result<Export> {
                     ),
                     (
                         "<b>".into(),
-                        "Blue & <img onerror=bad>\nC:\\private-path\\my photo.jpg".into(),
+                        "Blue & <img onerror=bad>\nSecond line\nC:\\private-path\\my photo.jpg"
+                            .into(),
                     ),
                     ("private-label".into(), r"\\private-share\image.png".into()),
                 ],
@@ -125,11 +126,36 @@ fn check_content(html: &str, style: &Style) {
     assert!(html.contains("&lt;script&gt;") && html.contains("Grüße"));
     assert!(html.contains("Quartz&quot; onerror=&quot;bad"));
     assert!(html.contains("Mount &lt;East&gt; &amp; Hill"));
-    assert!(html.contains(r"Nd₀.₃₃₃[(UO₂)(SiO₃OH)](H₂O)\\sim₂.₅"));
     assert_eq!(html.matches("class=\"place\"").count(), 1);
-    assert!(html.contains("<h1>") && html.contains("<h2>") && html.contains("<dl>"));
+    assert!(html.contains("<h1>") && html.contains("<h2>"));
     assert_eq!(html.matches("<article>").count(), 2);
     assert!(html.contains("Locality") && html.contains("Wikidata"));
+    let details = [
+        ("Formula", r"Nd₀.₃₃₃[(UO₂)(SiO₃OH)](H₂O)\\sim₂.₅"),
+        (
+            "&lt;b&gt;",
+            "Blue &amp; &lt;img onerror=bad&gt;\nSecond line",
+        ),
+    ];
+    if matches!(style, Style::Plain) {
+        assert!(!html.contains("<dl>"));
+        assert_eq!(html.matches("<table").count(), 1);
+        let (before, rest) = html.split_once("<table").unwrap();
+        assert!(before.contains(r#"<p class="place">"#));
+        let table = rest.split_once("</table>").unwrap().0;
+        assert_eq!(table.matches("<tr").count(), details.len());
+        assert_eq!(table.matches("<td").count(), details.len());
+        for (row, (label, value)) in table.split("<tr").skip(1).zip(details) {
+            let (key, cell) = row.split_once("</th>").unwrap();
+            assert!(key.contains("<th ") && key.contains(r#"scope="row""#) && key.contains(label));
+            assert!(cell.contains("<td") && cell.contains(&value.replace('\n', "<br>")));
+        }
+    } else {
+        assert!(html.contains("<dl>") && !html.contains("<table"));
+        for (label, value) in details {
+            assert!(html.contains(&format!("<dt>{label}</dt><dd>{value}</dd>")));
+        }
+    }
     if matches!(style, Style::Fluent) {
         assert!(html.contains("Exhibition") && html.contains("Grid"));
     } else {
@@ -153,7 +179,6 @@ fn check_content(html: &str, style: &Style) {
     let header = html.split_once("</header>").unwrap().0;
     assert!(header.contains("2 specimens"));
     assert!(!header.contains("data:image/"));
-    assert!(html.contains("&lt;b&gt;") && html.contains("Blue &amp; &lt;img onerror=bad&gt;"));
     assert!(html.find("Calcite").unwrap() < html.find("Quartz").unwrap());
 }
 
@@ -192,6 +217,7 @@ fn photo_controls_use_only_the_export_position_and_keep_each_source_once() -> Re
         assert!(html.contains(&format!("popovertarget=\"photo-{number}\"")));
     }
     let plain = render(&Style::Plain)?;
+    assert!(!plain.contains("<table"));
     assert_eq!(
         plain,
         render(&Style::Custom("img { max-width: 100% }".into()))?
