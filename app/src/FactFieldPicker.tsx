@@ -1,9 +1,10 @@
 import { t } from "./i18n";
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Button, Checkbox } from "@fluentui/react-components";
 import { Dismiss20Regular, Options20Regular } from "@fluentui/react-icons";
 import {
   allFields,
+  classificationHint,
   defaultFields,
   fieldGroups,
   fieldLabel,
@@ -19,8 +20,9 @@ type Props = {
 
 function Picker({ fields, save, close }: Props & { close: () => void }) {
   const [values, setValues] = useState(fields);
+  const hint = classificationHint(values);
   const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = dialog.current!;
     el.showModal();
     return () => el.close();
@@ -92,6 +94,9 @@ function Picker({ fields, save, close }: Props & { close: () => void }) {
                 }
               />
             ))}
+            {hint && group.some((field) => field === "mineralClass") && (
+              <output>{hint}</output>
+            )}
           </fieldset>
         ))}
       </div>

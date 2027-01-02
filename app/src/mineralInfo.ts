@@ -9,7 +9,12 @@ import {
 } from "./mineralEdits.ts";
 import { handbook } from "./handbook.ts";
 import { composition } from "./composition.ts";
-import { fieldLabel, type FactField } from "./factFields.ts";
+import {
+  classificationFields,
+  fieldLabel,
+  type FactField,
+} from "./factFields.ts";
+import { mineralClassName } from "./mineralClass.ts";
 
 type Properties = Partial<
   Record<
@@ -96,7 +101,8 @@ export function mineralInfo(
     mass: chemistry && decimal.format(chemistry.mass) + " u",
     atoms: chemistry && decimal.format(chemistry.atoms),
   };
-  function rows(keys: FactField[]) {
+  const showClass = fields.includes("mineralClass");
+  function rows(keys: readonly FactField[]) {
     return keys.flatMap((field) => {
       const value = values[field];
       if (!value || !fields.includes(field)) return [];
@@ -104,12 +110,20 @@ export function mineralInfo(
         field === "lapis" && mineral.lapisGroup
           ? t("Lapis-Gruppe", "Lapis group")
           : fieldLabel(field);
-      return [{ field, label, value: propertyText(field, value) }];
+      const mineralClass = showClass && mineralClassName(field, value);
+      return [
+        {
+          field,
+          label,
+          value: propertyText(field, value),
+          ...(mineralClass && { mineralClass }),
+        },
+      ];
     });
   }
   const groups = [
     rows(["formula", "system", "mohs", "density"]),
-    rows(["lapis", "strunz", "dana"]),
+    rows(classificationFields),
     rows(["symbol", "imaNumber", "imaStatus"]),
     rows(["point", "spaceGroup", "z", "cell"]),
     rows(["color", "streak", "lustre", "transparency"]),
